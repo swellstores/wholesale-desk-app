@@ -1,49 +1,36 @@
 # Wholesale Desk
 
-A Swell app for selling to approved business customers: account applications and approval, a private storefront or
-hidden prices, quick order by SKU, quotes, net payment terms with credit limits, and group price lists. It is the
-companion app of the B2B storefront theme, which renders its data and posts its forms through the storefront app
-bridge (`swell.json` → `storefront`: data sources `quotes`, `terms`, `application`; actions `apply`, `quick_order`,
-`request_quote`, `accept_quote`, `decline_quote`; and a gate).
+A Swell app for selling to businesses: applications and approval, companies, group prices, quick order by SKU, quotes, net payment terms with credit control and receivables, and tax exemption. It works with any Wave theme: its storefront data and forms (`swell.json` → `storefront`) power theme-core's wholesale sections, and themes can build their own sections on them. App id `wholesale_desk`.
 
 ## What it does
 
-- **Applications.** A business applies from the storefront; the store approves or declines it in Customers →
-  Applications (or approves automatically, for everyone or listed email domains). Approval puts the customer's account
-  (created if needed) in the wholesale group with the default terms, and emails them.
-- **Gate.** Checkout and the app's forms (quick order, quotes) refuse customers outside the allowed customer groups.
-  What shoppers can see is the theme's own Store access setting (whole storefront, or prices and add to cart), which
-  the theme enforces; set it to the same groups.
-- **Quick order.** SKUs and quantities, typed or pasted from a spreadsheet, go to the cart at Swell's own prices,
-  rounded up to minimums and case sizes.
-- **Quotes.** A customer turns their cart into a quote request; the store prices it in Orders → Quotes; the customer
-  accepts it into a separate checkout at the quoted prices.
-- **Payment terms.** Net days and a credit limit per account; checkout refuses the terms payment method over the limit
-  or for an account without terms; daily reminders before and after the due date.
-- **Group prices.** X% off retail per customer group, with rounding, per-SKU overrides and quantity tiers (also by
-  CSV), written into products' own price rules so the storefront and checkout price them natively.
+- **Applications.** A business applies from the storefront (with an optional resale certificate); staff approve or decline it in Customers › Wholesale, or it's approved automatically for everyone or listed email domains (never free email domains). Approval makes a **company** in the customer group with the applicant as its first buyer, and emails them. Approval gives prices only.
+- **Companies.** Terms, credit, tax exemption and invoices belong to the company; every buyer in it shares them. A buyer's account names its company, and the company lists the account; both must agree.
+- **Payment terms.** Net days and a required credit limit per company, given as a separate step and logged. Checkout (the `order-guard` hook) refuses terms for guests, companies without terms or paused, orders over the credit limit, and new terms orders while an invoice is past the overdue hold; it can require a PO number. Reminders go out before, on and seven days after the due date, then a hold notice.
+- **Quotes.** A buyer turns their cart into a quote request; staff price it in the admin and send it; the buyer accepts it into a separate checkout cart at the quoted prices. The checkout guard refuses that checkout if its lines, quantities or prices changed, it expired, or it's someone else's.
+- **Quick order.** SKUs and quantities, typed or pasted, go to the cart at Swell's own prices, rounded up to minimums and case sizes; lines that can't be added are listed.
+- **Group prices.** A percent off retail per customer group, with rounding, per-SKU overrides and quantity tiers (also by CSV), written into products' own price rules.
+- **Receivables.** Open invoices with aging; record a payment across several invoices (each part is a Swell payment on its order); printable invoices with signed links; CSV export.
+- **Tax exemption.** A company marked exempt (only with a certificate on file) gets carts with Swell's `taxes_fixed` and no taxes.
 
 ## Setup
 
-1. **Customer groups.** In Settings → Customers, create the group(s) for wholesale customers (the app's defaults use
-   the group ID `trade`). In the app's **Access and approval** settings, set the allowed groups, the group given on
-   approval, and the gate. In the theme's settings, set Store access to the same groups.
-2. **Pay on terms.** In Settings → Payments → Manual methods, add a method such as "Net terms" (ID `net_terms`). Enter
-   its ID in the app's **Payment terms** settings, with the default net days and credit limit given on approval.
-3. **Application page.** Create a content page with the slug `apply` and add the theme's application form to it. The
-   gate keeps it open to guests, with sign-in, `contact`, `about` and the policies.
-4. Optional: minimum order per group (Payment terms), quote validity (Quotes), and group price lists (Products → Group
-   prices: Apply prices after each change).
+1. **Customer group.** In Settings → Customers, create the group for wholesale customers (the default group ID is `trade`). Give it its prices with a price list in Products › Group prices, then apply it.
+2. **Payment terms.** In Settings → Payments → Manual methods, add a method such as "Net terms" (ID `net_terms`). In the app's **Payment terms** settings, enter its ID, your How to pay text and remit-to address.
+3. **Storefront.** In your theme, add the **Account application** section to a page, and Quick order, Your quotes and Payment terms where buyers will find them (usually the account page). To make the store private, set **Store access** in the storefront editor.
+4. Optional: minimum order per group, quote validity, auto-approval, "Only approved customers can order".
 
 ## Development
 
 ```bash
-npm test          # vitest in workerd, unit tests only (test/unit), a fake req.swell: no store is called
-npm run typecheck
+npm test                 # vitest in workerd: unit tests, a fake req.swell, no store is called
+npm run typecheck        # functions, tests, dashboard components and the frontend
+cd frontend && npx vite build
 ```
 
-`functions/lib/` holds the shared code. Every write goes through `functions/lib/write.ts`: the functions runtime's
-Swell client sets `Content-Length` to the JSON's character count, which cuts any body with non-ASCII text short, so
-such bodies are sent with fetch, escaped to ASCII (remove it once the client is fixed).
-`test/unit/declaration.test.ts` reads `swell.json` with the storefront host's strict reader
-(`../wave/frontend/src/app-bridge.ts`) and runs forms through the host's checks to the functions and back.
+- `functions/` — hooks, the daily job and the storefront data and form routes. `functions/lib/` holds the shared logic.
+- `frontend/` — the managed frontend (Vinext, Swell UI): the admin pages, their API (`app/app-api/admin/*`) and the printable invoice (`app/invoice/[id]`, through the storefront's app proxy).
+- `components/` — the dashboard's component fields (Preact): the customer, order and product tabs.
+- `docs/plan-2.0.md` — the 2.0 plan.
+
+Every write from a function goes through `functions/lib/write.ts`: the functions runtime's Swell client sets `Content-Length` to the JSON's character count, which cuts any body with non-ASCII text short, so such bodies are sent with fetch, escaped to ASCII. The declaration test reads Wave's bridge reader from a Wave checkout beside this repo (`../wave`) when there is one.

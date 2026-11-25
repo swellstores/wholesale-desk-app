@@ -1,11 +1,15 @@
-Sell to businesses from your Swell store. Wholesale Desk approves your business customers, keeps your storefront or your prices to them, and gives them the tools they expect: quick order by SKU, quotes, and payment terms with credit limits. It works with storefront themes that support app data and forms, such as the B2B theme.
+Sell to businesses from your Swell store. Wholesale Desk approves your business customers, gives them their own prices, and runs the parts of wholesale that usually live in spreadsheets: quick orders by SKU, quotes, and payment terms with credit control. It works with any Wave theme.
 
-- **Account applications.** Businesses apply from your storefront. Approve or decline each one in your dashboard, or approve automatically by email domain. Approved customers get an email with how to sign in.
-- **A private storefront, or private prices.** Show your whole storefront only to approved customers, or show your catalog to everyone and keep prices and add to cart to them. Checkout enforces it too.
-- **Quick order.** Customers add dozens of lines at once by SKU, typed or pasted from a spreadsheet, rounded up to your minimums and case sizes.
-- **Quotes.** Customers turn their cart into a quote request. You set a price per line, they get an email with your prices and the expiry date, and accept it into a checkout at your quoted prices.
-- **Net payment terms.** Give accounts net 30 (or any days) and a credit limit. Checkout refuses terms over the limit, and customers see their open invoices, credit used and available. Reminders go out before and after the due date.
-- **Group price lists.** A percentage off retail per customer group, rounded to .99 or to 5 cents if you like, with overrides and quantity tiers per SKU, imported and exported as CSV. Prices are written into your products, so your storefront and checkout show them natively.
-- **Order minimums and PO numbers.** Set a minimum order per customer group, and keep the buyer's PO number on every order.
+- **Applications and approval.** Businesses apply from your storefront, with their resale certificate if they have one. You approve them in Customers › Wholesale, or automatically by email domain. Approval gives trade prices; payment terms are a separate step, with a credit limit you set.
+- **Companies.** Each approved business is a company with its buyers, customer group, terms, credit and tax exemption, shared by everyone who orders for it.
+- **Trade prices.** Price lists per customer group: a percent off retail, rounding, per-SKU overrides and quantity tiers, by CSV too. They're written into your products' own prices, so your storefront and checkout show them.
+- **Quick order.** Buyers add dozens of lines at once by SKU, typed or pasted from a spreadsheet. Quantities round up to your minimums and case sizes, and the buyer is told why.
+- **Quotes.** Buyers turn their cart into a quote request with a PO number. You price each line, add a note and an expiry, and send it. They accept it into a checkout at your prices, which can't be changed.
+- **Payment terms and credit control.** Net terms with a credit limit per company. Checkout refuses terms over the limit, and holds new terms orders while an invoice is overdue. Buyers see their credit and open invoices, with a printable invoice for each. Reminders go out before, on and after the due date.
+- **Receivables.** Every open invoice with its aging. Record a check or transfer across several invoices, partial payments included, send a reminder, or export to CSV. Your accounting app (Xero, Lexware Office, sevdesk or Moneybird) books the invoices and payments.
+- **Tax exemption.** Mark a company tax exempt once its certificate is on file, and its orders aren't taxed.
+- **Inside your dashboard.** A Wholesale tab on each customer, a Wholesale card on each order and a Trade prices tab on each product.
 
-Setup takes a few minutes: create your wholesale customer group, add a "Net terms" manual payment method, and add an application page to your storefront.
+Store access, in your storefront's editor, decides what shoppers can see: the whole store, or prices only for approved customers. Wholesale Desk decides who can order.
+
+Setup takes a few minutes: create your wholesale customer group, add a "Net terms" manual payment method, and add the Account application section to a page in your theme.
