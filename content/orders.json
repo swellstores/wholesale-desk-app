@@ -3,6 +3,13 @@
   "description": "Wholesale Desk: payment terms, the invoice and PO numbers, and the quote an order came from",
   "fields": [
     {
+      "id": "wholesale_card",
+      "label": "Wholesale",
+      "type": "component",
+      "component": "OrderWholesale",
+      "admin_zone": "sidebar"
+    },
+    {
       "id": "po_number",
       "label": "PO number",
       "type": "text"
@@ -96,7 +103,15 @@
             "canceled": {
               "$ne": true
             }
-          }
+          },
+          "fields": [
+            {
+              "id": "invoice_number"
+            },
+            {
+              "id": "date_due"
+            }
+          ]
         }
       ]
     }

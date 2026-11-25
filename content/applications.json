@@ -135,10 +135,6 @@
   "views": [
     {
       "id": "list",
-      "nav": {
-        "parent": "customers",
-        "label": "Applications"
-      },
       "tabs": [
         {
           "id": "new",

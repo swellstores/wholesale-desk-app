@@ -2,41 +2,174 @@
   "collection": "companies",
   "description": "Wholesale Desk: approved businesses, their buyers, payment terms, credit and tax exemption",
   "fields": [
-    { "id": "name", "label": "Company", "type": "text", "required": true },
-    { "id": "contact_email", "label": "Contact email", "type": "text", "hint": "Where terms and account emails go." },
-    { "id": "group", "label": "Customer group", "type": "text", "hint": "Its buyers are in this group and get its prices." },
-    { "id": "approved_at", "label": "Approved", "type": "datetime", "readonly": true },
-    { "id": "net_days", "label": "Net days", "type": "integer", "min": 0, "hint": "Days to pay an order on terms. Empty or 0: no payment terms." },
-    { "id": "credit_limit", "label": "Credit limit", "type": "currency", "min": 0, "hint": "Required with terms: the most the company may owe on terms at once. 0: no credit." },
-    { "id": "credit_used", "label": "Credit used", "type": "currency", "readonly": true, "hint": "Owed on open orders on terms, refreshed daily." },
-    { "id": "terms_hold", "label": "Pause payment terms", "type": "toggle", "hint": "While on, checkout refuses the terms payment method for this company." },
-    { "id": "reminders_paused", "label": "Pause payment reminders", "type": "toggle", "hint": "For example, while an invoice is disputed." },
-    { "id": "tax_exempt", "label": "Tax exempt", "type": "toggle", "hint": "Only with a resale or exemption certificate on file." },
-    { "id": "certificate.file", "label": "Certificate", "type": "file" },
-    { "id": "certificate.permit", "label": "Permit or exemption number", "type": "text" },
-    { "id": "certificate.states", "label": "States or regions", "type": "text" },
-    { "id": "certificate.expires", "label": "Certificate expires", "type": "date" },
-    { "id": "notes", "label": "Internal notes", "type": "textarea" },
-    { "id": "terms_granted_at", "label": "Terms given", "type": "datetime", "readonly": true },
-    { "id": "terms_granted_by", "label": "Given by", "type": "text", "readonly": true }
+    {
+      "id": "name",
+      "label": "Company",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "contact_email",
+      "label": "Contact email",
+      "type": "text",
+      "hint": "Where terms and account emails go."
+    },
+    {
+      "id": "group",
+      "label": "Customer group",
+      "type": "text",
+      "hint": "Its buyers are in this group and get its prices."
+    },
+    {
+      "id": "approved_at",
+      "label": "Approved",
+      "type": "datetime",
+      "readonly": true
+    },
+    {
+      "id": "net_days",
+      "label": "Net days",
+      "type": "integer",
+      "min": 0,
+      "hint": "Days to pay an order on terms. Empty or 0: no payment terms."
+    },
+    {
+      "id": "credit_limit",
+      "label": "Credit limit",
+      "type": "currency",
+      "min": 0,
+      "hint": "Required with terms: the most the company may owe on terms at once. 0: no credit."
+    },
+    {
+      "id": "credit_used",
+      "label": "Credit used",
+      "type": "currency",
+      "readonly": true,
+      "hint": "Owed on open orders on terms, refreshed daily."
+    },
+    {
+      "id": "terms_hold",
+      "label": "Pause payment terms",
+      "type": "toggle",
+      "hint": "While on, checkout refuses the terms payment method for this company."
+    },
+    {
+      "id": "reminders_paused",
+      "label": "Pause payment reminders",
+      "type": "toggle",
+      "hint": "For example, while an invoice is disputed."
+    },
+    {
+      "id": "tax_exempt",
+      "label": "Tax exempt",
+      "type": "toggle",
+      "hint": "Only with a resale or exemption certificate on file."
+    },
+    {
+      "id": "certificate.file",
+      "label": "Certificate",
+      "type": "file"
+    },
+    {
+      "id": "certificate.permit",
+      "label": "Permit or exemption number",
+      "type": "text"
+    },
+    {
+      "id": "certificate.states",
+      "label": "States or regions",
+      "type": "text"
+    },
+    {
+      "id": "certificate.expires",
+      "label": "Certificate expires",
+      "type": "date"
+    },
+    {
+      "id": "notes",
+      "label": "Internal notes",
+      "type": "textarea"
+    },
+    {
+      "id": "terms_granted_at",
+      "label": "Terms given",
+      "type": "datetime",
+      "readonly": true
+    },
+    {
+      "id": "terms_granted_by",
+      "label": "Given by",
+      "type": "text",
+      "readonly": true
+    },
+    {
+      "id": "open_admin",
+      "label": "Open in Wholesale",
+      "type": "action",
+      "link": "frontend://companies/{id}"
+    }
   ],
   "views": [
     {
       "id": "list",
-      "nav": { "parent": "customers", "label": "Companies" },
+      "nav": {
+        "parent": "customers",
+        "label": "Wholesale",
+        "link": "frontend://"
+      },
       "tabs": [
-        { "id": "all", "label": "All" },
-        { "id": "terms", "label": "On terms", "query": { "net_days": { "$gt": 0 } } },
-        { "id": "held", "label": "Paused", "query": { "terms_hold": true } },
-        { "id": "exempt", "label": "Tax exempt", "query": { "tax_exempt": true } }
+        {
+          "id": "all",
+          "label": "All"
+        },
+        {
+          "id": "terms",
+          "label": "On terms",
+          "query": {
+            "net_days": {
+              "$gt": 0
+            }
+          }
+        },
+        {
+          "id": "held",
+          "label": "Paused",
+          "query": {
+            "terms_hold": true
+          }
+        },
+        {
+          "id": "exempt",
+          "label": "Tax exempt",
+          "query": {
+            "tax_exempt": true
+          }
+        }
       ],
       "fields": [
-        { "id": "name" },
-        { "id": "group" },
-        { "id": "net_days", "label": "Net" },
-        { "id": "credit_limit", "label": "Limit" },
-        { "id": "credit_used", "label": "Used" },
-        { "id": "approved_at", "label": "Approved", "type": "datetime" }
+        {
+          "id": "name"
+        },
+        {
+          "id": "group"
+        },
+        {
+          "id": "net_days",
+          "label": "Net"
+        },
+        {
+          "id": "credit_limit",
+          "label": "Limit"
+        },
+        {
+          "id": "credit_used",
+          "label": "Used"
+        },
+        {
+          "id": "approved_at",
+          "label": "Approved",
+          "type": "datetime"
+        }
       ],
       "sort": "name asc"
     },
@@ -49,8 +182,32 @@
           "type": "field_group",
           "label": "Company",
           "fields": [
-            { "type": "field_row", "fields": [{ "id": "name", "admin_span": 2 }, { "id": "contact_email", "admin_span": 2 }] },
-            { "type": "field_row", "fields": [{ "id": "group", "admin_span": 2 }, { "id": "approved_at", "admin_span": 2 }] }
+            {
+              "type": "field_row",
+              "fields": [
+                {
+                  "id": "name",
+                  "admin_span": 2
+                },
+                {
+                  "id": "contact_email",
+                  "admin_span": 2
+                }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                {
+                  "id": "group",
+                  "admin_span": 2
+                },
+                {
+                  "id": "approved_at",
+                  "admin_span": 2
+                }
+              ]
+            }
           ]
         },
         {
@@ -58,21 +215,92 @@
           "label": "Payment terms",
           "description": "Give terms with net days and a credit limit; the company's contact gets an email. Every change is logged.",
           "fields": [
-            { "type": "field_row", "fields": [{ "id": "net_days", "admin_span": 1 }, { "id": "credit_limit", "admin_span": 1 }, { "id": "credit_used", "admin_span": 2 }] },
-            { "type": "field_row", "fields": [{ "id": "terms_hold", "admin_span": 2 }, { "id": "reminders_paused", "admin_span": 2 }] },
-            { "type": "field_row", "fields": [{ "id": "terms_granted_at", "admin_span": 2 }, { "id": "terms_granted_by", "admin_span": 2 }] }
+            {
+              "type": "field_row",
+              "fields": [
+                {
+                  "id": "net_days",
+                  "admin_span": 1
+                },
+                {
+                  "id": "credit_limit",
+                  "admin_span": 1
+                },
+                {
+                  "id": "credit_used",
+                  "admin_span": 2
+                }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                {
+                  "id": "terms_hold",
+                  "admin_span": 2
+                },
+                {
+                  "id": "reminders_paused",
+                  "admin_span": 2
+                }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                {
+                  "id": "terms_granted_at",
+                  "admin_span": 2
+                },
+                {
+                  "id": "terms_granted_by",
+                  "admin_span": 2
+                }
+              ]
+            }
           ]
         },
         {
           "type": "field_group",
           "label": "Tax exemption",
           "fields": [
-            { "type": "field_row", "fields": [{ "id": "certificate.permit", "admin_span": 2 }, { "id": "certificate.states", "admin_span": 2 }] },
-            { "type": "field_row", "fields": [{ "id": "certificate.file", "admin_span": 2 }, { "id": "certificate.expires", "admin_span": 2 }] },
-            { "id": "tax_exempt" }
+            {
+              "type": "field_row",
+              "fields": [
+                {
+                  "id": "certificate.permit",
+                  "admin_span": 2
+                },
+                {
+                  "id": "certificate.states",
+                  "admin_span": 2
+                }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                {
+                  "id": "certificate.file",
+                  "admin_span": 2
+                },
+                {
+                  "id": "certificate.expires",
+                  "admin_span": 2
+                }
+              ]
+            },
+            {
+              "id": "tax_exempt"
+            }
           ]
         },
-        { "id": "notes" }
+        {
+          "id": "notes"
+        },
+        {
+          "id": "open_admin"
+        }
       ]
     }
   ]

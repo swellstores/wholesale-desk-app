@@ -1,520 +1,523 @@
 {
-	"id": "wholesale_desk",
-	"name": "Wholesale Desk",
-	"type": "admin",
-	"version": "2.0.0",
-	"description": "Sell to approved businesses: applications, trade prices, quick order, quotes and net terms with credit control",
-	"images": [
-		{
-			"id": "quick-order",
-			"title": "Quick order by SKU",
-			"description": "Buyers enter SKUs or paste a list from a spreadsheet. Quantities round up to case sizes.",
-			"image_src": "assets/screenshots/1-quick-order.png"
-		},
-		{
-			"id": "apply",
-			"title": "Applications for wholesale accounts",
-			"description": "Businesses apply from the storefront. Approving one sets their group, terms and prices.",
-			"image_src": "assets/screenshots/2-apply.png"
-		}
-	],
-	"support_email": "support@swell.is",
-	"documentation_url": "https://developers.swell.is/app-guides/wholesale-desk",
-	"permissions": [],
-	"storefront": {
-		"data": [
-			{
-				"id": "options",
-				"label": "Wholesale options",
-				"description": "Which Wholesale Desk features are on (quotes, payment terms, members-only ordering, PO required), how long application review takes and the minimum order per customer group. The same for every shopper.",
-				"scope": "store",
-				"from": {
-					"function": "storefront-options"
-				},
-				"cache": 300,
-				"sample": {
-					"quotes": true,
-					"terms": true,
-					"members_only": false,
-					"po_required": false,
-					"review_time": "within two business days",
-					"minimums": [
-						{
-							"group": "trade",
-							"amount": {
-								"amount": 150,
-								"currency": "USD",
-								"formatted": "$150.00"
-							}
-						}
-					]
-				}
-			},
-			{
-				"id": "quotes",
-				"label": "Your quotes",
-				"description": "The signed-in buyer's latest quotes, newest first: number, status, lines, totals, expiry and a checkout link once accepted.",
-				"scope": "account",
-				"from": {
-					"collection": "quotes",
-					"where": {
-						"account_id": "$account.id"
-					},
-					"fields": [
-						"id",
-						"number",
-						"status",
-						"items",
-						"item_count",
-						"total_requested",
-						"total",
-						"currency",
-						"notes",
-						"po_number",
-						"reply",
-						"date_created",
-						"date_quoted",
-						"date_expires",
-						"checkout_url",
-						"order_number"
-					],
-					"sort": "date_created desc",
-					"limit": 10
-				},
-				"sample": [
-					{
-						"id": "sample-quote-1",
-						"number": "Q-1004",
-						"status": "quoted",
-						"item_count": 2,
-						"currency": "USD",
-						"items": [
-							{
-								"product_name": "House espresso beans, 1 kg",
-								"variant_name": "",
-								"sku": "ESP-HOUSE-1K",
-								"quantity": 24,
-								"price": 21.5,
-								"price_quoted": 19.9
-							},
-							{
-								"product_name": "Compostable cups, 12 oz",
-								"variant_name": "Case of 1,000",
-								"sku": "CUP-12-1000",
-								"quantity": 4,
-								"price": 96,
-								"price_quoted": 89
-							}
-						],
-						"total_requested": 900,
-						"total": 833.6,
-						"notes": "Monthly order for two sites",
-						"po_number": "PO-7781",
-						"reply": "Volume pricing applied for 24+ bags.",
-						"date_created": "2026-11-10T15:00:00.000Z",
-						"date_quoted": "2026-11-11T10:00:00.000Z",
-						"date_expires": "2026-12-11T10:00:00.000Z",
-						"checkout_url": null,
-						"order_number": null
-					},
-					{
-						"id": "sample-quote-2",
-						"number": "Q-1003",
-						"status": "requested",
-						"item_count": 1,
-						"currency": "USD",
-						"items": [
-							{
-								"product_name": "Oat milk, barista edition",
-								"variant_name": "Case of 12",
-								"sku": "OAT-B-12",
-								"quantity": 10,
-								"price": 34,
-								"price_quoted": null
-							}
-						],
-						"total_requested": 340,
-						"total": null,
-						"notes": "",
-						"po_number": "",
-						"reply": "",
-						"date_created": "2026-11-12T09:30:00.000Z",
-						"date_quoted": null,
-						"date_expires": null,
-						"checkout_url": null,
-						"order_number": null
-					}
-				]
-			},
-			{
-				"id": "terms",
-				"label": "Payment terms",
-				"description": "The signed-in buyer's company, net terms, credit limit, credit used and available, whether new terms orders are on hold, the store's How to pay text, and open invoices on terms with links to each printable invoice.",
-				"scope": "account",
-				"from": {
-					"function": "storefront-terms"
-				},
-				"cache": 60,
-				"sample": {
-					"approved": true,
-					"company": "Harbor Street Café",
-					"group": "trade",
-					"eligible": true,
-					"net_days": 30,
-					"credit_limit": {
-						"amount": 5000,
-						"currency": "USD",
-						"formatted": "$5,000.00"
-					},
-					"credit_used": {
-						"amount": 1240,
-						"currency": "USD",
-						"formatted": "$1,240.00"
-					},
-					"credit_available": {
-						"amount": 3760,
-						"currency": "USD",
-						"formatted": "$3,760.00"
-					},
-					"on_hold": false,
-					"minimum_order": {
-						"amount": 150,
-						"currency": "USD",
-						"formatted": "$150.00"
-					},
-					"how_to_pay": "ACH to Harbor Roasters, routing 000000000, account 000000000.\nOr mail a check to 12 Dock St, Portland OR.",
-					"open_orders": [
-						{
-							"order_id": "6735c0a1e1b2c3d4e5f60a42",
-							"number": "1042",
-							"invoice_number": "INV-1042",
-							"total": {
-								"amount": 820,
-								"currency": "USD",
-								"formatted": "$820.00"
-							},
-							"date_due": "2026-12-04T00:00:00.000Z",
-							"overdue": false,
-							"invoice_url": "https://example.swell.store/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a42?t=sample"
-						},
-						{
-							"order_id": "6735c0a1e1b2c3d4e5f60a37",
-							"number": "1037",
-							"invoice_number": "INV-1037",
-							"total": {
-								"amount": 420,
-								"currency": "USD",
-								"formatted": "$420.00"
-							},
-							"date_due": "2026-11-20T00:00:00.000Z",
-							"overdue": false,
-							"invoice_url": "https://example.swell.store/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a37?t=sample"
-						}
-					],
-					"overdue_count": 0,
-					"overdue_total": {
-						"amount": 0,
-						"currency": "USD",
-						"formatted": "$0.00"
-					}
-				}
-			},
-			{
-				"id": "application",
-				"label": "Account application",
-				"description": "The signed-in customer's latest account application: its status and company, so a page can say it is under review.",
-				"scope": "account",
-				"from": {
-					"collection": "applications",
-					"where": {
-						"account_id": "$account.id"
-					},
-					"fields": [
-						"status",
-						"company",
-						"date_created",
-						"date_reviewed"
-					],
-					"sort": "date_created desc",
-					"limit": 1
-				},
-				"sample": [
-					{
-						"status": "new",
-						"company": "Harbor Street Café",
-						"date_created": "2026-11-12T09:30:00.000Z",
-						"date_reviewed": null
-					}
-				]
-			}
-		],
-		"actions": [
-			{
-				"id": "apply",
-				"label": "Account application",
-				"description": "A business applies for a wholesale account, optionally with its resale or exemption certificate details. The store reviews it (or approves it automatically) and emails the answer. Approval gives trade prices; payment terms are a separate step.",
-				"function": "storefront-apply",
-				"requires": "none",
-				"fields": [
-					{
-						"id": "company",
-						"type": "text",
-						"required": true,
-						"max": 120
-					},
-					{
-						"id": "first_name",
-						"type": "text",
-						"required": true,
-						"max": 60
-					},
-					{
-						"id": "last_name",
-						"type": "text",
-						"required": true,
-						"max": 60
-					},
-					{
-						"id": "email",
-						"type": "email",
-						"required": true
-					},
-					{
-						"id": "phone",
-						"type": "text",
-						"max": 40
-					},
-					{
-						"id": "tax_id",
-						"type": "text",
-						"max": 40
-					},
-					{
-						"id": "website",
-						"type": "text",
-						"max": 200
-					},
-					{
-						"id": "business_type",
-						"type": "text",
-						"max": 80
-					},
-					{
-						"id": "city",
-						"type": "text",
-						"max": 80
-					},
-					{
-						"id": "country",
-						"type": "text",
-						"max": 80
-					},
-					{
-						"id": "permit",
-						"type": "text",
-						"max": 60
-					},
-					{
-						"id": "permit_states",
-						"type": "text",
-						"max": 120
-					},
-					{
-						"id": "permit_expires",
-						"type": "text",
-						"max": 20
-					},
-					{
-						"id": "message",
-						"type": "textarea",
-						"max": 2000
-					},
-					{
-						"id": "nickname",
-						"type": "text",
-						"max": 100
-					}
-				],
-				"effects": [
-					"message",
-					"redirect"
-				]
-			},
-			{
-				"id": "quick_order",
-				"label": "Quick order",
-				"description": "Adds products to the cart by SKU: up to 10 rows of SKU and quantity, and a pasted list (one SKU and quantity a line). Valid lines are added; the message lists any that weren't, and quantities rounded up to case sizes.",
-				"function": "storefront-quick-order",
-				"requires": "account",
-				"fields": [
-					{
-						"id": "lines",
-						"type": "textarea",
-						"max": 20000
-					},
-					{
-						"id": "sku_1",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_1",
-						"type": "number"
-					},
-					{
-						"id": "sku_2",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_2",
-						"type": "number"
-					},
-					{
-						"id": "sku_3",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_3",
-						"type": "number"
-					},
-					{
-						"id": "sku_4",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_4",
-						"type": "number"
-					},
-					{
-						"id": "sku_5",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_5",
-						"type": "number"
-					},
-					{
-						"id": "sku_6",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_6",
-						"type": "number"
-					},
-					{
-						"id": "sku_7",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_7",
-						"type": "number"
-					},
-					{
-						"id": "sku_8",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_8",
-						"type": "number"
-					},
-					{
-						"id": "sku_9",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_9",
-						"type": "number"
-					},
-					{
-						"id": "sku_10",
-						"type": "text",
-						"max": 64
-					},
-					{
-						"id": "qty_10",
-						"type": "number"
-					}
-				],
-				"effects": [
-					"cart_add",
-					"message"
-				]
-			},
-			{
-				"id": "request_quote",
-				"label": "Request a quote",
-				"description": "Turns the signed-in customer's cart into a quote request for the store to price.",
-				"function": "storefront-request-quote",
-				"requires": "account",
-				"fields": [
-					{
-						"id": "notes",
-						"type": "textarea",
-						"max": 2000
-					},
-					{
-						"id": "po_number",
-						"type": "text",
-						"max": 60
-					}
-				],
-				"effects": [
-					"message",
-					"redirect"
-				]
-			},
-			{
-				"id": "accept_quote",
-				"label": "Accept a quote",
-				"description": "Accepts a priced quote: the store prepares a checkout at the quoted prices.",
-				"function": "storefront-accept-quote",
-				"requires": "account",
-				"fields": [
-					{
-						"id": "quote",
-						"type": "hidden",
-						"required": true,
-						"max": 64
-					}
-				],
-				"effects": [
-					"message",
-					"redirect",
-					"reload"
-				]
-			},
-			{
-				"id": "decline_quote",
-				"label": "Decline a quote",
-				"description": "Declines a priced quote, with an optional reason for the store.",
-				"function": "storefront-decline-quote",
-				"requires": "account",
-				"fields": [
-					{
-						"id": "quote",
-						"type": "hidden",
-						"required": true,
-						"max": 64
-					},
-					{
-						"id": "reason",
-						"type": "textarea",
-						"max": 1000
-					}
-				],
-				"effects": [
-					"message",
-					"reload"
-				]
-			}
-		]
-	}
+  "id": "wholesale_desk",
+  "name": "Wholesale Desk",
+  "type": "admin",
+  "version": "2.0.0",
+  "description": "Sell to approved businesses: applications, trade prices, quick order, quotes and net terms with credit control",
+  "images": [
+    {
+      "id": "quick-order",
+      "title": "Quick order by SKU",
+      "description": "Buyers enter SKUs or paste a list from a spreadsheet. Quantities round up to case sizes.",
+      "image_src": "assets/screenshots/1-quick-order.png"
+    },
+    {
+      "id": "apply",
+      "title": "Applications for wholesale accounts",
+      "description": "Businesses apply from the storefront. Approving one sets their group, terms and prices.",
+      "image_src": "assets/screenshots/2-apply.png"
+    }
+  ],
+  "support_email": "support@swell.is",
+  "documentation_url": "https://developers.swell.is/app-guides/wholesale-desk",
+  "permissions": [],
+  "frontend": {
+    "hosting": "managed"
+  },
+  "storefront": {
+    "data": [
+      {
+        "id": "options",
+        "label": "Wholesale options",
+        "description": "Which Wholesale Desk features are on (quotes, payment terms, members-only ordering, PO required), how long application review takes and the minimum order per customer group. The same for every shopper.",
+        "scope": "store",
+        "from": {
+          "function": "storefront-options"
+        },
+        "cache": 300,
+        "sample": {
+          "quotes": true,
+          "terms": true,
+          "members_only": false,
+          "po_required": false,
+          "review_time": "within two business days",
+          "minimums": [
+            {
+              "group": "trade",
+              "amount": {
+                "amount": 150,
+                "currency": "USD",
+                "formatted": "$150.00"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": "quotes",
+        "label": "Your quotes",
+        "description": "The signed-in buyer's latest quotes, newest first: number, status, lines, totals, expiry and a checkout link once accepted.",
+        "scope": "account",
+        "from": {
+          "collection": "quotes",
+          "where": {
+            "account_id": "$account.id"
+          },
+          "fields": [
+            "id",
+            "number",
+            "status",
+            "items",
+            "item_count",
+            "total_requested",
+            "total",
+            "currency",
+            "notes",
+            "po_number",
+            "reply",
+            "date_created",
+            "date_quoted",
+            "date_expires",
+            "checkout_url",
+            "order_number"
+          ],
+          "sort": "date_created desc",
+          "limit": 10
+        },
+        "sample": [
+          {
+            "id": "sample-quote-1",
+            "number": "Q-1004",
+            "status": "quoted",
+            "item_count": 2,
+            "currency": "USD",
+            "items": [
+              {
+                "product_name": "House espresso beans, 1 kg",
+                "variant_name": "",
+                "sku": "ESP-HOUSE-1K",
+                "quantity": 24,
+                "price": 21.5,
+                "price_quoted": 19.9
+              },
+              {
+                "product_name": "Compostable cups, 12 oz",
+                "variant_name": "Case of 1,000",
+                "sku": "CUP-12-1000",
+                "quantity": 4,
+                "price": 96,
+                "price_quoted": 89
+              }
+            ],
+            "total_requested": 900,
+            "total": 833.6,
+            "notes": "Monthly order for two sites",
+            "po_number": "PO-7781",
+            "reply": "Volume pricing applied for 24+ bags.",
+            "date_created": "2026-11-10T15:00:00.000Z",
+            "date_quoted": "2026-11-11T10:00:00.000Z",
+            "date_expires": "2026-12-11T10:00:00.000Z",
+            "checkout_url": null,
+            "order_number": null
+          },
+          {
+            "id": "sample-quote-2",
+            "number": "Q-1003",
+            "status": "requested",
+            "item_count": 1,
+            "currency": "USD",
+            "items": [
+              {
+                "product_name": "Oat milk, barista edition",
+                "variant_name": "Case of 12",
+                "sku": "OAT-B-12",
+                "quantity": 10,
+                "price": 34,
+                "price_quoted": null
+              }
+            ],
+            "total_requested": 340,
+            "total": null,
+            "notes": "",
+            "po_number": "",
+            "reply": "",
+            "date_created": "2026-11-12T09:30:00.000Z",
+            "date_quoted": null,
+            "date_expires": null,
+            "checkout_url": null,
+            "order_number": null
+          }
+        ]
+      },
+      {
+        "id": "terms",
+        "label": "Payment terms",
+        "description": "The signed-in buyer's company, net terms, credit limit, credit used and available, whether new terms orders are on hold, the store's How to pay text, and open invoices on terms with links to each printable invoice.",
+        "scope": "account",
+        "from": {
+          "function": "storefront-terms"
+        },
+        "cache": 60,
+        "sample": {
+          "approved": true,
+          "company": "Harbor Street Café",
+          "group": "trade",
+          "eligible": true,
+          "net_days": 30,
+          "credit_limit": {
+            "amount": 5000,
+            "currency": "USD",
+            "formatted": "$5,000.00"
+          },
+          "credit_used": {
+            "amount": 1240,
+            "currency": "USD",
+            "formatted": "$1,240.00"
+          },
+          "credit_available": {
+            "amount": 3760,
+            "currency": "USD",
+            "formatted": "$3,760.00"
+          },
+          "on_hold": false,
+          "minimum_order": {
+            "amount": 150,
+            "currency": "USD",
+            "formatted": "$150.00"
+          },
+          "how_to_pay": "ACH to Harbor Roasters, routing 000000000, account 000000000.\nOr mail a check to 12 Dock St, Portland OR.",
+          "open_orders": [
+            {
+              "order_id": "6735c0a1e1b2c3d4e5f60a42",
+              "number": "1042",
+              "invoice_number": "INV-1042",
+              "total": {
+                "amount": 820,
+                "currency": "USD",
+                "formatted": "$820.00"
+              },
+              "date_due": "2026-12-04T00:00:00.000Z",
+              "overdue": false,
+              "invoice_url": "https://example.swell.store/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a42?t=sample"
+            },
+            {
+              "order_id": "6735c0a1e1b2c3d4e5f60a37",
+              "number": "1037",
+              "invoice_number": "INV-1037",
+              "total": {
+                "amount": 420,
+                "currency": "USD",
+                "formatted": "$420.00"
+              },
+              "date_due": "2026-11-20T00:00:00.000Z",
+              "overdue": false,
+              "invoice_url": "https://example.swell.store/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a37?t=sample"
+            }
+          ],
+          "overdue_count": 0,
+          "overdue_total": {
+            "amount": 0,
+            "currency": "USD",
+            "formatted": "$0.00"
+          }
+        }
+      },
+      {
+        "id": "application",
+        "label": "Account application",
+        "description": "The signed-in customer's latest account application: its status and company, so a page can say it is under review.",
+        "scope": "account",
+        "from": {
+          "collection": "applications",
+          "where": {
+            "account_id": "$account.id"
+          },
+          "fields": [
+            "status",
+            "company",
+            "date_created",
+            "date_reviewed"
+          ],
+          "sort": "date_created desc",
+          "limit": 1
+        },
+        "sample": [
+          {
+            "status": "new",
+            "company": "Harbor Street Café",
+            "date_created": "2026-11-12T09:30:00.000Z",
+            "date_reviewed": null
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "apply",
+        "label": "Account application",
+        "description": "A business applies for a wholesale account, optionally with its resale or exemption certificate details. The store reviews it (or approves it automatically) and emails the answer. Approval gives trade prices; payment terms are a separate step.",
+        "function": "storefront-apply",
+        "requires": "none",
+        "fields": [
+          {
+            "id": "company",
+            "type": "text",
+            "required": true,
+            "max": 120
+          },
+          {
+            "id": "first_name",
+            "type": "text",
+            "required": true,
+            "max": 60
+          },
+          {
+            "id": "last_name",
+            "type": "text",
+            "required": true,
+            "max": 60
+          },
+          {
+            "id": "email",
+            "type": "email",
+            "required": true
+          },
+          {
+            "id": "phone",
+            "type": "text",
+            "max": 40
+          },
+          {
+            "id": "tax_id",
+            "type": "text",
+            "max": 40
+          },
+          {
+            "id": "website",
+            "type": "text",
+            "max": 200
+          },
+          {
+            "id": "business_type",
+            "type": "text",
+            "max": 80
+          },
+          {
+            "id": "city",
+            "type": "text",
+            "max": 80
+          },
+          {
+            "id": "country",
+            "type": "text",
+            "max": 80
+          },
+          {
+            "id": "permit",
+            "type": "text",
+            "max": 60
+          },
+          {
+            "id": "permit_states",
+            "type": "text",
+            "max": 120
+          },
+          {
+            "id": "permit_expires",
+            "type": "text",
+            "max": 20
+          },
+          {
+            "id": "message",
+            "type": "textarea",
+            "max": 2000
+          },
+          {
+            "id": "nickname",
+            "type": "text",
+            "max": 100
+          }
+        ],
+        "effects": [
+          "message",
+          "redirect"
+        ]
+      },
+      {
+        "id": "quick_order",
+        "label": "Quick order",
+        "description": "Adds products to the cart by SKU: up to 10 rows of SKU and quantity, and a pasted list (one SKU and quantity a line). Valid lines are added; the message lists any that weren't, and quantities rounded up to case sizes.",
+        "function": "storefront-quick-order",
+        "requires": "account",
+        "fields": [
+          {
+            "id": "lines",
+            "type": "textarea",
+            "max": 20000
+          },
+          {
+            "id": "sku_1",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_1",
+            "type": "number"
+          },
+          {
+            "id": "sku_2",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_2",
+            "type": "number"
+          },
+          {
+            "id": "sku_3",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_3",
+            "type": "number"
+          },
+          {
+            "id": "sku_4",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_4",
+            "type": "number"
+          },
+          {
+            "id": "sku_5",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_5",
+            "type": "number"
+          },
+          {
+            "id": "sku_6",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_6",
+            "type": "number"
+          },
+          {
+            "id": "sku_7",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_7",
+            "type": "number"
+          },
+          {
+            "id": "sku_8",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_8",
+            "type": "number"
+          },
+          {
+            "id": "sku_9",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_9",
+            "type": "number"
+          },
+          {
+            "id": "sku_10",
+            "type": "text",
+            "max": 64
+          },
+          {
+            "id": "qty_10",
+            "type": "number"
+          }
+        ],
+        "effects": [
+          "cart_add",
+          "message"
+        ]
+      },
+      {
+        "id": "request_quote",
+        "label": "Request a quote",
+        "description": "Turns the signed-in customer's cart into a quote request for the store to price.",
+        "function": "storefront-request-quote",
+        "requires": "account",
+        "fields": [
+          {
+            "id": "notes",
+            "type": "textarea",
+            "max": 2000
+          },
+          {
+            "id": "po_number",
+            "type": "text",
+            "max": 60
+          }
+        ],
+        "effects": [
+          "message",
+          "redirect"
+        ]
+      },
+      {
+        "id": "accept_quote",
+        "label": "Accept a quote",
+        "description": "Accepts a priced quote: the store prepares a checkout at the quoted prices.",
+        "function": "storefront-accept-quote",
+        "requires": "account",
+        "fields": [
+          {
+            "id": "quote",
+            "type": "hidden",
+            "required": true,
+            "max": 64
+          }
+        ],
+        "effects": [
+          "message",
+          "redirect",
+          "reload"
+        ]
+      },
+      {
+        "id": "decline_quote",
+        "label": "Decline a quote",
+        "description": "Declines a priced quote, with an optional reason for the store.",
+        "function": "storefront-decline-quote",
+        "requires": "account",
+        "fields": [
+          {
+            "id": "quote",
+            "type": "hidden",
+            "required": true,
+            "max": 64
+          },
+          {
+            "id": "reason",
+            "type": "textarea",
+            "max": 1000
+          }
+        ],
+        "effects": [
+          "message",
+          "reload"
+        ]
+      }
+    ]
+  }
 }

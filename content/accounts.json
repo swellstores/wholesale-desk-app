@@ -1,7 +1,13 @@
 {
   "collection": "accounts",
-  "description": "Wholesale Desk: the company a customer orders for",
+  "description": "Wholesale Desk: the customer's company, terms, credit and invoices",
   "fields": [
+    {
+      "id": "wholesale_panel",
+      "label": "Wholesale",
+      "type": "component",
+      "component": "CustomerWholesale"
+    },
     {
       "id": "company",
       "label": "Company",
@@ -9,6 +15,12 @@
       "collection": "apps/wholesale_desk/companies",
       "key": "company_id",
       "hint": "The company this customer orders for: its terms, credit and prices."
+    },
+    {
+      "id": "open_wholesale",
+      "label": "Open Wholesale",
+      "type": "action",
+      "link": "frontend://companies"
     }
   ],
   "views": [
@@ -20,7 +32,13 @@
           "label": "Wholesale",
           "fields": [
             {
+              "id": "wholesale_panel"
+            },
+            {
               "id": "company"
+            },
+            {
+              "id": "open_wholesale"
             }
           ]
         }
@@ -36,7 +54,12 @@
             "$app.wholesale_desk.company_id": {
               "$ne": null
             }
-          }
+          },
+          "fields": [
+            {
+              "id": "company"
+            }
+          ]
         }
       ]
     }

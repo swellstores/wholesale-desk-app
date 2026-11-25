@@ -1,11 +1,13 @@
 {
   "name": "wholesale-desk",
-  "description": "Wholesale Desk: account approval, a private storefront, quick order, quotes, net terms and group prices",
+  "description": "Wholesale Desk: applications, companies, trade prices, quick order, quotes and net terms with credit control",
   "private": true,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "scripts": {
-    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
-    "test": "vitest run"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test && npm run typecheck:components && npm run typecheck:frontend",
+    "test": "vitest run",
+    "typecheck:components": "tsc -p components/tsconfig.json",
+    "typecheck:frontend": "cd frontend && npx vinext typegen && npx tsc --noEmit --incremental false"
   },
   "devDependencies": {
     "@swell/app-types": "^1.2.0",

@@ -1,0 +1,22 @@
+{
+  "description": "Payments recorded against invoices on terms in Wholesale Desk: one payment (a check, a transfer) split across a company's invoices, with who recorded it. Each allocation is also a Swell payment on its order.",
+  "label": "Receipts",
+  "fields": {
+    "company_id": { "type": "objectid" },
+    "date": { "type": "date", "description": "When the money arrived" },
+    "method": { "type": "string", "description": "How it was paid: check, ACH, wire…" },
+    "reference": { "type": "string", "description": "Check number or transfer reference" },
+    "amount": { "type": "currency" },
+    "allocations": {
+      "type": "array",
+      "value_type": "object",
+      "fields": {
+        "order_id": { "type": "objectid" },
+        "payment_id": { "type": "objectid" },
+        "number": { "type": "string" },
+        "amount": { "type": "currency" }
+      }
+    },
+    "user": { "type": "string", "description": "The store user who recorded it" }
+  }
+}

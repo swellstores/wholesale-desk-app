@@ -1,0 +1,37 @@
+{
+  "collection": "products",
+  "description": "Wholesale Desk: a product's prices by customer group and quantity",
+  "fields": [
+    {
+      "id": "trade_prices",
+      "label": "Trade prices",
+      "type": "component",
+      "component": "ProductTradePrices"
+    },
+    {
+      "id": "open_prices",
+      "label": "Group prices",
+      "type": "action",
+      "link": "frontend://prices"
+    }
+  ],
+  "views": [
+    {
+      "id": "edit",
+      "tabs": [
+        {
+          "id": "trade_prices",
+          "label": "Trade prices",
+          "fields": [
+            {
+              "id": "trade_prices"
+            },
+            {
+              "id": "open_prices"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

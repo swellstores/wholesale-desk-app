@@ -21,12 +21,30 @@
       "label": "Status",
       "type": "select",
       "options": [
-        { "value": "requested", "label": "Requested" },
-        { "value": "quoted", "label": "Quoted" },
-        { "value": "accepted", "label": "Accepted" },
-        { "value": "ordered", "label": "Ordered" },
-        { "value": "declined", "label": "Declined" },
-        { "value": "expired", "label": "Expired" }
+        {
+          "value": "requested",
+          "label": "Requested"
+        },
+        {
+          "value": "quoted",
+          "label": "Quoted"
+        },
+        {
+          "value": "accepted",
+          "label": "Accepted"
+        },
+        {
+          "value": "ordered",
+          "label": "Ordered"
+        },
+        {
+          "value": "declined",
+          "label": "Declined"
+        },
+        {
+          "value": "expired",
+          "label": "Expired"
+        }
       ],
       "hint": "Set to Quoted when every line is priced: the customer gets an email with your prices."
     },
@@ -167,26 +185,75 @@
   "views": [
     {
       "id": "list",
-      "nav": {
-        "parent": "orders",
-        "label": "Quotes"
-      },
       "tabs": [
-        { "id": "requested", "label": "Requested", "query": { "status": "requested" } },
-        { "id": "quoted", "label": "Quoted", "query": { "status": "quoted" } },
-        { "id": "accepted", "label": "Accepted", "query": { "status": "accepted" } },
-        { "id": "ordered", "label": "Ordered", "query": { "status": "ordered" } },
-        { "id": "closed", "label": "Closed", "query": { "status": { "$in": ["declined", "expired"] } } }
+        {
+          "id": "requested",
+          "label": "Requested",
+          "query": {
+            "status": "requested"
+          }
+        },
+        {
+          "id": "quoted",
+          "label": "Quoted",
+          "query": {
+            "status": "quoted"
+          }
+        },
+        {
+          "id": "accepted",
+          "label": "Accepted",
+          "query": {
+            "status": "accepted"
+          }
+        },
+        {
+          "id": "ordered",
+          "label": "Ordered",
+          "query": {
+            "status": "ordered"
+          }
+        },
+        {
+          "id": "closed",
+          "label": "Closed",
+          "query": {
+            "status": {
+              "$in": [
+                "declined",
+                "expired"
+              ]
+            }
+          }
+        }
       ],
       "fields": [
-        { "id": "number" },
-        { "id": "account" },
-        { "id": "status" },
-        { "id": "item_count" },
-        { "id": "total_requested" },
-        { "id": "total" },
-        { "id": "date_created", "label": "Requested", "type": "datetime" },
-        { "id": "date_expires" }
+        {
+          "id": "number"
+        },
+        {
+          "id": "account"
+        },
+        {
+          "id": "status"
+        },
+        {
+          "id": "item_count"
+        },
+        {
+          "id": "total_requested"
+        },
+        {
+          "id": "total"
+        },
+        {
+          "id": "date_created",
+          "label": "Requested",
+          "type": "datetime"
+        },
+        {
+          "id": "date_expires"
+        }
       ],
       "sort": "date_created desc"
     },
@@ -197,33 +264,68 @@
         {
           "type": "field_row",
           "fields": [
-            { "id": "number", "admin_span": 1 },
-            { "id": "status", "admin_span": 1 },
-            { "id": "account", "admin_span": 2 }
+            {
+              "id": "number",
+              "admin_span": 1
+            },
+            {
+              "id": "status",
+              "admin_span": 1
+            },
+            {
+              "id": "account",
+              "admin_span": 2
+            }
           ]
         },
         {
           "type": "field_row",
           "fields": [
-            { "id": "po_number", "admin_span": 1 },
-            { "id": "notes", "admin_span": 3 }
-          ]
-        },
-        { "id": "items" },
-        {
-          "type": "field_row",
-          "fields": [
-            { "id": "item_count", "admin_span": 1 },
-            { "id": "total_requested", "admin_span": 1 },
-            { "id": "total", "admin_span": 1 },
-            { "id": "currency", "admin_span": 1 }
+            {
+              "id": "po_number",
+              "admin_span": 1
+            },
+            {
+              "id": "notes",
+              "admin_span": 3
+            }
           ]
         },
         {
+          "id": "items"
+        },
+        {
           "type": "field_row",
           "fields": [
-            { "id": "reply", "admin_span": 3 },
-            { "id": "date_expires", "admin_span": 1 }
+            {
+              "id": "item_count",
+              "admin_span": 1
+            },
+            {
+              "id": "total_requested",
+              "admin_span": 1
+            },
+            {
+              "id": "total",
+              "admin_span": 1
+            },
+            {
+              "id": "currency",
+              "admin_span": 1
+            }
+          ]
+        },
+        {
+          "type": "field_row",
+          "fields": [
+            {
+              "id": "reply",
+              "admin_span": 3
+            },
+            {
+              "id": "date_expires",
+              "admin_span": 1
+            }
           ]
         },
         {
@@ -233,14 +335,30 @@
             {
               "type": "field_row",
               "fields": [
-                { "id": "date_quoted", "admin_span": 1 },
-                { "id": "date_accepted", "admin_span": 1 },
-                { "id": "date_declined", "admin_span": 1 },
-                { "id": "order_number", "admin_span": 1 }
+                {
+                  "id": "date_quoted",
+                  "admin_span": 1
+                },
+                {
+                  "id": "date_accepted",
+                  "admin_span": 1
+                },
+                {
+                  "id": "date_declined",
+                  "admin_span": 1
+                },
+                {
+                  "id": "order_number",
+                  "admin_span": 1
+                }
               ]
             },
-            { "id": "decline_reason" },
-            { "id": "checkout_url" }
+            {
+              "id": "decline_reason"
+            },
+            {
+              "id": "checkout_url"
+            }
           ]
         }
       ]
