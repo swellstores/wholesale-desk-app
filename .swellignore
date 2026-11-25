@@ -1,0 +1,10 @@
+# Kept in git, not part of the published app
+.swellignore
+/test/
+/docs/
+/vitest.config.*
+*.test.*
+*.spec.*
+/frontend/dist/
+/frontend/.vinext/
+/frontend/.wrangler/
