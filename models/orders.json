@@ -1,5 +1,5 @@
 {
-  "description": "Wholesale Desk fields on orders: payment terms, the buyer's PO number and the quote it came from.",
+  "description": "Wholesale Desk fields on orders: payment terms, the company, the buyer's PO number, the invoice number and the quote it came from.",
   "fields": {
     "terms": {
       "type": "bool",
@@ -23,7 +23,21 @@
     },
     "reminder_sent": {
       "type": "string",
-      "enum": ["none", "due_soon", "overdue"]
+      "enum": [
+        "none",
+        "due_soon",
+        "due_today",
+        "overdue",
+        "hold"
+      ]
+    },
+    "company_id": {
+      "type": "objectid",
+      "description": "The buyer's company"
+    },
+    "invoice_number": {
+      "type": "string",
+      "description": "The invoice number for an order on terms: the invoice prefix and the order number"
     }
   }
 }

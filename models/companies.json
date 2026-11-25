@@ -1,0 +1,156 @@
+{
+  "description": "Approved businesses: their buyers, customer group, payment terms, credit and tax exemption. Terms, credit and exemption belong to the company, and every buyer in it shares them.",
+  "label": "Companies",
+  "name_pattern": "{name}",
+  "fields": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "contact_email": {
+      "type": "string",
+      "format": "email",
+      "description": "Where terms and account emails go: the applicant's email"
+    },
+    "group": {
+      "type": "string",
+      "description": "The customer group its buyers are in, which gives them its prices"
+    },
+    "members": {
+      "type": "array",
+      "value_type": "object",
+      "description": "The company's buyers",
+      "fields": {
+        "account_id": {
+          "type": "objectid",
+          "required": true
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "admin",
+            "buyer"
+          ],
+          "default": "buyer"
+        },
+        "date_added": {
+          "type": "date"
+        }
+      }
+    },
+    "member_ids": {
+      "type": "array",
+      "value_type": "objectid",
+      "description": "The members' account ids, for finding a buyer's company"
+    },
+    "application_id": {
+      "type": "objectid"
+    },
+    "approved_at": {
+      "type": "date"
+    },
+    "net_days": {
+      "type": "int",
+      "min": 0,
+      "description": "Days to pay an order on terms; empty or 0: no terms"
+    },
+    "credit_limit": {
+      "type": "currency",
+      "min": 0,
+      "description": "Most owed on terms at once. Terms need a limit; 0: no credit"
+    },
+    "terms_granted_at": {
+      "type": "date"
+    },
+    "terms_granted_by": {
+      "type": "string"
+    },
+    "terms_hold": {
+      "type": "bool",
+      "description": "The store paused this company's payment terms"
+    },
+    "reminders_paused": {
+      "type": "bool",
+      "description": "No payment reminders (for example, while an invoice is disputed)"
+    },
+    "credit_used": {
+      "type": "currency",
+      "description": "Owed on open orders on terms (a daily snapshot)"
+    },
+    "tax_exempt": {
+      "type": "bool",
+      "description": "Orders aren't taxed. Only with a resale or exemption certificate on file"
+    },
+    "certificate": {
+      "type": "object",
+      "fields": {
+        "file": {
+          "type": "file"
+        },
+        "permit": {
+          "type": "string",
+          "description": "Resale permit or exemption number"
+        },
+        "states": {
+          "type": "string",
+          "description": "States or regions it covers"
+        },
+        "expires": {
+          "type": "date"
+        }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "Internal notes, never shown to the buyer"
+    },
+    "log": {
+      "type": "array",
+      "value_type": "object",
+      "description": "Changes to terms, credit, holds and exemption: who, when, what",
+      "fields": {
+        "date": {
+          "type": "date"
+        },
+        "user": {
+          "type": "string"
+        },
+        "change": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  "events": {
+    "types": [
+      {
+        "id": "created"
+      },
+      {
+        "id": "updated"
+      },
+      {
+        "id": "deleted"
+      },
+      {
+        "id": "terms_granted",
+        "description": "Payment terms were given",
+        "conditions": {
+          "net_days": {
+            "$gt": 0
+          },
+          "$record": {
+            "$or": [
+              {
+                "net_days": null
+              },
+              {
+                "net_days": 0
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

@@ -1,23 +1,29 @@
 // The app's settings, read with their defaults. req.swell.settings() answers per settings file:
-// settings/access.json → `access`, settings/terms.json → `terms`, settings/quotes.json → `quotes`.
+// settings/approval.json → `approval`, settings/terms.json → `terms`, settings/quotes.json → `quotes`.
+// Swell writes a setting's declared default the first time the settings are read, so an unsaved setting reads as its
+// default; restricting settings (members_only) default off.
 import { isNum, isObj, round2, type Obj } from './util';
 
-export type GateMode = 'off' | 'site' | 'prices';
 export type AutoApprove = 'off' | 'all' | 'domains';
 
-export interface AccessSettings {
-  gate_mode: GateMode;
-  allowed_groups: string[]; // empty: any signed-in customer
+export interface ApprovalSettings {
   approval_group: string;
   auto_approve: AutoApprove;
-  auto_approve_domains: string[];
+  auto_approve_domains: string[]; // never a free email domain (FREE_MAIL)
+  review_time: string;
+  members_only: boolean;
+  delete_declined_months: number; // 0: keep
 }
 export interface Minimum { group: string; amount: number }
 export interface TermsSettings {
   terms_method: string | null; // null: payment terms off
   default_net_days: number;
-  default_credit_limit: number | null; // null: no limit
+  overdue_hold_days: number | null; // null: no overdue hold
   due_soon_days: number;
+  po_required: boolean;
+  how_to_pay: string;
+  invoice_prefix: string;
+  remit_to: string;
   minimums: Minimum[];
 }
 export interface QuoteSettings {
@@ -25,44 +31,52 @@ export interface QuoteSettings {
   valid_days: number;
   max_lines: number;
 }
-export interface AppSettings { access: AccessSettings; terms: TermsSettings; quotes: QuoteSettings }
+export interface AppSettings { approval: ApprovalSettings; terms: TermsSettings; quotes: QuoteSettings }
+
+// Free email domains: anyone can have an address there, so they never approve an application automatically
+export const FREE_MAIL = new Set([
+  'gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'hotmail.com', 'outlook.com', 'live.com', 'msn.com',
+  'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.com', 'gmx.de', 'gmx.net',
+  'web.de', 'mail.com', 'yandex.com', 'yandex.ru', 'zoho.com', 'hey.com', 'fastmail.com', 'qq.com', '163.com',
+]);
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const longText = (v: unknown, max: number): string =>
+  typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, max) : '';
 const int = (v: unknown, fallback: number, min: number): number =>
   isNum(v) && Number.isInteger(v) && v >= min ? v : typeof v === 'string' && /^\d+$/.test(v.trim()) && Number(v) >= min ? Number(v) : fallback;
 
-// A list setting: an array, or one comma-separated string (the gate's groups may be either, bridge-spec §1.4)
+// A list setting: an array, or one comma-separated string
 export function listOf(v: unknown): string[] {
   const list = Array.isArray(v) ? v : typeof v === 'string' ? v.split(',') : [];
   return list.filter((x): x is string => typeof x === 'string').map((x) => x.trim()).filter((x) => x && x.length <= 100);
 }
 
-// Pure: the settings answer → typed settings with defaults.
-// The declared defaults (settings/*.json) apply to unset values, except for the gate's two settings: they are read
-// exactly as the storefront host reads them (wave app-bridge.ts gateState: an unset or unknown mode is off, an
-// unset list allows any signed-in account), so this app's own checks never disagree with the host's gate. Swell
-// fills in the declared defaults (site, trade) when the merchant hasn't saved the settings.
+// Pure: the settings answer → typed settings with defaults
 export function readSettings(raw: unknown): AppSettings {
   const all: Obj = isObj(raw) ? raw : {};
-  const a: Obj = isObj(all.access) ? all.access : {};
+  const a: Obj = isObj(all.approval) ? all.approval : {};
   const t: Obj = isObj(all.terms) ? all.terms : {};
   const q: Obj = isObj(all.quotes) ? all.quotes : {};
-  const mode = a.gate_mode;
   const auto = a.auto_approve;
-  const limit = t.default_credit_limit;
   return {
-    access: {
-      gate_mode: mode === 'site' || mode === 'prices' ? mode : mode === true ? 'site' : 'off',
-      allowed_groups: listOf(a.allowed_groups),
+    approval: {
       approval_group: text(a.approval_group) || 'trade',
       auto_approve: auto === 'all' || auto === 'domains' ? auto : 'off',
-      auto_approve_domains: listOf(a.auto_approve_domains).map((d) => d.toLowerCase().replace(/^@/, '')),
+      auto_approve_domains: listOf(a.auto_approve_domains).map((d) => d.toLowerCase().replace(/^@/, '')).filter((d) => !FREE_MAIL.has(d)),
+      review_time: text(a.review_time).slice(0, 80) || 'within two business days',
+      members_only: a.members_only === true,
+      delete_declined_months: int(a.delete_declined_months, 12, 0),
     },
     terms: {
       terms_method: text(t.terms_method) || null,
-      default_net_days: int(t.default_net_days, 30, 0),
-      default_credit_limit: isNum(limit) && limit >= 0 ? round2(limit) : null,
+      default_net_days: int(t.default_net_days, 30, 1),
+      overdue_hold_days: t.overdue_hold === false ? null : int(t.overdue_hold_days, 15, 0),
       due_soon_days: int(t.due_soon_days, 5, 0),
+      po_required: t.po_required === true,
+      how_to_pay: longText(t.how_to_pay, 2000),
+      invoice_prefix: text(t.invoice_prefix).slice(0, 20) || (t.invoice_prefix === '' ? '' : 'INV-'),
+      remit_to: longText(t.remit_to, 1000),
       minimums: (Array.isArray(t.minimums) ? t.minimums : [])
         .filter(isObj)
         .map((m) => ({ group: text(m.group), amount: isNum(m.amount) ? round2(m.amount) : NaN }))
@@ -78,15 +92,6 @@ export function readSettings(raw: unknown): AppSettings {
 
 export async function loadSettings(swell: Pick<SwellAPI, 'settings'>): Promise<AppSettings> {
   return readSettings(await swell.settings());
-}
-
-// Whether an account with this group may use members-only features. Membership: the gate is off, or the allowed
-// groups list is empty (any signed-in account), or the account's group is in the list. Callers pass a signed-in
-// account's group; a guest is never a member while the gate is on.
-export function isMember(group: unknown, access: AccessSettings): boolean {
-  if (access.gate_mode === 'off') return true;
-  if (!access.allowed_groups.length) return true;
-  return typeof group === 'string' && access.allowed_groups.includes(group);
 }
 
 // The minimum order (store currency) for a customer group, or null

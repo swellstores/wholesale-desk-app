@@ -108,7 +108,7 @@ export default defineWorkersConfig({
             SWELL_STORE_ID: sdkAuth.storeId,
             SWELL_SESSION_ID: sdkAuth.sessionId,
             SWELL_API_BASE_URL: sdkAuth.apiBaseUrl,
-            SWELL_APP_ID: "wholesale",
+            SWELL_APP_ID: "wholesale_desk",
             SWELL_ENVIRONMENT: "test",
           },
         },

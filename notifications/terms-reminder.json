@@ -1,11 +1,11 @@
 {
   "collection": "reminders",
   "label": "Payment terms reminder",
-  "description": "Reminds a customer of an order on payment terms that is due soon or overdue (created by the app's daily check).",
+  "description": "Payment reminders for orders on terms (due soon, due today, overdue) and the notice that new terms orders are on hold, created by the app.",
   "method": "email",
   "contact": "email",
   "event": "created",
-  "subject": "{% if kind == 'overdue' %}Payment overdue for order {{ order_number }}{% else %}Payment due soon for order {{ order_number }}{% endif %} at {{ store.name }}",
+  "subject": "{% assign inv = invoice_number | default: order_number %}{% if kind == 'hold' %}New orders on terms are on hold at {{ store.name }}{% elsif kind == 'overdue' %}Invoice {{ inv }} is overdue at {{ store.name }}{% elsif kind == 'due_today' %}Invoice {{ inv }} is due today at {{ store.name }}{% else %}Invoice {{ inv }} is due soon at {{ store.name }}{% endif %}",
   "sample": {
     "id": "6735c0a1e1b2c3d4e5f60901",
     "order_id": "6735c0a1e1b2c3d4e5f60a01",
@@ -15,6 +15,10 @@
     "kind": "due_soon",
     "amount": 420,
     "currency": "USD",
-    "date_due": "2026-11-20T00:00:00.000Z"
+    "date_due": "2026-11-20T00:00:00.000Z",
+    "invoice_number": "INV-1037",
+    "invoice_url": "https://wholesale-desk.example/invoice/6735c0a1e1b2c3d4e5f60a01?t=sample",
+    "how_to_pay": "ACH to Harbor Roasters, routing 000000000, account 000000000.\nOr mail a check to 12 Dock St, Portland OR.",
+    "overdue_count": 0
   }
 }

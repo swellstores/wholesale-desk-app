@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const LISTS = 'apps/wholesale/price-lists';
+const LISTS = 'apps/wholesale_desk/price-lists';
 const LIST_ID = 'f00000000000000000000001';
 const list = (over: Rec = {}) => priceListOf({ group: 'trade', discount_percent: 20, rounding: 'none', overrides: [], ...over });
 
@@ -231,7 +231,7 @@ describe('price-list-run', () => {
   }));
 
   it('runs while queued or running, on the price list\'s own updates', () => {
-    expect(runConfig.model).toEqual({ events: ['apps/wholesale/price-lists/price-list.updated'], conditions: { status: { $in: ['queued', 'running'] } } });
+    expect(runConfig.model).toEqual({ events: ['apps/wholesale_desk/price-lists/price-list.updated'], conditions: { status: { $in: ['queued', 'running'] } } });
   });
 
   it('processes one page of 50 products, then writes the next page (running)', async () => {

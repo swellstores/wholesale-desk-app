@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 import { createMockRequest } from './mock-request';
 
 export type Rec = Record<string, any>;
-export interface Call { method: 'GET' | 'POST' | 'PUT'; url: string; data?: any; via?: 'fetch'; body?: string; headers?: Record<string, string> }
+export interface Call { method: 'GET' | 'POST' | 'PUT' | 'DELETE'; url: string; data?: any; via?: 'fetch'; body?: string; headers?: Record<string, string> }
 export interface FakeOptions {
   settings?: Rec;
   db?: Record<string, Rec[]>;
@@ -113,8 +113,8 @@ export function fakeSwell(options: FakeOptions = {}) {
 
   const create = (name: string, data: Rec) => {
     const rec: Rec = { id: newId(), date_created: now(), date_updated: now(), ...clone(data) };
-    if (name === 'apps/wholesale/quotes' && !rec.number) rec.number = `Q-${1001 + coll(name).length}`;
-    if (name === 'apps/wholesale/applications' && !rec.status) rec.status = 'new';
+    if (name === 'apps/wholesale_desk/quotes' && !rec.number) rec.number = `Q-${1001 + coll(name).length}`;
+    if (name === 'apps/wholesale_desk/applications' && !rec.status) rec.status = 'new';
     if (name === 'carts' && !rec.checkout_url) rec.checkout_url = `https://store.example/checkout/${rec.id}`;
     coll(name).push(rec);
     return rec;
@@ -153,8 +153,17 @@ export function fakeSwell(options: FakeOptions = {}) {
       calls.push({ method: 'PUT', url, data: clone(data) });
       return write('PUT', url, data);
     },
+    delete: async (url: string) => {
+      calls.push({ method: 'DELETE', url });
+      check('DELETE', url);
+      const { coll: name, id } = route(url);
+      const list = coll(name);
+      const i = list.findIndex((r) => String(r.id) === String(id));
+      if (i < 0) return null;
+      return clone(list.splice(i, 1)[0]);
+    },
     settings: async () => {
-      check('GET', '/settings/wholesale');
+      check('GET', '/settings/wholesale_desk');
       return clone(settings);
     },
   };
@@ -204,13 +213,13 @@ export const bridgeBody = (kind: 'data' | 'action', id: string, input?: Rec, ext
 
 // A request for a function, with the fake as req.swell
 export function requestFor(fake: Fake, data: Rec, session: Rec = {}) {
-  return createMockRequest({ data, session, swell: fake.swell as any, appId: 'wholesale' });
+  return createMockRequest({ data, session, swell: fake.swell as any, appId: 'wholesale_desk' });
 }
 
 // Settings as req.swell.settings() answers them: per settings file
-export const settingsWith = (over: { access?: Rec; terms?: Rec; quotes?: Rec } = {}) => ({
-  access: { gate_mode: 'site', allowed_groups: 'trade', approval_group: 'trade', auto_approve: 'off', ...over.access },
-  terms: { terms_method: 'net_terms', default_net_days: 30, due_soon_days: 5, minimums: [], ...over.terms },
+export const settingsWith = (over: { approval?: Rec; terms?: Rec; quotes?: Rec } = {}) => ({
+  approval: { approval_group: 'trade', auto_approve: 'off', review_time: 'within two business days', members_only: false, delete_declined_months: 12, ...over.approval },
+  terms: { terms_method: 'net_terms', default_net_days: 30, overdue_hold: true, overdue_hold_days: 15, due_soon_days: 5, po_required: false, how_to_pay: '', invoice_prefix: 'INV-', remit_to: '', minimums: [], ...over.terms },
   quotes: { quotes_enabled: true, valid_days: 30, max_lines: 100, ...over.quotes },
 });
 
@@ -219,4 +228,19 @@ export const ids = {
   other: 'a00000000000000000000002',
   cart: 'c00000000000000000000001',
   quote: 'b00000000000000000000001',
+  company: 'd00000000000000000000001',
 };
+
+export const COMPANIES = 'apps/wholesale_desk/companies';
+
+// An approved buyer's account and company (terms by default: Net 30, $5,000 limit), for a fake's db
+export function buyerDb(over: { account?: Rec; company?: Rec } = {}): Record<string, Rec[]> {
+  return {
+    accounts: [{ id: ids.account, email: 'maya@harbor.com', group: 'trade', type: 'business', name: 'Harbor', $app: { wholesale_desk: { company_id: ids.company } }, ...over.account }],
+    [COMPANIES]: [{
+      id: ids.company, name: 'Harbor Street Café', group: 'trade', approved_at: '2026-11-01T00:00:00.000Z',
+      members: [{ account_id: ids.account, role: 'admin' }], member_ids: [ids.account],
+      net_days: 30, credit_limit: 5000, ...over.company,
+    }],
+  };
+}

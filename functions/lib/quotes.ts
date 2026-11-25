@@ -109,3 +109,24 @@ export async function quoteItemsOf(swell: Pick<SwellAPI, 'get'>, items: readonly
     };
   });
 }
+
+// Whether a checkout's lines are exactly a quote's: the same products and variants, quantities and unit prices (the
+// quoted price, else the asked price). A buyer who changed a quantity, added or removed a line, or a price that
+// moved, no longer has the quote's checkout: tier prices depend on quantity, so a quoted price only holds as quoted.
+export function quoteMatchesCart(quote: Obj, items: unknown): boolean {
+  const want = (Array.isArray(quote.items) ? quote.items : []).filter((it: unknown) => isObj(it) && it.product_id);
+  const have = (Array.isArray(items) ? items : []).filter((it: unknown) => isObj(it) && it.product_id);
+  if (!want.length || want.length !== have.length) return false;
+  const key = (it: Obj) => `${String(it.product_id)}:${it.variant_id ? String(it.variant_id) : ''}`;
+  const lines = new Map<string, Obj>();
+  for (const it of have as Obj[]) {
+    if (lines.has(key(it))) return false; // the same product twice: not a quote's cart as the app made it
+    lines.set(key(it), it);
+  }
+  return (want as Obj[]).every((w) => {
+    const h = lines.get(key(w));
+    if (!h || !isNum(h.quantity) || h.quantity !== w.quantity) return false;
+    const each = isNum(w.price_quoted) ? w.price_quoted : isNum(w.price) ? w.price : null;
+    return each === null || (isNum(h.price) && Math.abs(round2(h.price) - round2(each)) < 0.005);
+  });
+}

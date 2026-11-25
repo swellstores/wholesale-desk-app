@@ -1,10 +1,9 @@
 {
-	"id": "wholesale",
+	"id": "wholesale_desk",
 	"name": "Wholesale Desk",
 	"type": "admin",
-	"companion": true,
-	"version": "1.0.3",
-	"description": "Sell to approved business buyers with quotes, terms and price lists",
+	"version": "2.0.0",
+	"description": "Sell to approved businesses: applications, trade prices, quick order, quotes and net terms with credit control",
 	"images": [
 		{
 			"id": "quick-order",
@@ -25,9 +24,36 @@
 	"storefront": {
 		"data": [
 			{
+				"id": "options",
+				"label": "Wholesale options",
+				"description": "Which Wholesale Desk features are on (quotes, payment terms, members-only ordering, PO required), how long application review takes and the minimum order per customer group. The same for every shopper.",
+				"scope": "store",
+				"from": {
+					"function": "storefront-options"
+				},
+				"cache": 300,
+				"sample": {
+					"quotes": true,
+					"terms": true,
+					"members_only": false,
+					"po_required": false,
+					"review_time": "within two business days",
+					"minimums": [
+						{
+							"group": "trade",
+							"amount": {
+								"amount": 150,
+								"currency": "USD",
+								"formatted": "$150.00"
+							}
+						}
+					]
+				}
+			},
+			{
 				"id": "quotes",
 				"label": "Your quotes",
-				"description": "The signed-in customer's latest quotes, newest first: number, status, lines, totals, expiry and a checkout link once accepted.",
+				"description": "The signed-in buyer's latest quotes, newest first: number, status, lines, totals, expiry and a checkout link once accepted.",
 				"scope": "account",
 				"from": {
 					"collection": "quotes",
@@ -123,7 +149,7 @@
 			{
 				"id": "terms",
 				"label": "Payment terms",
-				"description": "The signed-in customer's company, net terms, credit limit, credit used and available, account credit, and open invoices on terms.",
+				"description": "The signed-in buyer's company, net terms, credit limit, credit used and available, whether new terms orders are on hold, the store's How to pay text, and open invoices on terms with links to each printable invoice.",
 				"scope": "account",
 				"from": {
 					"function": "storefront-terms"
@@ -150,36 +176,39 @@
 						"currency": "USD",
 						"formatted": "$3,760.00"
 					},
-					"balance": {
-						"amount": 0,
-						"currency": "USD",
-						"formatted": "$0.00"
-					},
+					"on_hold": false,
 					"minimum_order": {
 						"amount": 150,
 						"currency": "USD",
 						"formatted": "$150.00"
 					},
+					"how_to_pay": "ACH to Harbor Roasters, routing 000000000, account 000000000.\nOr mail a check to 12 Dock St, Portland OR.",
 					"open_orders": [
 						{
+							"order_id": "6735c0a1e1b2c3d4e5f60a42",
 							"number": "1042",
+							"invoice_number": "INV-1042",
 							"total": {
 								"amount": 820,
 								"currency": "USD",
 								"formatted": "$820.00"
 							},
 							"date_due": "2026-12-04T00:00:00.000Z",
-							"overdue": false
+							"overdue": false,
+							"invoice_url": "https://example.swell.store/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a42?t=sample"
 						},
 						{
+							"order_id": "6735c0a1e1b2c3d4e5f60a37",
 							"number": "1037",
+							"invoice_number": "INV-1037",
 							"total": {
 								"amount": 420,
 								"currency": "USD",
 								"formatted": "$420.00"
 							},
 							"date_due": "2026-11-20T00:00:00.000Z",
-							"overdue": false
+							"overdue": false,
+							"invoice_url": "https://example.swell.store/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a37?t=sample"
 						}
 					],
 					"overdue_count": 0,
@@ -223,7 +252,7 @@
 			{
 				"id": "apply",
 				"label": "Account application",
-				"description": "A business applies for a wholesale account. The store reviews it (or approves it automatically) and emails the answer.",
+				"description": "A business applies for a wholesale account, optionally with its resale or exemption certificate details. The store reviews it (or approves it automatically) and emails the answer. Approval gives trade prices; payment terms are a separate step.",
 				"function": "storefront-apply",
 				"requires": "none",
 				"fields": [
@@ -281,6 +310,21 @@
 						"max": 80
 					},
 					{
+						"id": "permit",
+						"type": "text",
+						"max": 60
+					},
+					{
+						"id": "permit_states",
+						"type": "text",
+						"max": 120
+					},
+					{
+						"id": "permit_expires",
+						"type": "text",
+						"max": 20
+					},
+					{
 						"id": "message",
 						"type": "textarea",
 						"max": 2000
@@ -299,7 +343,7 @@
 			{
 				"id": "quick_order",
 				"label": "Quick order",
-				"description": "Adds products to the cart by SKU: up to 10 rows of SKU and quantity, and a pasted list (one SKU and quantity a line).",
+				"description": "Adds products to the cart by SKU: up to 10 rows of SKU and quantity, and a pasted list (one SKU and quantity a line). Valid lines are added; the message lists any that weren't, and quantities rounded up to case sizes.",
 				"function": "storefront-quick-order",
 				"requires": "account",
 				"fields": [

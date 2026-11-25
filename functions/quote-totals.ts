@@ -10,7 +10,7 @@ import { errorText, isObj, type Obj } from './lib/util';
 export const config: SwellConfig = {
   description: 'Quote totals, and the quoted and expiry dates',
   model: {
-    events: ['apps/wholesale/quotes/before:quote.created', 'apps/wholesale/quotes/before:quote.updated'],
+    events: ['apps/wholesale_desk/quotes/before:quote.created', 'apps/wholesale_desk/quotes/before:quote.updated'],
   },
 };
 

@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cartLinesOf, errorsOf, parseLine, parseQuickOrder, resolveSkus, roundQuantity, summarize, unbuyable } from '../../functions/lib/quick-order';
+import { cartLinesOf, errorsOf, parseLine, parseQuickOrder, resolveSkus, roundingText, roundQuantity, summarize, unbuyable } from '../../functions/lib/quick-order';
 import { post as quickOrder } from '../../functions/storefront-quick-order';
-import { bridgeBody, fakeSwell, ids, requestFor, settingsWith, type Rec } from '../helpers/fake-swell';
+import { bridgeBody, buyerDb, fakeSwell, ids, requestFor, settingsWith, type Rec } from '../helpers/fake-swell';
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -91,7 +91,7 @@ describe('the line parser', () => {
 
 // A small catalog: products, variants
 const catalog = (): Record<string, Rec[]> => ({
-  accounts: [{ id: ids.account, group: 'trade' }],
+  ...buyerDb(),
   products: [
     { id: 'p00000000000000000000001', sku: 'ESP-HOUSE-1K', name: 'House espresso', active: true, quantity_min: 6, quantity_inc: 6 },
     { id: 'p00000000000000000000002', sku: 'CUP-12', name: 'Cups 12 oz', active: true },
@@ -143,7 +143,7 @@ describe('SKU resolution', () => {
     expect(reads[0]!.data.sku.$in).toEqual(expect.arrayContaining(['esp-house-1k', 'ESP-HOUSE-1K', 'TEE-S', 'tee-s']));
   });
 
-  it('lines: rounded to case sizes, counted', () => {
+  it('lines: rounded to case sizes, with why', () => {
     const entries = parseQuickOrder({ lines: 'ESP-HOUSE-1K 4\nCUP-12 3' }).entries;
     const resolved = new Map([
       ['esp-house-1k', { ok: { product_id: 'p1', name: 'E', min: 6, inc: 6 } }],
@@ -151,9 +151,12 @@ describe('SKU resolution', () => {
     ]);
     expect(cartLinesOf(entries, resolved)).toEqual({
       lines: [{ product_id: 'p1', quantity: 6 }, { product_id: 'p2', variant_id: 'v2', quantity: 3 }],
-      rounded: 1,
+      rounded: [{ sku: 'ESP-HOUSE-1K', from: 4, to: 6, min: 6, inc: 6 }],
       problems: [],
     });
+    expect(roundingText({ sku: 'CUP-12', from: 10, to: 12, min: 0, inc: 6 })).toBe('CUP-12 10 → 12 (sold in cases of 6)');
+    expect(roundingText({ sku: 'ESP-1K', from: 4, to: 6, min: 6, inc: 6 })).toBe('ESP-1K 4 → 6 (minimum 6)');
+    expect(roundingText({ sku: 'X', from: 2, to: 12, min: 10, inc: 4 })).toBe('X 2 → 12 (sold in cases of 4)');
     const big = parseQuickOrder({ lines: 'ESP-HOUSE-1K 9998' }).entries;
     expect(cartLinesOf(big, resolved).problems).toEqual([{ field: 'lines', text: 'ESP-HOUSE-1K: its case size takes it over 9999' }]);
   });
@@ -172,15 +175,23 @@ describe('storefront-quick-order', () => {
         { product_id: 'p00000000000000000000004', variant_id: 'v00000000000000000000001', quantity: 2 },
         { product_id: 'p00000000000000000000002', quantity: 3 },
       ],
-      message: { text: 'Added 3 lines to your cart. 1 quantity was rounded up to case sizes.', tone: 'success' },
+      message: { text: 'Added 3 lines to your cart. Rounded up: ESP-HOUSE-1K 4 → 6 (minimum 6).', tone: 'success' },
     });
     expect(fake.writes()).toEqual([]); // the shopper's cart is the host's to change
   });
 
-  it('adds nothing when any SKU is unknown or unbuyable: a summary on lines, the row\'s own error on sku_N', async () => {
+  it('adds the valid lines and lists the rest in the message; nothing addable keeps the form with each row\'s error', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: catalog() });
-    const answer = await quickOrder(requestFor(fake, call({ sku_2: 'GONE-1', lines: 'NOPE-1 1\nNOPE-2 1\nTEE 1\nSUB-1 1\nCUP-12 1\nNOPE-3 1' }), session));
-    expect(answer).toEqual({
+    const partial = await quickOrder(requestFor(fake, call({ sku_2: 'GONE-1', lines: 'NOPE-1 1\nNOPE-2 1\nTEE 1\nSUB-1 1\nCUP-12 1\nNOPE-3 1' }), session));
+    expect(partial).toEqual({
+      cart_add: [{ product_id: 'p00000000000000000000002', quantity: 1 }],
+      message: {
+        text: 'Added 1 line to your cart. Not added: GONE-1 is out of stock; NOPE-1 isn\'t in the catalog; NOPE-2 isn\'t in the catalog; and 3 more.',
+        tone: 'info',
+      },
+    });
+    const none = await quickOrder(requestFor(fake, call({ sku_2: 'GONE-1', lines: 'NOPE-1 1\nNOPE-2 1\nTEE 1\nSUB-1 1\nNOPE-3 1' }), session));
+    expect(none).toEqual({
       errors: {
         sku_2: 'GONE-1 is out of stock.',
         lines: 'NOPE-1 isn\'t in the catalog; NOPE-2 isn\'t in the catalog; TEE comes in options: use the SKU of the one you want; and 2 more.',
@@ -188,13 +199,13 @@ describe('storefront-quick-order', () => {
     });
   });
 
-  it('refuses a guest, a non-member while the gate is on, an empty form and another action', async () => {
+  it('refuses a guest, a customer who isn\'t an approved buyer, an empty form and another action', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: catalog() });
     expect(await quickOrder(requestFor(fake, call({ lines: 'CUP-12 1' })))).toEqual({ errors: { _form: 'Sign in to your account first.' } });
-    fake.db.accounts![0]!.group = 'retail';
+    fake.db.accounts![0]!.$app = {};
     expect((await quickOrder(requestFor(fake, call({ lines: 'CUP-12 1' }), session))).errors?._form).toMatch(/isn't approved/);
     expect(fake.reads('/products')).toHaveLength(0);
-    fake.db.accounts![0]!.group = 'trade';
+    fake.db.accounts![0]!.$app = { wholesale_desk: { company_id: ids.company } };
     expect(await quickOrder(requestFor(fake, call({ lines: '\n \n' }), session))).toEqual({ errors: { lines: 'Enter at least one SKU and quantity.' } });
     expect(await quickOrder(requestFor(fake, bridgeBody('action', 'apply', { lines: 'CUP-12 1' }), session))).toEqual({ errors: { _form: 'This form isn\'t available.' } });
   });

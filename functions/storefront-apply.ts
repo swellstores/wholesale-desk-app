@@ -1,5 +1,5 @@
 // Storefront action "apply" (swell.json storefront.actions, requires: none): a business applies for a wholesale
-// account. The gate never blocks its own app's apply form (bridge-spec §4.1), so guests and non-members can apply.
+// account. Store access never blocks the apply form, so guests and customers who aren't approved can apply.
 // The route is public and the body untrusted: every field is checked again here.
 import { formError, message, NOT_AVAILABLE, readCall, refuse, storefrontAccountId, type ActionAnswer } from './lib/bridge';
 import { loadSettings } from './lib/settings';
@@ -25,12 +25,15 @@ const FIELDS: [string, number, boolean][] = [
   ['business_type', 80, false],
   ['city', 80, false],
   ['country', 80, false],
+  ['permit', 60, false],
+  ['permit_states', 120, false],
 ];
 const EMAIL_RE = /^[^\s@%]+@[^\s@]+\.[^\s@]+$/;
 
-const received = (email: string): ActionAnswer => ({
-  message: message(`Thanks, we've received your application. We'll email you at ${email} once it's reviewed.`),
+const received = (email: string, reviewTime: string): ActionAnswer => ({
+  message: message(`Thanks, we've received your application. We'll review it ${reviewTime} and email you at ${email}.`),
 });
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function post(req: SwellRequest): Promise<ActionAnswer> {
   const call = readCall(req, 'action', 'apply');
@@ -54,10 +57,12 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
   else if (typedEmail.length > 254 || !EMAIL_RE.test(typedEmail)) errors.email = 'Enter an email address.';
   const note = multiLine(input.message, 10_000);
   if (note.length > 2000) errors.message = 'Use at most 2000 characters.';
+  const expires = oneLine(input.permit_expires, 20);
+  if (expires && (!DATE_RE.test(expires) || !Number.isFinite(Date.parse(expires)))) errors.permit_expires = 'Enter a date.';
   if (Object.keys(errors).length) return refuse(errors);
 
   // The honeypot: people never see this field and bots fill it in. Answer as for a real application; store nothing.
-  if (oneLine(input.nickname, 100)) return received(typedEmail);
+  if (oneLine(input.nickname, 100)) return received(typedEmail, 'soon');
 
   // A signed-in applicant's application belongs to their account, under the account's email
   const accountId = storefrontAccountId(req as SwellRequest & { swellContext?: unknown });
@@ -85,11 +90,12 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
     ...values,
     email,
     ...(note ? { message: note } : {}),
+    ...(expires ? { permit_expires: new Date(expires).toISOString() } : {}),
     ...(accountId ? { account_id: accountId } : {}),
     status: 'new',
   });
 
-  const access = settings?.access;
+  const access = settings?.approval;
   const domain = email.slice(email.lastIndexOf('@') + 1);
   // Domain approval proves nothing by itself: Swell doesn't verify an email at sign-up, so anyone can make an account
   // as name@listed-domain. It applies only to a guest's application for an email with no account yet: approval then
@@ -104,12 +110,12 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
       await swellPut(req.swell, `${APPLICATIONS}/${application.id}`, { status: 'approved', reviewed_by: 'auto', date_reviewed: new Date().toISOString() });
       return {
         message: message(accountId
-          ? 'Your wholesale account is approved. Wholesale prices and ordering open for you within a minute.'
-          : `Your wholesale account is approved. Sign in with ${email} to start ordering. No password yet? Choose "Forgot password" on the sign-in page to set one.`),
+          ? 'Your wholesale account is approved. Wholesale prices open for you within a minute.'
+          : `Your wholesale account is approved. We've emailed ${email} how to set your password and sign in.`),
       };
     } catch (err) {
       console.error(`wholesale: apply: auto-approval of ${application.id} failed, it waits for review: ${errorText(err)}`);
     }
   }
-  return received(email);
+  return received(email, settings?.approval.review_time ?? 'soon');
 }

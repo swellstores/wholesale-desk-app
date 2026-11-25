@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import orderGuard, { config } from '../../functions/order-guard';
-import { fakeSwell, ids, requestFor, settingsWith, type FakeOptions, type Rec } from '../helpers/fake-swell';
+import { buyerDb, COMPANIES, fakeSwell, ids, requestFor, settingsWith, type FakeOptions, type Rec } from '../helpers/fake-swell';
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -11,17 +11,24 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const QUOTES = 'apps/wholesale/quotes';
-const member = (app: Rec = {}) => ({ id: ids.account, group: 'trade', email: 'b@harbor.com', $app: { wholesale: { net_days: 30, credit_limit: 5000, ...app } } });
+const QUOTES = 'apps/wholesale_desk/quotes';
+const P1 = 'f00000000000000000000001';
+const P2 = 'f00000000000000000000002';
 const order = (over: Rec = {}) => ({
   cart_id: ids.cart, account_id: ids.account, guest: false, currency: 'USD', sub_total: 800, grand_total: 820,
   billing: { method: 'card' }, metadata: {}, ...over,
 });
-const openOrder = (id: string, owed: number) => ({ id, account_id: ids.account, grand_total: owed, payment_balance: -owed, paid: false, canceled: false, $app: { wholesale: { terms: true } } });
+const openOrder = (id: string, owed: number, due?: string) => ({
+  id, account_id: ids.account, grand_total: owed, payment_balance: -owed, paid: false, canceled: false,
+  $app: { wholesale_desk: { terms: true, company_id: ids.company, ...(due ? { date_due: due } : {}) } },
+});
+const onTerms = { billing: { method: 'net_terms' } };
 
-function guard(data: Rec, options: FakeOptions & { account?: Rec | null } = {}) {
-  const { account = member(), ...rest } = options;
-  const fake = fakeSwell({ settings: settingsWith(), ...rest, db: { accounts: account ? [account] : [], ...rest.db } });
+// guard(data, { company: {...} | null }): an approved buyer by default (Net 30, $5,000)
+function guard(data: Rec, options: FakeOptions & { company?: Rec | null; account?: Rec } = {}) {
+  const { company, account, ...rest } = options;
+  const base = company === null ? { accounts: [{ id: ids.account, group: 'retail', ...account }] } : buyerDb({ company: company ?? {}, account });
+  const fake = fakeSwell({ settings: settingsWith(), ...rest, db: { ...base, ...rest.db } });
   return { fake, run: () => orderGuard(requestFor(fake, data)) };
 }
 async function rejection(promise: Promise<unknown>) {
@@ -33,6 +40,7 @@ async function rejection(promise: Promise<unknown>) {
   }
   throw new Error('expected a rejection');
 }
+const membersOnly = settingsWith({ approval: { members_only: true } });
 
 describe('order-guard (before:order.created)', () => {
   it('runs on storefront checkouts only: not drafts, with a cart ($ne: null)', () => {
@@ -47,103 +55,158 @@ describe('order-guard (before:order.created)', () => {
     }
   });
 
-  it('the gate: refuses a non-member, a guest checkout under a member\'s email, and an account that can\'t be read', async () => {
-    const nonMember = guard(order(), { account: { id: ids.account, group: 'retail' } });
-    expect(await rejection(nonMember.run())).toEqual({ code: 'wholesale_not_approved', status: 403, message: expect.stringMatching(/approved business customers only/) });
-    const guestCheckout = guard(order({ guest: true }));
-    expect((await rejection(guestCheckout.run())).code).toBe('wholesale_not_approved');
-    const unreadable = guard(order(), { fail: (m, url) => (url.startsWith('/accounts/') ? new Error('timeout') : null) });
-    expect((await rejection(unreadable.run())).code).toBe('wholesale_not_approved'); // fails closed while the gate is on
-    const noAccount = guard(order(), { account: null });
-    expect((await rejection(noAccount.run())).code).toBe('wholesale_not_approved');
+  it('an approved buyer\'s order carries the company', async () => {
+    expect(await guard(order()).run()).toEqual({ $app: { wholesale_desk: { company_id: ids.company } } });
   });
 
-  it('gate off: any customer may order; an unreadable account only means no terms', async () => {
-    const settings = settingsWith({ access: { gate_mode: 'off' } });
-    expect(await guard(order(), { settings, account: { id: ids.account, group: 'retail' } }).run()).toBeUndefined();
-    const unreadable = guard(order({ billing: { method: 'net_terms' } }), { settings, fail: (m, url) => (url.startsWith('/accounts/') ? new Error('timeout') : null) });
-    expect(await unreadable.run()).toBeUndefined(); // the order goes through as an ordinary unpaid order, without terms
+  it('members only: refuses a customer without a company, a guest checkout, and a buyer that can\'t be read', async () => {
+    const retail = guard(order(), { settings: membersOnly, company: null });
+    expect(await rejection(retail.run())).toEqual({ code: 'wholesale_not_approved', status: 403, message: expect.stringMatching(/approved business customers only/) });
+    expect((await rejection(guard(order({ guest: true }), { settings: membersOnly }).run())).code).toBe('wholesale_not_approved');
+    const unreadable = guard(order(), { settings: membersOnly, fail: (m, url) => (url.startsWith('/accounts/') ? new Error('timeout') : null) });
+    expect((await rejection(unreadable.run())).code).toBe('wholesale_not_approved'); // fails closed
+    expect(await guard(order(), { settings: membersOnly }).run()).toMatchObject({ $app: { wholesale_desk: { company_id: ids.company } } });
   });
 
-  it('the group\'s minimum order: a 422 that names it; from the cart when the order has no totals yet', async () => {
+  it('members only off (the default): anyone may order; an unreadable buyer only means no terms', async () => {
+    expect(await guard(order(), { company: null }).run()).toBeUndefined();
+    expect(await guard(order({ guest: true })).run()).toBeUndefined();
+    const unreadable = guard(order(onTerms), { fail: (m, url) => (url.startsWith('/accounts/') ? new Error('timeout') : null) });
+    expect((await rejection(unreadable.run())).code).toBe('wholesale_credit_unknown'); // on terms: try again
+    const ordinary = guard(order(), { fail: (m, url) => (url.startsWith('/accounts/') ? new Error('timeout') : null) });
+    expect(await ordinary.run()).toBeUndefined();
+  });
+
+  it('the group\'s minimum order, after discounts: a 422 that names it and the next step', async () => {
     const settings = settingsWith({ terms: { minimums: [{ group: 'trade', amount: 150 }] } });
     expect(await rejection(guard(order({ sub_total: 120, grand_total: 130 }), { settings }).run())).toEqual({
       code: 'wholesale_minimum_order', status: 422,
-      message: 'Orders for your account start at $150.00 before shipping and tax. Add $30.00 more to check out.',
+      message: 'Orders for your account start at $150.00 before shipping and tax. Add $30.00 more to check out, or request a quote for a smaller order.',
     });
-    expect(await guard(order({ sub_total: 150 }), { settings }).run()).toBeUndefined();
+    expect(await guard(order({ sub_total: 150 }), { settings }).run()).toMatchObject({ $app: { wholesale_desk: { company_id: ids.company } } });
+    expect((await rejection(guard(order({ sub_total: 160, discount_total: 20 }), { settings }).run())).code).toBe('wholesale_minimum_order');
     const fromCart = guard(order({ sub_total: undefined, grand_total: undefined }), { settings, db: { carts: [{ id: ids.cart, sub_total: 99, grand_total: 110 }] } });
     expect((await rejection(fromCart.run())).message).toMatch(/start at \$150\.00/);
     // no readable totals: the minimum is skipped
     const unknown = guard(order({ sub_total: undefined, grand_total: undefined }), { settings, fail: (m, url) => (url.startsWith('/carts/') ? new Error('down') : null) });
-    expect(await unknown.run()).toBeUndefined();
+    expect(await unknown.run()).toMatchObject({ $app: { wholesale_desk: { company_id: ids.company } } });
+    // a customer outside a company has no group minimum here
+    expect(await guard(order({ sub_total: 10 }), { settings, company: null }).run()).toBeUndefined();
   });
 
-  it('terms: refuses an account without terms, on hold, or a guest', async () => {
-    const terms = { billing: { method: 'net_terms' } };
-    expect(await rejection(guard(order(terms), { account: member({ net_days: null }) }).run())).toEqual({
-      code: 'wholesale_terms_unavailable', status: 422, message: 'Your account doesn\'t have payment terms. Please choose another payment method.',
+  it('terms: refuses a company without terms, without a limit, paused, a guest, and a non-buyer', async () => {
+    expect(await rejection(guard(order(onTerms), { company: { net_days: null } }).run())).toEqual({
+      code: 'wholesale_terms_unavailable', status: 422, message: 'Your account doesn\'t have payment terms. Please choose another payment method, or contact us to apply for terms.',
     });
-    expect((await rejection(guard(order(terms), { account: member({ terms_hold: true }) }).run())).message).toMatch(/paused for your account/);
-    const gateOff = settingsWith({ access: { gate_mode: 'off' } });
-    expect(await rejection(guard(order({ ...terms, guest: true }), { settings: gateOff }).run())).toEqual({
+    expect((await rejection(guard(order(onTerms), { company: { credit_limit: null } }).run())).code).toBe('wholesale_terms_unavailable');
+    expect((await rejection(guard(order(onTerms), { company: { terms_hold: true } }).run())).message).toMatch(/paused for your account/);
+    expect(await rejection(guard(order({ ...onTerms, guest: true })).run())).toEqual({
       code: 'wholesale_terms_unavailable', status: 422, message: 'Sign in to your account to pay on terms.',
     });
+    expect((await rejection(guard(order(onTerms), { company: null }).run())).code).toBe('wholesale_terms_unavailable');
   });
 
-  it('terms: refuses an order over the credit limit (credit used from open orders on terms), and no credit at all', async () => {
-    const terms = { billing: { method: 'net_terms' }, grand_total: 820 };
-    const db = { orders: [openOrder('o1', 3000), openOrder('o2', 1500), { ...openOrder('o3', 999), paid: true }] };
-    expect(await rejection(guard(order(terms), { db }).run())).toEqual({
-      code: 'wholesale_credit_limit', status: 422,
-      message: 'This order is over your credit limit: $500.00 of $5,000.00 is available. Please choose another payment method, or pay open invoices first.',
+  it('terms: the overdue hold refuses new terms orders while an invoice is past it', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T00:00:00.000Z'));
+    const late = { orders: [openOrder('o1', 100, '2026-11-10T00:00:00.000Z')] }; // 21 days late
+    expect(await rejection(guard(order(onTerms), { db: late }).run())).toEqual({
+      code: 'wholesale_terms_on_hold', status: 422,
+      message: 'New orders on terms are on hold: 1 invoice is overdue. Pay it first, or choose another payment method.',
     });
-    expect((await rejection(guard(order(terms), { account: member({ credit_limit: 0 }) }).run())).message).toMatch(/no credit for payment terms/);
-    // unreadable open orders: refused, try again (credit is only extended against a known balance)
-    const down = guard(order(terms), { fail: (m, url) => (url === '/orders' ? new Error('down') : null) });
+    const recent = { orders: [openOrder('o1', 100, '2026-11-25T00:00:00.000Z')] }; // 6 days late: no hold yet
+    expect(await guard(order(onTerms), { db: recent }).run()).toMatchObject({ $app: { wholesale_desk: { terms: true } } });
+    const off = settingsWith({ terms: { overdue_hold: false } });
+    expect(await guard(order(onTerms), { db: late, settings: off }).run()).toMatchObject({ $app: { wholesale_desk: { terms: true } } });
+  });
+
+  it('terms: over the credit limit (the company\'s open orders), no credit at all, unreadable orders', async () => {
+    const db = { orders: [openOrder('o1', 3000), openOrder('o2', 1500), { ...openOrder('o3', 999), paid: true }] };
+    expect(await rejection(guard(order(onTerms), { db }).run())).toEqual({
+      code: 'wholesale_credit_limit', status: 422,
+      message: 'This order is over your credit limit: $500.00 of $5,000.00 is available. Pay open invoices first, request a quote, or choose another payment method.',
+    });
+    expect((await rejection(guard(order(onTerms), { company: { credit_limit: 0 } }).run())).message).toMatch(/no credit for payment terms/);
+    const down = guard(order(onTerms), { fail: (m, url) => (url === '/orders' ? new Error('down') : null) });
     expect((await rejection(down.run())).code).toBe('wholesale_credit_unknown');
   });
 
-  it('terms granted: terms, net days and the due date in the order\'s app fields', async () => {
+  it('terms: a PO number when the store requires one', async () => {
+    const settings = settingsWith({ terms: { po_required: true } });
+    expect(await rejection(guard(order(onTerms), { settings }).run())).toEqual({
+      code: 'wholesale_po_required', status: 422, message: 'Enter your PO number in your cart to pay on terms.',
+    });
+    expect(await guard(order({ ...onTerms, metadata: { po_number: 'PO-9' } }), { settings }).run()).toMatchObject({ $app: { wholesale_desk: { terms: true, po_number: 'PO-9' } } });
+  });
+
+  it('terms granted: the company, terms, net days and the due date in the order\'s app fields', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-11-13T15:00:00.000Z'));
-    const { fake, run } = guard(order({ billing: { method: 'net_terms' }, grand_total: 820 }), { db: { orders: [openOrder('o1', 1240)] } });
-    expect(await run()).toEqual({ $app: { wholesale: { terms: true, net_days: 30, date_due: '2026-12-13T15:00:00.000Z' } } });
-    // no limit: no open orders read
-    const unlimited = guard(order({ billing: { method: 'net_terms' } }), { account: member({ credit_limit: null }) });
-    expect(await unlimited.run()).toMatchObject({ $app: { wholesale: { terms: true, net_days: 30 } } });
-    expect(unlimited.fake.reads('/orders')).toEqual([]);
-    expect(fake.reads('/orders')).toHaveLength(1);
+    const { fake, run } = guard(order(onTerms), { db: { orders: [openOrder('o1', 1240)] } });
+    expect(await run()).toEqual({ $app: { wholesale_desk: { company_id: ids.company, terms: true, net_days: 30, date_due: '2026-12-13T15:00:00.000Z' } } });
+    expect(fake.reads('/orders')[0]!.data.where).toMatchObject({ '$app.wholesale_desk.company_id': ids.company });
   });
 
-  it('copies the PO number (cleaned, at most 60) and the quote only when it\'s this account\'s and this cart its checkout', async () => {
+  it('copies the PO number, cleaned and at most 60', async () => {
     const po = ` PO-7781\u0007 ${'x'.repeat(80)}`;
-    const { run } = guard(order({ metadata: { po_number: po } }));
-    expect(await run()).toEqual({ $app: { wholesale: { po_number: `PO-7781 ${'x'.repeat(52)}` } } });
-
-    const quote = { id: ids.quote, number: 'Q-1004', account_id: ids.account, cart_id: ids.cart, status: 'accepted' };
-    const own = guard(order({ metadata: { quote_id: ids.quote, quote_number: 'forged' } }), { db: { [QUOTES]: [quote] } });
-    expect(await own.run()).toEqual({ $app: { wholesale: { quote_id: ids.quote, quote_number: 'Q-1004' } } });
-    const otherCart = guard(order({ metadata: { quote_id: ids.quote } }), { db: { [QUOTES]: [{ ...quote, cart_id: 'c0000000000000000000000f' }] } });
-    expect(await otherCart.run()).toBeUndefined();
-    const notAnId = guard(order({ metadata: { quote_id: '../orders' } }));
-    expect(await notAnId.run()).toBeUndefined();
+    expect(await guard(order({ metadata: { po_number: po } }), { company: null }).run()).toEqual({ $app: { wholesale_desk: { po_number: `PO-7781 ${'x'.repeat(52)}` } } });
   });
 
-  it('settings that can\'t be read: no checks, nothing granted, the PO still copied', async () => {
-    const { run } = guard(order({ billing: { method: 'net_terms' }, metadata: { po_number: 'PO-1' } }), {
-      account: { id: ids.account, group: 'retail' },
-      fail: (m, url) => (url === '/settings/wholesale' ? new Error('down') : null),
+  describe('a quote\'s checkout', () => {
+    const quote = (over: Rec = {}) => ({
+      id: ids.quote, number: 'Q-1004', account_id: ids.account, company_id: ids.company, cart_id: ids.cart, status: 'accepted',
+      date_expires: '2099-01-01T00:00:00.000Z',
+      items: [{ product_id: P1, quantity: 24, price: 21.5, price_quoted: 19.9 }, { product_id: P2, variant_id: P1, quantity: 4, price: 96, price_quoted: null }],
+      ...over,
     });
-    expect(await run()).toEqual({ $app: { wholesale: { po_number: 'PO-1' } } });
+    const items = [{ product_id: P1, quantity: 24, price: 19.9 }, { product_id: P2, variant_id: P1, quantity: 4, price: 96 }];
+    const fromQuote = (over: Rec = {}) => order({ metadata: { quote_id: ids.quote, quote_number: 'forged' }, items, ...over });
+
+    it('as quoted: copies the quote and skips the minimum', async () => {
+      const settings = settingsWith({ terms: { minimums: [{ group: 'trade', amount: 5000 }] } });
+      expect(await guard(fromQuote(), { settings, db: { [QUOTES]: [quote()] } }).run()).toEqual({ $app: { wholesale_desk: { company_id: ids.company, quote_id: ids.quote, quote_number: 'Q-1004' } } });
+    });
+
+    it('refuses a changed quantity, an added line, a moved price, another cart or account, expired, not accepted, a bad id', async () => {
+      const cases: [Rec, Rec | null][] = [
+        [fromQuote({ items: [{ ...items[0], quantity: 48 }, items[1]] }), quote()],
+        [fromQuote({ items: [...items, { product_id: 'f0000000000000000000000a', quantity: 1, price: 5 }] }), quote()],
+        [fromQuote({ items: [{ ...items[0], price: 9.9 }, items[1]] }), quote()],
+        [fromQuote(), quote({ cart_id: 'c0000000000000000000000f' })],
+        [fromQuote(), quote({ account_id: ids.other })],
+        [fromQuote(), quote({ date_expires: '2020-01-01T00:00:00.000Z' })],
+        [fromQuote(), quote({ status: 'ordered' })],
+        [order({ metadata: { quote_id: '../orders' }, items }), quote()],
+        [fromQuote({ guest: true }), quote()],
+      ];
+      for (const [data, q] of cases) {
+        expect(await rejection(guard(data, { db: { [QUOTES]: q ? [q] : [] } }).run())).toMatchObject({ code: 'wholesale_quote_changed', status: 422 });
+      }
+    });
+
+    it('reads the cart\'s lines when the order doesn\'t carry them', async () => {
+      const { run } = guard(order({ metadata: { quote_id: ids.quote } }), { db: { [QUOTES]: [quote()], carts: [{ id: ids.cart, items }] } });
+      expect(await run()).toMatchObject({ $app: { wholesale_desk: { quote_id: ids.quote } } });
+    });
+  });
+
+  it('settings that can\'t be read: no checks, nothing granted, the company and PO still copied', async () => {
+    const { run } = guard(order({ ...onTerms, metadata: { po_number: 'PO-1' } }), {
+      fail: (m, url) => (url === '/settings/wholesale_desk' ? new Error('down') : null),
+    });
+    expect(await run()).toEqual({ $app: { wholesale_desk: { company_id: ids.company, po_number: 'PO-1' } } });
   });
 
   it('converts an order in another currency to the store\'s for the limit', async () => {
     // 820 EUR at a rate of 0.5 EUR per USD is 1,640 USD: over the 1,000 left
-    const terms = { billing: { method: 'net_terms' }, currency: 'EUR', currency_base: 'USD', currency_rate: 0.5, grand_total: 820 };
-    const { run } = guard(order(terms), { account: member({ credit_limit: 1000 }) });
-    expect((await rejection(run())).code).toBe('wholesale_credit_limit');
-    const small = guard(order({ ...terms, grand_total: 400 }), { account: member({ credit_limit: 1000 }) });
-    expect(await small.run()).toMatchObject({ $app: { wholesale: { terms: true } } });
+    const terms = { ...onTerms, currency: 'EUR', currency_base: 'USD', currency_rate: 0.5, grand_total: 820 };
+    expect((await rejection(guard(order(terms), { company: { credit_limit: 1000 } }).run())).code).toBe('wholesale_credit_limit');
+    expect(await guard(order({ ...terms, grand_total: 400 }), { company: { credit_limit: 1000 } }).run()).toMatchObject({ $app: { wholesale_desk: { terms: true } } });
+  });
+
+  it('a company that stopped listing the buyer: not a buyer any more', async () => {
+    const { fake, run } = guard(order(onTerms));
+    fake.db[COMPANIES]![0]!.member_ids = [];
+    expect((await rejection(run())).code).toBe('wholesale_terms_unavailable');
   });
 });

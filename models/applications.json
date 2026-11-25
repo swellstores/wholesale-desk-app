@@ -12,6 +12,10 @@
       "model": "accounts",
       "key": "account_id"
     },
+    "company_id": {
+      "type": "objectid",
+      "description": "The company approval created or joined"
+    },
     "email": {
       "type": "string",
       "format": "email",
@@ -32,7 +36,22 @@
     },
     "tax_id": {
       "type": "string",
-      "label": "Tax ID"
+      "label": "EIN or resale permit number"
+    },
+    "permit": {
+      "type": "string",
+      "description": "Resale or exemption certificate number, when the business sent one"
+    },
+    "permit_states": {
+      "type": "string",
+      "description": "States or regions the certificate covers"
+    },
+    "permit_expires": {
+      "type": "date"
+    },
+    "certificate": {
+      "type": "file",
+      "description": "The resale or exemption certificate, when uploaded"
     },
     "website": {
       "type": "string"
@@ -52,7 +71,11 @@
     },
     "status": {
       "type": "string",
-      "enum": ["new", "approved", "declined"],
+      "enum": [
+        "new",
+        "approved",
+        "declined"
+      ],
       "default": "new"
     },
     "group": {
@@ -76,18 +99,38 @@
   },
   "events": {
     "types": [
-      { "id": "created" },
-      { "id": "updated" },
-      { "id": "deleted" },
+      {
+        "id": "created"
+      },
+      {
+        "id": "updated"
+      },
+      {
+        "id": "deleted"
+      },
       {
         "id": "approved",
         "description": "The status changed to approved",
-        "conditions": { "status": "approved", "$record": { "status": { "$ne": "approved" } } }
+        "conditions": {
+          "status": "approved",
+          "$record": {
+            "status": {
+              "$ne": "approved"
+            }
+          }
+        }
       },
       {
         "id": "declined",
         "description": "The status changed to declined",
-        "conditions": { "status": "declined", "$record": { "status": { "$ne": "declined" } } }
+        "conditions": {
+          "status": "declined",
+          "$record": {
+            "status": {
+              "$ne": "declined"
+            }
+          }
+        }
       }
     ]
   }

@@ -11,7 +11,7 @@ import { swellPut } from './lib/write';
 export const config: SwellConfig = {
   description: 'Group prices: applies a price list to a page of products per run',
   model: {
-    events: ['apps/wholesale/price-lists/price-list.updated'],
+    events: ['apps/wholesale_desk/price-lists/price-list.updated'],
     conditions: { status: { $in: ['queued', 'running'] } },
   },
   timeout: 10000,

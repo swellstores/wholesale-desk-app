@@ -13,15 +13,26 @@
             <tr>
               <td style="padding:32px;">
                 <p style="margin:0 0 24px;font-size:16px;font-weight:600;">{{ store.name | escape }}</p>
-                {%- if kind == 'overdue' %}
-                <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600;">Payment for order {{ order_number }} is overdue</h1>
-                <p style="margin:0 0 16px;font-size:15px;line-height:24px;">Order {{ order_number }} was due on {{ date_due | date: '%b %d, %Y' }} and {{ amount | currency }} is still open. Please pay it as soon as you can. If you've already sent the payment, thank you, and please ignore this email.</p>
+                {%- assign inv = invoice_number | default: order_number %}
+                {%- if kind == 'hold' %}
+                <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600;">New orders on terms are on hold</h1>
+                <p style="margin:0 0 16px;font-size:15px;line-height:24px;">{{ overdue_count }} {% if overdue_count == 1 %}invoice is{% else %}invoices are{% endif %} overdue, so new orders can't be paid on terms until {% if overdue_count == 1 %}it's{% else %}they're{% endif %} paid. The oldest is invoice {{ inv }}, {{ amount | currency }}, due on {{ date_due | date: '%b %d, %Y' }}.</p>
+                {%- elsif kind == 'overdue' %}
+                <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600;">Invoice {{ inv }} is overdue</h1>
+                <p style="margin:0 0 16px;font-size:15px;line-height:24px;">Invoice {{ inv }} for order {{ order_number }} was due on {{ date_due | date: '%b %d, %Y' }} and {{ amount | currency }} is still open. Please pay it as soon as you can. If you've already sent the payment, thank you, and please ignore this email.</p>
+                {%- elsif kind == 'due_today' %}
+                <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600;">Invoice {{ inv }} is due today</h1>
+                <p style="margin:0 0 16px;font-size:15px;line-height:24px;">{{ amount | currency }} for order {{ order_number }} is due today, {{ date_due | date: '%b %d, %Y' }}, under your payment terms.</p>
                 {%- else %}
-                <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600;">Payment for order {{ order_number }} is due soon</h1>
+                <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600;">Invoice {{ inv }} is due soon</h1>
                 <p style="margin:0 0 16px;font-size:15px;line-height:24px;">A friendly reminder: {{ amount | currency }} for order {{ order_number }} is due on {{ date_due | date: '%b %d, %Y' }}, under your payment terms.</p>
                 {%- endif %}
+                {%- if how_to_pay %}
+                <p style="margin:0 0 16px;font-size:15px;line-height:24px;white-space:pre-line;"><strong>How to pay</strong>
+{{ how_to_pay | escape }}</p>
+                {%- endif %}
                 <p style="margin:0 0 24px;">
-                  <a href="{{ store.url }}/account" style="display:inline-block;padding:10px 20px;background-color:#1f2933;color:#ffffff;font-size:15px;line-height:20px;text-decoration:none;border-radius:6px;">Your account</a>
+                  <a href="{% if invoice_url %}{{ invoice_url }}{% else %}{{ store.url }}/account{% endif %}" style="display:inline-block;padding:10px 20px;background-color:#1f2933;color:#ffffff;font-size:15px;line-height:20px;text-decoration:none;border-radius:6px;">{% if invoice_url %}View invoice{% else %}Your account{% endif %}</a>
                 </p>
                 {%- if store.support_email %}
                 <p style="margin:0;font-size:13px;line-height:20px;color:#616e7c;">Questions about this invoice? Email <a href="mailto:{{ store.support_email }}" style="color:#616e7c;">{{ store.support_email }}</a>.</p>

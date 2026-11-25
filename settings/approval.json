@@ -1,0 +1,66 @@
+{
+  "label": "Approval and ordering",
+  "description": "How business customers get approved, and who can order. What shoppers can see (the whole store, or prices) is your storefront's Store access setting in the editor; this app decides who can check out.",
+  "position": 1,
+  "fields": [
+    {
+      "id": "approval_group",
+      "label": "Customer group given on approval",
+      "type": "text",
+      "default": "trade",
+      "hint": "The customer group ID an approved business joins (Settings \u2192 Customers \u2192 Groups). Its price rules become the business's prices."
+    },
+    {
+      "id": "auto_approve",
+      "label": "Approve applications automatically",
+      "type": "select",
+      "default": "off",
+      "options": [
+        {
+          "value": "off",
+          "label": "Off: review each application"
+        },
+        {
+          "value": "all",
+          "label": "All applications"
+        },
+        {
+          "value": "domains",
+          "label": "Applications from these email domains"
+        }
+      ],
+      "hint": "Approval gives trade prices only. Payment terms are always a separate step you take for each business."
+    },
+    {
+      "id": "auto_approve_domains",
+      "label": "Email domains",
+      "type": "text",
+      "hint": "Comma-separated (for example: harborcafe.com, example.org). Free email domains like gmail.com are never approved automatically.",
+      "conditions": {
+        "auto_approve": "domains"
+      }
+    },
+    {
+      "id": "review_time",
+      "label": "How long review takes",
+      "type": "text",
+      "default": "within two business days",
+      "hint": "Completes \"We'll review your application \u2026\" on the storefront and in the email applicants get."
+    },
+    {
+      "id": "members_only",
+      "label": "Only approved customers can order",
+      "type": "toggle",
+      "default": false,
+      "hint": "Checkout refuses guests and customers who aren't approved. To also hide the store or its prices, set Store access in the storefront editor."
+    },
+    {
+      "id": "delete_declined_months",
+      "label": "Delete declined applications after (months)",
+      "type": "integer",
+      "default": 12,
+      "min": 0,
+      "hint": "Declined applications hold business and tax details. 0 keeps them."
+    }
+  ]
+}

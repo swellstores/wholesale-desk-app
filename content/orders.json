@@ -1,11 +1,17 @@
 {
   "collection": "orders",
-  "description": "Wholesale Desk: payment terms, the buyer's PO number and the quote an order came from",
+  "description": "Wholesale Desk: payment terms, the invoice and PO numbers, and the quote an order came from",
   "fields": [
     {
       "id": "po_number",
       "label": "PO number",
       "type": "text"
+    },
+    {
+      "id": "invoice_number",
+      "label": "Invoice",
+      "type": "text",
+      "readonly": true
     },
     {
       "id": "terms",
@@ -41,19 +47,56 @@
             {
               "type": "field_row",
               "fields": [
-                { "id": "po_number", "admin_span": 2 },
-                { "id": "quote_number", "admin_span": 2 }
+                {
+                  "id": "po_number",
+                  "admin_span": 2
+                },
+                {
+                  "id": "invoice_number",
+                  "admin_span": 1
+                },
+                {
+                  "id": "quote_number",
+                  "admin_span": 1
+                }
               ]
             },
             {
               "type": "field_row",
               "fields": [
-                { "id": "terms", "admin_span": 1 },
-                { "id": "net_days", "admin_span": 1 },
-                { "id": "date_due", "admin_span": 2 }
+                {
+                  "id": "terms",
+                  "admin_span": 1
+                },
+                {
+                  "id": "net_days",
+                  "admin_span": 1
+                },
+                {
+                  "id": "date_due",
+                  "admin_span": 2
+                }
               ]
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "tabs": [
+        {
+          "id": "on_terms",
+          "label": "On terms",
+          "query": {
+            "$app.wholesale_desk.terms": true,
+            "paid": {
+              "$ne": true
+            },
+            "canceled": {
+              "$ne": true
+            }
+          }
         }
       ]
     }

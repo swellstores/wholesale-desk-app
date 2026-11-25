@@ -2,12 +2,13 @@
 
 export type Obj = Record<string, any>;
 
-export const APP_ID = 'wholesale';
+export const APP_ID = 'wholesale_desk';
 // The app's own collections, by their API path
 export const APPLICATIONS = `/apps/${APP_ID}/applications`;
 export const QUOTES = `/apps/${APP_ID}/quotes`;
 export const REMINDERS = `/apps/${APP_ID}/reminders`;
 export const PRICE_LISTS = `/apps/${APP_ID}/price-lists`;
+export const COMPANIES = `/apps/${APP_ID}/companies`;
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 

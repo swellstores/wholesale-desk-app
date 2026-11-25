@@ -1,44 +1,14 @@
 {
   "collection": "accounts",
-  "description": "Wholesale Desk: the customer's business, payment terms and credit",
+  "description": "Wholesale Desk: the company a customer orders for",
   "fields": [
     {
       "id": "company",
       "label": "Company",
-      "type": "text"
-    },
-    {
-      "id": "net_days",
-      "label": "Net days",
-      "type": "integer",
-      "min": 0,
-      "hint": "Days to pay an order on terms. Empty or 0: no payment terms."
-    },
-    {
-      "id": "credit_limit",
-      "label": "Credit limit",
-      "type": "currency",
-      "min": 0,
-      "hint": "Most this customer may owe on terms at once. Empty: no limit. 0: no credit."
-    },
-    {
-      "id": "credit_used",
-      "label": "Credit used",
-      "type": "currency",
-      "readonly": true,
-      "hint": "Owed on open orders on terms, refreshed daily."
-    },
-    {
-      "id": "terms_hold",
-      "label": "Pause payment terms",
-      "type": "toggle",
-      "hint": "While on, checkout refuses the terms payment method for this customer."
-    },
-    {
-      "id": "approved_at",
-      "label": "Approved",
-      "type": "datetime",
-      "readonly": true
+      "type": "lookup",
+      "collection": "apps/wholesale_desk/companies",
+      "key": "company_id",
+      "hint": "The company this customer orders for: its terms, credit and prices."
     }
   ],
   "views": [
@@ -50,22 +20,23 @@
           "label": "Wholesale",
           "fields": [
             {
-              "type": "field_row",
-              "fields": [
-                { "id": "company", "admin_span": 2 },
-                { "id": "approved_at", "admin_span": 2 }
-              ]
-            },
-            {
-              "type": "field_row",
-              "fields": [
-                { "id": "net_days", "admin_span": 1 },
-                { "id": "credit_limit", "admin_span": 1 },
-                { "id": "credit_used", "admin_span": 1 },
-                { "id": "terms_hold", "admin_span": 1 }
-              ]
+              "id": "company"
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "list",
+      "tabs": [
+        {
+          "id": "trade",
+          "label": "Trade",
+          "query": {
+            "$app.wholesale_desk.company_id": {
+              "$ne": null
+            }
+          }
         }
       ]
     }

@@ -1,6 +1,6 @@
 {
   "label": "Payment terms",
-  "description": "Net terms for approved business customers: they choose your \"Pay on terms\" payment method at checkout and pay later, within their credit limit.",
+  "description": "Net terms for approved businesses: they choose your terms payment method at checkout and pay later, within their credit limit. You give terms to each business in Customers → Wholesale.",
   "position": 2,
   "fields": [
     {
@@ -11,24 +11,31 @@
       "hint": "Create a manual payment method under Settings → Payments → Manual methods (for example \"Net terms\", whose ID is net_terms) and enter its ID here. Empty: no payment terms."
     },
     {
+      "id": "default_net_days",
+      "label": "Suggested net days",
+      "type": "integer",
+      "default": 30,
+      "min": 1,
+      "hint": "Filled in when you give a business terms. You always set its credit limit yourself."
+    },
+    {
       "type": "field_row",
       "fields": [
         {
-          "id": "default_net_days",
-          "label": "Default net days",
-          "type": "integer",
-          "default": 30,
-          "min": 0,
-          "admin_span": 2,
-          "hint": "Given to an account when its application is approved."
+          "id": "overdue_hold",
+          "label": "Hold new terms orders while an invoice is overdue",
+          "type": "toggle",
+          "default": true,
+          "admin_span": 2
         },
         {
-          "id": "default_credit_limit",
-          "label": "Default credit limit",
-          "type": "currency",
+          "id": "overdue_hold_days",
+          "label": "Days overdue before the hold",
+          "type": "integer",
+          "default": 15,
           "min": 0,
           "admin_span": 2,
-          "hint": "Given on approval. Empty: no limit. 0: no credit."
+          "conditions": { "overdue_hold": true }
         }
       ]
     },
@@ -38,6 +45,38 @@
       "type": "integer",
       "default": 5,
       "min": 0
+    },
+    {
+      "id": "po_required",
+      "label": "PO number required for orders on terms",
+      "type": "toggle",
+      "default": false
+    },
+    {
+      "id": "how_to_pay",
+      "label": "How to pay",
+      "type": "long_text",
+      "hint": "Shown on invoices, in payment reminders and on the buyer's account page: bank details, a check address or a contact."
+    },
+    {
+      "type": "field_row",
+      "fields": [
+        {
+          "id": "invoice_prefix",
+          "label": "Invoice number prefix",
+          "type": "text",
+          "default": "INV-",
+          "admin_span": 2,
+          "hint": "An invoice's number is this prefix and the order number."
+        },
+        {
+          "id": "remit_to",
+          "label": "Remit to",
+          "type": "long_text",
+          "admin_span": 2,
+          "hint": "Your business name and address as invoices show them."
+        }
+      ]
     },
     {
       "id": "minimums",

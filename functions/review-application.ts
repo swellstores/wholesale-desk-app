@@ -1,6 +1,6 @@
 // Record actions Approve and Decline on an application (content/applications.json, shown while it's new). Approving
-// sets the status, which fires the application's `approved` event: application-events then provisions the account
-// and the Wholesale application approved email goes out. Declining sends the declined email.
+// sets the status, which fires the application's `approved` event: application-events then makes the company and
+// its first buyer, and the Wholesale application approved email goes out. Approval gives prices only. Declining sends the declined email.
 import { loadSettings } from './lib/settings';
 import { APPLICATIONS, isObj, isRecordId, multiLine, oneLine } from './lib/util';
 import { swellPut } from './lib/write';
@@ -30,10 +30,10 @@ export default async function (req: SwellRequest) {
   const reviewed = { reviewed_by: oneLine(action.user_id, 100) || 'admin', date_reviewed: new Date().toISOString() };
 
   if (action.id === 'approve') {
-    const group = oneLine(req.data.group, 100) || (await loadSettings(req.swell)).access.approval_group;
+    const group = oneLine(req.data.group, 100) || (await loadSettings(req.swell)).approval.approval_group;
     if (!GROUP_RE.test(group)) fail('Enter a customer group ID: letters, digits, dashes and underscores.');
     await swellPut(req.swell, `${APPLICATIONS}/${id}`, { status: 'approved', group, ...reviewed });
-    return { message: `Approved ${company}. Their account joins the ${group} group, and they'll get an email with how to sign in.` };
+    return { message: `Approved ${company}. They join the ${group} group with its prices and get an email with how to sign in. Give them payment terms in Customers › Wholesale.` };
   }
 
   const reason = multiLine(req.data.decline_reason, 1000);

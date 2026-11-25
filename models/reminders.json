@@ -1,5 +1,5 @@
 {
-  "description": "Payment-terms reminders the daily job creates for orders on terms, so the Terms reminder notification emails them.",
+  "description": "Payment-terms reminders and notices the app creates for orders on terms, so the Terms reminder notification emails them.",
   "label": "Reminders",
   "fields": {
     "order_id": {
@@ -23,7 +23,12 @@
     },
     "kind": {
       "type": "string",
-      "enum": ["due_soon", "overdue"],
+      "enum": [
+        "due_soon",
+        "due_today",
+        "overdue",
+        "hold"
+      ],
       "required": true
     },
     "amount": {
@@ -35,13 +40,37 @@
     },
     "date_due": {
       "type": "date"
+    },
+    "company_id": {
+      "type": "objectid"
+    },
+    "invoice_number": {
+      "type": "string"
+    },
+    "invoice_url": {
+      "type": "string",
+      "description": "A signed link to the printable invoice"
+    },
+    "how_to_pay": {
+      "type": "string",
+      "description": "The store's How to pay text when the reminder was made"
+    },
+    "overdue_count": {
+      "type": "int",
+      "description": "For a hold notice: how many invoices are overdue"
     }
   },
   "events": {
     "types": [
-      { "id": "created" },
-      { "id": "updated" },
-      { "id": "deleted" }
+      {
+        "id": "created"
+      },
+      {
+        "id": "updated"
+      },
+      {
+        "id": "deleted"
+      }
     ]
   }
 }

@@ -65,7 +65,7 @@ export function createMockRequest(options: MockRequestOptions = {}): SwellReques
 
   const swellClient = swell || createDefaultSwellMock();
 
-  const resolvedAppId = appId || env.SWELL_APP_ID || "wholesale";
+  const resolvedAppId = appId || env.SWELL_APP_ID || "wholesale_desk";
 
   const req: Partial<SwellRequest> & { appId: string; storeId: string } = {
     originalRequest,

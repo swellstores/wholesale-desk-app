@@ -16,8 +16,23 @@
     },
     {
       "id": "tax_id",
-      "label": "Tax ID",
+      "label": "EIN or resale permit number",
       "type": "text"
+    },
+    {
+      "id": "permit",
+      "label": "Certificate number",
+      "type": "text"
+    },
+    {
+      "id": "permit_states",
+      "label": "Certificate states",
+      "type": "text"
+    },
+    {
+      "id": "permit_expires",
+      "label": "Certificate expires",
+      "type": "date"
     },
     {
       "id": "website",
@@ -72,9 +87,18 @@
       "label": "Status",
       "type": "select",
       "options": [
-        { "value": "new", "label": "New" },
-        { "value": "approved", "label": "Approved" },
-        { "value": "declined", "label": "Declined" }
+        {
+          "value": "new",
+          "label": "New"
+        },
+        {
+          "value": "approved",
+          "label": "Approved"
+        },
+        {
+          "value": "declined",
+          "label": "Declined"
+        }
       ]
     },
     {
@@ -116,17 +140,52 @@
         "label": "Applications"
       },
       "tabs": [
-        { "id": "new", "label": "New", "query": { "status": "new" } },
-        { "id": "approved", "label": "Approved", "query": { "status": "approved" } },
-        { "id": "declined", "label": "Declined", "query": { "status": "declined" } },
-        { "id": "all", "label": "All" }
+        {
+          "id": "new",
+          "label": "New",
+          "query": {
+            "status": "new"
+          }
+        },
+        {
+          "id": "approved",
+          "label": "Approved",
+          "query": {
+            "status": "approved"
+          }
+        },
+        {
+          "id": "declined",
+          "label": "Declined",
+          "query": {
+            "status": "declined"
+          }
+        },
+        {
+          "id": "all",
+          "label": "All"
+        }
       ],
       "fields": [
-        { "id": "company" },
-        { "id": "first_name", "label": "Name", "template": "{{ first_name }} {{ last_name }}" },
-        { "id": "email" },
-        { "id": "status" },
-        { "id": "date_created", "label": "Applied", "type": "datetime" }
+        {
+          "id": "company"
+        },
+        {
+          "id": "first_name",
+          "label": "Name",
+          "template": "{{ first_name }} {{ last_name }}"
+        },
+        {
+          "id": "email"
+        },
+        {
+          "id": "status"
+        },
+        {
+          "id": "date_created",
+          "label": "Applied",
+          "type": "datetime"
+        }
       ],
       "sort": "date_created desc"
     },
@@ -141,10 +200,12 @@
           "type": "primary",
           "function": "review-application",
           "loading_label": "Approving…",
-          "conditions": { "status": "new" },
+          "conditions": {
+            "status": "new"
+          },
           "modal": {
             "title": "Approve this application",
-            "description": "The applicant's account joins the customer group below (an account is created for them if they have none) and gets your default payment terms. They get an email with how to sign in.",
+            "description": "The business becomes a company in the customer group below, with the applicant's account as its first buyer (an account is created if they have none). Approval gives prices only: give payment terms on the company afterwards. They get an email with how to sign in.",
             "submit_label": "Approve",
             "fields": [
               {
@@ -161,7 +222,9 @@
           "label": "Decline",
           "function": "review-application",
           "loading_label": "Declining…",
-          "conditions": { "status": "new" },
+          "conditions": {
+            "status": "new"
+          },
           "modal": {
             "title": "Decline this application",
             "description": "The applicant gets an email saying the application wasn't approved, with your reason if you give one.",
@@ -184,25 +247,46 @@
             {
               "type": "field_row",
               "fields": [
-                { "id": "company", "admin_span": 2 },
-                { "id": "business_type", "admin_span": 2 }
+                {
+                  "id": "company",
+                  "admin_span": 2
+                },
+                {
+                  "id": "business_type",
+                  "admin_span": 2
+                }
               ]
             },
             {
               "type": "field_row",
               "fields": [
-                { "id": "tax_id", "admin_span": 2 },
-                { "id": "website", "admin_span": 2 }
+                {
+                  "id": "tax_id",
+                  "admin_span": 2
+                },
+                {
+                  "id": "website",
+                  "admin_span": 2
+                }
               ]
             },
             {
               "type": "field_row",
               "fields": [
-                { "id": "city", "admin_span": 2 },
-                { "id": "country", "admin_span": 2 }
+                {
+                  "id": "city",
+                  "admin_span": 2
+                },
+                {
+                  "id": "country",
+                  "admin_span": 2
+                }
               ]
             },
-            { "id": "message", "readonly": true }
+            {
+              "id": "message",
+              "readonly": true
+            }
           ]
         },
         {
@@ -212,18 +296,32 @@
             {
               "type": "field_row",
               "fields": [
-                { "id": "first_name", "admin_span": 2 },
-                { "id": "last_name", "admin_span": 2 }
+                {
+                  "id": "first_name",
+                  "admin_span": 2
+                },
+                {
+                  "id": "last_name",
+                  "admin_span": 2
+                }
               ]
             },
             {
               "type": "field_row",
               "fields": [
-                { "id": "email", "admin_span": 2 },
-                { "id": "phone", "admin_span": 2 }
+                {
+                  "id": "email",
+                  "admin_span": 2
+                },
+                {
+                  "id": "phone",
+                  "admin_span": 2
+                }
               ]
             },
-            { "id": "account" }
+            {
+              "id": "account"
+            }
           ]
         },
         {
@@ -233,19 +331,35 @@
             {
               "type": "field_row",
               "fields": [
-                { "id": "status", "admin_span": 2 },
-                { "id": "group", "admin_span": 2 }
+                {
+                  "id": "status",
+                  "admin_span": 2
+                },
+                {
+                  "id": "group",
+                  "admin_span": 2
+                }
               ]
             },
             {
               "type": "field_row",
               "fields": [
-                { "id": "reviewed_by", "admin_span": 2 },
-                { "id": "date_reviewed", "admin_span": 2 }
+                {
+                  "id": "reviewed_by",
+                  "admin_span": 2
+                },
+                {
+                  "id": "date_reviewed",
+                  "admin_span": 2
+                }
               ]
             },
-            { "id": "decline_reason" },
-            { "id": "notes" }
+            {
+              "id": "decline_reason"
+            },
+            {
+              "id": "notes"
+            }
           ]
         }
       ]

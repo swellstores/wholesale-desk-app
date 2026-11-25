@@ -1,21 +1,24 @@
-// An application became approved (by Approve, by auto-approval, or by setting its status): its account joins the
-// wholesale group. The account is the application's (account_id), else the one with its email, else a new one
-// (no password: the customer sets one with the store's password reset, as the approval email says).
+// An application became approved (by Approve, by auto-approval, or by setting its status): the business becomes a
+// company in the customer group, with the applicant's account as its first buyer. Approval gives prices only:
+// payment terms are a separate step staff take, with a credit limit.
+// The account is the application's (account_id), else the one with its email, else a new one (no password: the
+// customer sets one with the store's password reset, as the approval email says). An account already in a company
+// keeps it.
 // Loops: the `approved` event fires only when the status changes to approved, and the application is written back
-// (account_id, group) only when those differ.
-import { approvalUpdate, readAccount } from './lib/accounts';
+// (account_id, group, company_id) only when those differ.
+import { accountOnApproval, companyOfAccount, newCompany, readAccount } from './lib/companies';
 import { loadSettings } from './lib/settings';
-import { APPLICATIONS, isObj, isRecordId, oneLine, resultsOf, type Obj } from './lib/util';
+import { APPLICATIONS, COMPANIES, isObj, isRecordId, oneLine, resultsOf, type Obj } from './lib/util';
 import { swellPost, swellPut } from './lib/write';
 
 export const config: SwellConfig = {
-  description: 'Approved application: the customer account joins the wholesale group with default terms',
+  description: 'Approved application: the business becomes a company in the customer group, with the applicant as its first buyer',
   model: {
-    events: ['apps/wholesale/applications/application.approved'],
+    events: ['apps/wholesale_desk/applications/application.approved'],
   },
 };
 
-const GROUP_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+export const GROUP_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
 
 export default async function (req: SwellRequest) {
   const application = req.data; // the application as stored now
@@ -23,9 +26,9 @@ export default async function (req: SwellRequest) {
 
   const settings = await loadSettings(req.swell);
   const email = typeof application.email === 'string' ? application.email.trim().toLowerCase() : '';
-  const group = oneLine(application.group, 100) || settings.access.approval_group;
+  const group = oneLine(application.group, 100) || settings.approval.approval_group;
   if (!GROUP_RE.test(group)) {
-    console.error(`wholesale: application ${application.id}: "${group}" isn't a customer group id; the account wasn't changed`);
+    console.error(`wholesale: application ${application.id}: "${group}" isn't a customer group id; nothing was changed`);
     return;
   }
 
@@ -36,22 +39,28 @@ export default async function (req: SwellRequest) {
       console.error(`wholesale: application ${application.id} has no email; no account to approve`);
       return;
     }
-    const company = oneLine(application.company, 200);
     const created = await swellPost(req.swell, '/accounts', {
       email,
       first_name: oneLine(application.first_name, 100) || undefined,
       last_name: oneLine(application.last_name, 100) || undefined,
       type: 'business',
-      name: company || email, // a business account requires a name
+      name: oneLine(application.company, 200) || email, // a business account requires a name
     });
     if (!isObj(created) || !created.id) throw new SwellError(`Account for application ${application.id} not created`);
     account = created;
   }
 
-  const { fields, app } = approvalUpdate(account, application, group, settings);
-  await swellPut(req.swell, `/accounts/${account.id}`, { ...fields, ...(Object.keys(app).length ? req.appValues(app) : {}) });
+  let company = await companyOfAccount(req.swell, account);
+  if (!company) {
+    const created = await swellPost(req.swell, COMPANIES, newCompany(account, application, group));
+    if (!isObj(created) || !created.id) throw new SwellError(`Company for application ${application.id} not created`);
+    company = created;
+  }
 
-  if (String(application.account_id ?? '') !== String(account.id) || application.group !== group) {
-    await swellPut(req.swell, `${APPLICATIONS}/${application.id}`, { account_id: String(account.id), group });
+  const { fields, app } = accountOnApproval(account, company, application);
+  await swellPut(req.swell, `/accounts/${account.id}`, { ...fields, ...req.appValues(app) });
+
+  if (String(application.account_id ?? '') !== String(account.id) || application.group !== company.group || String(application.company_id ?? '') !== String(company.id)) {
+    await swellPut(req.swell, `${APPLICATIONS}/${application.id}`, { account_id: String(account.id), group: company.group, company_id: String(company.id) });
   }
 }

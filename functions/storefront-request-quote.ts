@@ -1,7 +1,7 @@
-// Storefront action "request_quote" (requires: account, members only, quotes enabled): turns the signed-in
+// Storefront action "request_quote" (requires: account, approved buyers only, quotes enabled): turns the signed-in
 // customer's cart into a quote request for the store to price. The shopper's cart is read, never changed.
 import { formError, message, NOT_AVAILABLE, readCall, type ActionAnswer } from './lib/bridge';
-import { isRefusal, signedInMember } from './lib/accounts';
+import { isRefusal, signedInBuyer } from './lib/companies';
 import { cartItems, findShopperCart, quoteItemsOf, quoteTotals } from './lib/quotes';
 import { QUOTES, isObj, multiLine, oneLine } from './lib/util';
 import { swellPost } from './lib/write';
@@ -17,9 +17,9 @@ export const config: SwellConfig = {
 export async function post(req: SwellRequest): Promise<ActionAnswer> {
   const call = readCall(req, 'action', 'request_quote');
   if (!call) return NOT_AVAILABLE;
-  const member = await signedInMember(req);
-  if (isRefusal(member)) return member;
-  const { accountId, settings } = member;
+  const buyer = await signedInBuyer(req);
+  if (isRefusal(buyer)) return buyer;
+  const { accountId, settings, company } = buyer;
   if (!settings.quotes.quotes_enabled) return formError('Quote requests aren\'t available at the moment.');
 
   // the session's cart, else the host's cart_id (an unverified hint), else the account's latest cart with items
@@ -36,6 +36,7 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
   const po = oneLine(call.input.po_number, 60);
   const quote = await swellPost(req.swell, QUOTES, {
     account_id: accountId,
+    company_id: String(company.id),
     status: 'requested',
     items: lines,
     ...quoteTotals(lines), // quote-totals computes these again on save

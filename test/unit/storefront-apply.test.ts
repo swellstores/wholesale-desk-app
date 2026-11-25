@@ -14,7 +14,7 @@ const form = (over: Rec = {}) => ({
   message: 'Two cafés.\nAbout 40 kg a month.', ...over,
 });
 const call = (input: Rec) => bridgeBody('action', 'apply', input);
-const APPS = 'apps/wholesale/applications';
+const APPS = 'apps/wholesale_desk/applications';
 
 describe('storefront-apply', () => {
   it('is a public POST route', () => {
@@ -25,7 +25,7 @@ describe('storefront-apply', () => {
     const fake = fakeSwell({ settings: settingsWith() });
     const answer = await apply(requestFor(fake, call(form())));
     expect(answer).toEqual({
-      message: { text: 'Thanks, we\'ve received your application. We\'ll email you at maya@harborstreetcafe.com once it\'s reviewed.', tone: 'success' },
+      message: { text: 'Thanks, we\'ve received your application. We\'ll review it within two business days and email you at maya@harborstreetcafe.com.', tone: 'success' },
     });
     expect(fake.db[APPS]).toHaveLength(1);
     expect(fake.db[APPS]![0]).toMatchObject({
@@ -78,10 +78,10 @@ describe('storefront-apply', () => {
   });
 
   it('auto-approves applications from the listed domains (status approved, reviewed by auto), with a sign-in message', async () => {
-    const settings = settingsWith({ access: { auto_approve: 'domains', auto_approve_domains: 'harborstreetcafe.com, @example.org' } });
+    const settings = settingsWith({ approval: { auto_approve: 'domains', auto_approve_domains: 'harborstreetcafe.com, @example.org' } });
     const fake = fakeSwell({ settings });
     const answer = await apply(requestFor(fake, call(form())));
-    expect(answer.message?.text).toBe('Your wholesale account is approved. Sign in with maya@harborstreetcafe.com to start ordering. No password yet? Choose "Forgot password" on the sign-in page to set one.');
+    expect(answer.message?.text).toBe('Your wholesale account is approved. We\'ve emailed maya@harborstreetcafe.com how to set your password and sign in.');
     expect(fake.db[APPS]![0]).toMatchObject({ status: 'approved', reviewed_by: 'auto' });
     expect(fake.db[APPS]![0]!.date_reviewed).toBeTruthy();
     // created first (the admin's "received" email), then approved (provisioning and the approval email)
@@ -93,7 +93,7 @@ describe('storefront-apply', () => {
   });
 
   it('domain approval never applies to an email that already has an account, or to a signed-in applicant (emails aren\'t verified)', async () => {
-    const settings = settingsWith({ access: { auto_approve: 'domains', auto_approve_domains: 'harborstreetcafe.com' } });
+    const settings = settingsWith({ approval: { auto_approve: 'domains', auto_approve_domains: 'harborstreetcafe.com' } });
     // someone made an account as maya@… (no verification at sign-up), then applies as a guest with that email
     const existing = fakeSwell({ settings, db: { accounts: [{ id: ids.account, email: 'maya@harborstreetcafe.com' }] } });
     const guest = await apply(requestFor(existing, call(form())));
@@ -106,9 +106,9 @@ describe('storefront-apply', () => {
   });
 
   it('auto-approves everyone with "all"; a signed-in applicant is told it opens within a minute', async () => {
-    const fake = fakeSwell({ settings: settingsWith({ access: { auto_approve: 'all' } }), db: { accounts: [{ id: ids.account, email: 'b@x.com' }] } });
+    const fake = fakeSwell({ settings: settingsWith({ approval: { auto_approve: 'all' } }), db: { accounts: [{ id: ids.account, email: 'b@x.com' }] } });
     const answer = await apply(requestFor(fake, call(form()), { account_id: ids.account }));
-    expect(answer.message?.text).toBe('Your wholesale account is approved. Wholesale prices and ordering open for you within a minute.');
+    expect(answer.message?.text).toBe('Your wholesale account is approved. Wholesale prices open for you within a minute.');
     expect(fake.db[APPS]![0]!.status).toBe('approved');
   });
 
@@ -119,5 +119,14 @@ describe('storefront-apply', () => {
     });
     expect(await apply(requestFor(fake, { input: form() }))).toEqual({ errors: { _form: 'This form isn\'t available.' } });
     expect(fake.writes()).toEqual([]);
+  });
+  it('free email domains never approve automatically; certificate details are stored; a bad expiry is refused', async () => {
+    const settings = settingsWith({ approval: { auto_approve: 'domains', auto_approve_domains: 'gmail.com' } });
+    const fake = fakeSwell({ settings });
+    const input = { company: 'Harbor', first_name: 'M', last_name: 'O', email: 'maya@gmail.com', permit: 'SR-123', permit_states: 'OR, WA', permit_expires: '2027-06-30' };
+    const answer = await apply(requestFor(fake, bridgeBody('action', 'apply', input)));
+    expect(answer.message?.text).toMatch(/^Thanks, we've received your application/);
+    expect(fake.db['apps/wholesale_desk/applications']![0]).toMatchObject({ status: 'new', permit: 'SR-123', permit_states: 'OR, WA', permit_expires: '2027-06-30T00:00:00.000Z' });
+    expect(await apply(requestFor(fake, bridgeBody('action', 'apply', { ...input, email: 'x@harbor.com', permit_expires: 'next year' })))).toEqual({ errors: { permit_expires: 'Enter a date.' } });
   });
 });

@@ -1,9 +1,9 @@
-// Storefront action "accept_quote" (requires: account, members only): accepts a priced quote. The app creates a
+// Storefront action "accept_quote" (requires: account, approved buyers only): accepts a priced quote. The app creates a
 // separate cart for the buyer at the quoted prices (an app token may set items[].price; Swell keeps a price that
 // differs from orig_price) and stores its checkout_url on the quote, which the account-scope `quotes` source shows.
 // The shopper's own cart is never touched (bridge-spec §3.3, B4).
 import { formError, message, NOT_AVAILABLE, readCall, type ActionAnswer } from './lib/bridge';
-import { isRefusal, signedInMember } from './lib/accounts';
+import { isRefusal, signedInBuyer } from './lib/companies';
 import { isExpired, readOwnQuote } from './lib/quotes';
 import { QUOTES, errorText, isNum, isObj, oneLine } from './lib/util';
 import { swellPost, swellPut } from './lib/write';
@@ -26,10 +26,10 @@ const STATUS_TEXT: Record<string, string> = {
 export async function post(req: SwellRequest): Promise<ActionAnswer> {
   const call = readCall(req, 'action', 'accept_quote');
   if (!call) return NOT_AVAILABLE;
-  const member = await signedInMember(req);
-  if (isRefusal(member)) return member;
+  const buyer = await signedInBuyer(req);
+  if (isRefusal(buyer)) return buyer;
 
-  const quote = await readOwnQuote(req.swell, call.input.quote, member.accountId);
+  const quote = await readOwnQuote(req.swell, call.input.quote, buyer.accountId);
   if (!quote) return formError('We couldn\'t find that quote.');
   const number = `Quote ${quote.number ?? ''}`.trim();
 
@@ -50,7 +50,7 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
   let cart: unknown;
   try {
     cart = await swellPost(req.swell, '/carts', {
-      account_id: member.accountId,
+      account_id: buyer.accountId,
       // the buyer signed in to accept: without this, Swell marks a cart created for an account with a password as a
       // guest's (account_logged_in false), and order-guard refuses guests while the gate is on
       account_logged_in: true,

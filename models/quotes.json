@@ -20,9 +20,20 @@
       "model": "accounts",
       "key": "account_id"
     },
+    "company_id": {
+      "type": "objectid",
+      "description": "The buyer's company"
+    },
     "status": {
       "type": "string",
-      "enum": ["requested", "quoted", "accepted", "ordered", "declined", "expired"],
+      "enum": [
+        "requested",
+        "quoted",
+        "accepted",
+        "ordered",
+        "declined",
+        "expired"
+      ],
       "default": "requested"
     },
     "items": {
@@ -64,11 +75,11 @@
     },
     "total_requested": {
       "type": "currency",
-      "description": "Sum of price × quantity"
+      "description": "Sum of price \u00d7 quantity"
     },
     "total": {
       "type": "currency",
-      "description": "The quoted total: quoted price (or the asked price) × quantity; empty until a line is priced"
+      "description": "The quoted total: quoted price (or the asked price) \u00d7 quantity; empty until a line is priced"
     },
     "currency": {
       "type": "string"
@@ -116,13 +127,26 @@
   },
   "events": {
     "types": [
-      { "id": "created" },
-      { "id": "updated" },
-      { "id": "deleted" },
+      {
+        "id": "created"
+      },
+      {
+        "id": "updated"
+      },
+      {
+        "id": "deleted"
+      },
       {
         "id": "quoted",
         "description": "The status changed to quoted",
-        "conditions": { "status": "quoted", "$record": { "status": { "$ne": "quoted" } } }
+        "conditions": {
+          "status": "quoted",
+          "$record": {
+            "status": {
+              "$ne": "quoted"
+            }
+          }
+        }
       }
     ]
   }

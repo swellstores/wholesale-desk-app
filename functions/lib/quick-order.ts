@@ -219,12 +219,13 @@ export function roundQuantity(quantity: number, min: number, inc: number): numbe
 }
 
 export interface CartLine { product_id: string; variant_id?: string; quantity: number }
+export interface Rounding { sku: string; from: number; to: number; min: number; inc: number }
 
-// Entries and their resolutions → cart lines, how many quantities were rounded up, and any problems
-export function cartLinesOf(entries: readonly Entry[], resolved: Map<string, Resolution>): { lines: CartLine[]; rounded: number; problems: Problem[] } {
+// Entries and their resolutions → cart lines, the quantities rounded up (and why), and any problems
+export function cartLinesOf(entries: readonly Entry[], resolved: Map<string, Resolution>): { lines: CartLine[]; rounded: Rounding[]; problems: Problem[] } {
   const lines: CartLine[] = [];
   const problems: Problem[] = [];
-  let rounded = 0;
+  const rounded: Rounding[] = [];
   for (const e of entries) {
     const r = resolved.get(e.key);
     if (!r) {
@@ -240,8 +241,14 @@ export function cartLinesOf(entries: readonly Entry[], resolved: Map<string, Res
       problems.push({ field: e.field, text: `${e.sku}: its case size takes it over 9999` });
       continue;
     }
-    if (quantity !== e.quantity) rounded += 1;
+    if (quantity !== e.quantity) rounded.push({ sku: e.sku, from: e.quantity, to: quantity, min: r.ok.min, inc: r.ok.inc });
     lines.push({ product_id: r.ok.product_id, ...(r.ok.variant_id ? { variant_id: r.ok.variant_id } : {}), quantity });
   }
   return { lines, rounded, problems };
+}
+
+// Why a quantity was rounded: "CUP-12 10 → 12 (sold in cases of 6)"
+export function roundingText(r: Rounding): string {
+  const why = r.inc > 0 && r.to % r.inc === 0 && (r.min <= 0 || r.to > r.min) ? `sold in cases of ${r.inc}` : `minimum ${r.min || r.inc}`;
+  return `${r.sku} ${r.from} → ${r.to} (${why})`;
 }

@@ -1,26 +1,34 @@
 /// <reference types="vite/client" />
 // swell.json's `storefront` declaration as a storefront host reads it (Wave's strict reader,
-// wave/frontend/src/app-bridge.ts): every data source and action is kept (the host ignores the gate), and they match this
-// app's models, settings and functions. Then forms the host accepts go through the functions, and their answers
-// through the host's reader. (Files are read with Vite's import.meta.glob: the tests run in workerd, without the
-// host's file system.)
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { bridgeEntryOf, checkActionInput, readActionResult, type BridgeAction, type BridgeEntry } from '../../../wave/frontend/src/app-bridge.ts';
-import { termsData } from '../../functions/lib/accounts';
+// wave/frontend/src/app-bridge.ts): every data source and action is kept, and they match this app's models and
+// functions. Then forms the host accepts go through the functions, and their answers through the host's reader.
+// The host's reader is read from a Wave checkout beside this repo (../wave) when there is one; without it, those
+// tests are skipped. (Files are read with Vite's import.meta.glob: the tests run in workerd, without the host's file
+// system.)
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { termsData } from '../../functions/lib/companies';
 import { readSettings } from '../../functions/lib/settings';
 import { post as apply } from '../../functions/storefront-apply';
 import { post as quickOrder } from '../../functions/storefront-quick-order';
 import { post as requestQuote } from '../../functions/storefront-request-quote';
 import { post as acceptQuote } from '../../functions/storefront-accept-quote';
 import { post as declineQuote } from '../../functions/storefront-decline-quote';
-import { bridgeBody, fakeSwell, ids, requestFor, settingsWith, type Rec } from '../helpers/fake-swell';
+import { bridgeBody, buyerDb, fakeSwell, ids, requestFor, settingsWith, type Rec } from '../helpers/fake-swell';
+
+// Wave's reader, when a Wave checkout sits beside this repo
+const HOST = '../../../wave/frontend/src/app-bridge.ts';
+const loadHost = import.meta.glob('../../../wave/frontend/src/app-bridge.ts')[HOST];
+type BridgeEntry = { data: any[]; actions: any[] };
+type BridgeAction = any;
+let host: any = null;
+beforeAll(async () => {
+  if (loadHost) host = await loadHost();
+});
 
 const json = import.meta.glob(['../../swell.json', '../../models/*.json', '../../settings/*.json'], { eager: true, import: 'default' }) as Record<string, any>;
 const functionFiles = Object.keys(import.meta.glob('../../functions/*.ts'));
 const swellJson = json['../../swell.json'];
 const model = (name: string) => json[`../../models/${name}.json`];
-const settingsFile = (name: string) => json[`../../settings/${name}.json`];
-const fieldIds = (fields: any[] = []): string[] => fields.flatMap((f) => [...(f.id ? [f.id] : []), ...fieldIds(f.fields)]);
 
 let warnings: string[] = [];
 beforeEach(() => {
@@ -30,16 +38,16 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-const read = (storefront: Rec = swellJson.storefront): BridgeEntry => bridgeEntryOf('wholesale', 'app-id', swellJson.name, storefront)!;
+const read = (storefront: Rec = swellJson.storefront): BridgeEntry => host.bridgeEntryOf('wholesale_desk', 'app-id', swellJson.name, storefront)!;
 const actionOf = (id: string): BridgeAction => read().actions.find((a) => a.id === id)!;
 
-describe('the storefront declaration', () => {
+describe.skipIf(!loadHost)('the storefront declaration', () => {
   it('reads whole and strictly: every data source and action is kept, nothing logged', () => {
     const entry = read();
     expect(warnings).toEqual([]);
     expect(entry.data.map((d) => d.id)).toEqual(swellJson.storefront.data.map((d: Rec) => d.id));
     expect(entry.actions.map((a) => a.id)).toEqual(swellJson.storefront.actions.map((a: Rec) => a.id));
-    expect(entry.data.map((d) => d.id)).toEqual(['quotes', 'terms', 'application']);
+    expect(entry.data.map((d) => d.id)).toEqual(['options', 'quotes', 'terms', 'application']);
     expect(entry.actions.map((a) => a.id)).toEqual(['apply', 'quick_order', 'request_quote', 'accept_quote', 'decline_quote']);
   });
 
@@ -63,58 +71,43 @@ describe('the storefront declaration', () => {
   it('the terms function answers the sample\'s shape', () => {
     const sample = read().data.find((d) => d.id === 'terms')!.sample as Rec;
     const settings = readSettings(settingsWith({ terms: { minimums: [{ group: 'trade', amount: 150 }] } }));
-    const data = termsData({ id: ids.account, group: 'trade', $app: { wholesale: { net_days: 30, credit_limit: 5000 } } }, settings, [], { currency: 'USD', locale: 'en-US' });
+    const db = buyerDb();
+    const order = { id: 'o1', number: '1', payment_balance: -10, $app: { wholesale_desk: { terms: true, company_id: ids.company, date_due: '2026-12-01T00:00:00.000Z' } } };
+    const data = termsData(db.accounts![0]!, db['apps/wholesale_desk/companies']![0]!, settings, [order], { currency: 'USD', locale: 'en-US' }, () => 'https://x');
     expect(Object.keys(data).sort()).toEqual(Object.keys(sample).sort());
-  });
-
-  it('the gate\'s settings exist, as <settings file>.<field>, in settings/access.json', () => {
-    const { gate } = swellJson.storefront;
-    for (const path of [gate.mode_setting, gate.groups_setting]) {
-      const [file, field] = String(path).split('.');
-      expect(settingsFile(file!), `settings/${file}.json`).toBeTruthy();
-      expect(fieldIds(settingsFile(file!).fields), `${path}`).toContain(field);
-    }
-  });
-
-  // The host ignores storefront.gate: who may see a storefront is the theme's own
-  // setting. The gate declaration and access.gate_mode remain only for this app's own server checks, until B6 replaces
-  // them with the storefront's theme setting (theme-build-board.md).
-  it('the host ignores the gate: no warning, and the entry carries none', () => {
-    const entry = read();
-    expect('gate' in entry).toBe(false);
-    expect(warnings).toEqual([]);
+    expect(Object.keys(data.open_orders![0]!).sort()).toEqual(Object.keys(sample.open_orders[0]).sort());
   });
 });
 
-describe('end to end through the host\'s checks', () => {
+describe.skipIf(!loadHost)('end to end through the host\'s checks', () => {
   const session = { account_id: ids.account };
   const store = () => fakeSwell({
     settings: settingsWith(),
     db: {
-      accounts: [{ id: ids.account, group: 'trade', email: 'b@harbor.com' }],
+      ...buyerDb({ account: { email: 'b@harbor.com' } }),
       products: [{ id: 'p00000000000000000000001', sku: 'ESP-HOUSE-1K', name: 'House espresso', active: true, quantity_min: 6, quantity_inc: 6 }],
       carts: [{ id: ids.cart, account_id: ids.account, currency: 'USD', item_quantity: 6, items: [{ product_id: 'p00000000000000000000001', product_name: 'House espresso', quantity: 6, price: 21.5 }] }],
-      'apps/wholesale/quotes': [{ id: ids.quote, number: 'Q-1004', account_id: ids.account, status: 'quoted', currency: 'USD', items: [{ product_id: 'p00000000000000000000001', quantity: 6, price: 21.5, price_quoted: 19.9 }] }],
+      'apps/wholesale_desk/quotes': [{ id: ids.quote, number: 'Q-1004', account_id: ids.account, status: 'quoted', currency: 'USD', items: [{ product_id: 'p00000000000000000000001', quantity: 6, price: 21.5, price_quoted: 19.9 }] }],
     },
   });
   // a form the host accepts → the function → the host's reading of the answer
   async function roundTrip(actionId: string, form: Record<string, string>, fn: (req: SwellRequest) => Promise<unknown>, fake = store()) {
     const action = actionOf(actionId);
-    const checked = checkActionInput(action, new URLSearchParams({ ...form, extra_field: 'dropped by the host' }));
+    const checked = host.checkActionInput(action, new URLSearchParams({ ...form, extra_field: 'dropped by the host' }));
     if (!('input' in checked)) throw new Error(`the host refused the form: ${JSON.stringify(checked.errors)}`);
     const answer = await fn(requestFor(fake, bridgeBody('action', actionId, checked.input, { cart_id: null }), session));
-    return readActionResult(action, answer);
+    return host.readActionResult(action, answer);
   }
 
   it('apply', async () => {
     const result = await roundTrip('apply', { company: 'Harbor Street Café', first_name: 'Maya', last_name: 'Okafor', email: 'maya@harborstreetcafe.com', nickname: '' }, apply);
-    expect(result).toEqual({ cartAdd: [], message: { text: 'Thanks, we\'ve received your application. We\'ll email you at b@harbor.com once it\'s reviewed.', tone: 'success' }, redirect: null, reload: false, errors: null });
+    expect(result).toEqual({ cartAdd: [], message: { text: 'Thanks, we\'ve received your application. We\'ll review it within two business days and email you at b@harbor.com.', tone: 'success' }, redirect: null, reload: false, errors: null });
   });
 
   it('quick_order: cart lines the host adds through Swell\'s cart; a refusal is shown on the form', async () => {
     expect(await roundTrip('quick_order', { sku_1: 'esp-house-1k', qty_1: '4' }, quickOrder)).toEqual({
       cartAdd: [{ product_id: 'p00000000000000000000001', quantity: 6 }],
-      message: { text: 'Added 1 line to your cart. 1 quantity was rounded up to case sizes.', tone: 'success' },
+      message: { text: 'Added 1 line to your cart. Rounded up: esp-house-1k 4 → 6 (minimum 6).', tone: 'success' },
       redirect: null, reload: false, errors: null,
     });
     expect((await roundTrip('quick_order', { sku_2: 'NOPE', lines: 'NADA 2' }, quickOrder))?.errors).toEqual({ sku_2: 'NOPE isn\'t in the catalog.', lines: 'NADA isn\'t in the catalog.' });

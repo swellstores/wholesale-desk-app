@@ -5,7 +5,7 @@ import { post as requestQuote } from '../../functions/storefront-request-quote';
 import { post as acceptQuote } from '../../functions/storefront-accept-quote';
 import { post as declineQuote } from '../../functions/storefront-decline-quote';
 import orderCreated, { config as orderCreatedConfig } from '../../functions/order-created';
-import { bridgeBody, fakeSwell, ids, requestFor, settingsWith, type Rec } from '../helpers/fake-swell';
+import { bridgeBody, buyerDb, fakeSwell, ids, requestFor, settingsWith, type Rec } from '../helpers/fake-swell';
 
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -17,7 +17,7 @@ afterEach(() => {
 });
 
 const DAY = 86_400_000;
-const QUOTES = 'apps/wholesale/quotes';
+const QUOTES = 'apps/wholesale_desk/quotes';
 const session = { account_id: ids.account };
 const sampleItems = [
   { product_name: 'House espresso beans, 1 kg', sku: 'ESP-HOUSE-1K', quantity: 24, price: 21.5, price_quoted: 19.9 },
@@ -51,7 +51,7 @@ describe('quote totals and dates', () => {
 
 describe('quote-totals (before:quote.created / before:quote.updated)', () => {
   it('subscribes to both hooks in one function', () => {
-    expect(totalsConfig.model?.events).toEqual(['apps/wholesale/quotes/before:quote.created', 'apps/wholesale/quotes/before:quote.updated']);
+    expect(totalsConfig.model?.events).toEqual(['apps/wholesale_desk/quotes/before:quote.created', 'apps/wholesale_desk/quotes/before:quote.updated']);
   });
 
   it('on create: the totals; on an update: totals only when the lines change', async () => {
@@ -94,14 +94,14 @@ const cart = (over: Rec = {}) => ({
 
 describe('storefront-request-quote', () => {
   const call = (input: Rec = {}, extra: Rec = {}) => bridgeBody('action', 'request_quote', input, extra);
-  const db = (carts: Rec[]) => ({ ...catalog(), accounts: [{ id: ids.account, group: 'trade' }], carts });
+  const db = (carts: Rec[]) => ({ ...catalog(), ...buyerDb(), carts });
 
   it('copies the session\'s cart into a requested quote (names, SKUs, prices), and never changes the cart', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: db([cart()]) });
     const answer = await requestQuote(requestFor(fake, call({ notes: 'Monthly order\nfor two sites', po_number: ' PO-7781 ' }), { ...session, cart_id: ids.cart }));
     expect(answer).toEqual({ message: { text: 'Quote Q-1001 requested. We\'ll email you when it\'s priced.', tone: 'success' }, redirect: '/account' });
     expect(fake.db[QUOTES]![0]).toMatchObject({
-      number: 'Q-1001', account_id: ids.account, status: 'requested', currency: 'USD', notes: 'Monthly order\nfor two sites', po_number: 'PO-7781',
+      number: 'Q-1001', account_id: ids.account, company_id: ids.company, status: 'requested', currency: 'USD', notes: 'Monthly order\nfor two sites', po_number: 'PO-7781',
       item_count: 2, total_requested: 900, total: null,
       items: [
         { product_id: 'p00000000000000000000001', product_name: 'House espresso beans, 1 kg', variant_name: '', sku: 'ESP-HOUSE-1K', quantity: 24, price: 21.5 },
@@ -110,7 +110,7 @@ describe('storefront-request-quote', () => {
     });
     expect(fake.writes('/carts')).toEqual([]);
     // the cart, then products and variants for SKUs: 3 reads besides settings
-    expect(fake.reads().filter((r) => r.url !== '/accounts/' + ids.account)).toHaveLength(3);
+    expect(fake.reads().filter((r) => r.url !== '/accounts/' + ids.account && !r.url.startsWith('/apps/wholesale_desk/companies'))).toHaveLength(3);
   });
 
   it('without a session cart: the host\'s cart_id hint, else the latest cart with items; never another account\'s or a quote\'s cart', async () => {
@@ -142,7 +142,7 @@ describe('storefront-request-quote', () => {
     expect((await requestQuote(requestFor(fake, call(), session))).errors?._form).toMatch(/aren't available/);
     expect((await requestQuote(requestFor(fake, call()))).errors?._form).toBe('Sign in to your account first.');
     fake.setSettings(settingsWith());
-    fake.db.accounts![0]!.group = 'retail';
+    fake.db.accounts![0]!.$app = {};
     expect((await requestQuote(requestFor(fake, call(), session))).errors?._form).toMatch(/isn't approved/);
     expect(fake.db[QUOTES]).toBeUndefined();
   });
@@ -160,7 +160,7 @@ const quote = (over: Rec = {}) => ({
 
 describe('storefront-accept-quote', () => {
   const call = (id: unknown = ids.quote) => bridgeBody('action', 'accept_quote', { quote: id });
-  const db = (q: Rec) => ({ accounts: [{ id: ids.account, group: 'trade' }], [QUOTES]: [q], carts: [cart()] });
+  const db = (q: Rec) => ({ ...buyerDb(), [QUOTES]: [q], carts: [cart()] });
 
   it('creates a separate cart at the quoted prices for the buyer, stores its checkout link, accepts the quote', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: db(quote()) });
@@ -209,7 +209,7 @@ describe('storefront-decline-quote', () => {
   const call = (input: Rec) => bridgeBody('action', 'decline_quote', input);
 
   it('declines the account\'s quote with the reason', async () => {
-    const fake = fakeSwell({ settings: settingsWith(), db: { accounts: [{ id: ids.account, group: 'trade' }], [QUOTES]: [quote()] } });
+    const fake = fakeSwell({ settings: settingsWith(), db: { ...buyerDb(), [QUOTES]: [quote()] } });
     const answer = await declineQuote(requestFor(fake, call({ quote: ids.quote, reason: 'Found it cheaper.' }), session));
     expect(answer).toEqual({ message: { text: 'Quote Q-1004 declined. Thanks for letting us know.', tone: 'success' }, reload: true });
     expect(fake.find(QUOTES, ids.quote)).toMatchObject({ status: 'declined', decline_reason: 'Found it cheaper.' });
@@ -217,9 +217,9 @@ describe('storefront-decline-quote', () => {
   });
 
   it('refuses another account\'s quote and one already ordered', async () => {
-    const foreign = fakeSwell({ settings: settingsWith(), db: { accounts: [{ id: ids.account, group: 'trade' }], [QUOTES]: [quote({ account_id: ids.other })] } });
+    const foreign = fakeSwell({ settings: settingsWith(), db: { ...buyerDb(), [QUOTES]: [quote({ account_id: ids.other })] } });
     expect(await declineQuote(requestFor(foreign, call({ quote: ids.quote }), session))).toEqual({ errors: { _form: 'We couldn\'t find that quote.' } });
-    const ordered = fakeSwell({ settings: settingsWith(), db: { accounts: [{ id: ids.account, group: 'trade' }], [QUOTES]: [quote({ status: 'ordered' })] } });
+    const ordered = fakeSwell({ settings: settingsWith(), db: { ...buyerDb(), [QUOTES]: [quote({ status: 'ordered' })] } });
     expect((await declineQuote(requestFor(ordered, call({ quote: ids.quote }), session))).errors?._form).toBe('Quote Q-1004 can\'t be declined any more (it\'s ordered).');
     expect(foreign.writes()).toEqual([]);
     expect(ordered.writes()).toEqual([]);
@@ -227,10 +227,21 @@ describe('storefront-decline-quote', () => {
 });
 
 describe('order-created', () => {
-  const order = (over: Rec = {}) => ({ id: 'o00000000000000000000001', number: '1043', account_id: ids.account, cart_id: 'c00000000000000000000009', $app: { wholesale: { quote_id: ids.quote } }, ...over });
+  const order = (over: Rec = {}) => ({ id: 'o00000000000000000000001', number: '1043', account_id: ids.account, cart_id: 'c00000000000000000000009', $app: { wholesale_desk: { company_id: ids.company, quote_id: ids.quote } }, ...over });
 
-  it('runs only for orders with a quote ($ne: null, not $exists)', () => {
-    expect(orderCreatedConfig.model).toEqual({ events: ['order.created'], conditions: { '$app.wholesale.quote_id': { $ne: null } } });
+  it('runs only for approved buyers\' orders ($ne: null, not $exists)', () => {
+    expect(orderCreatedConfig.model).toEqual({ events: ['order.created'], conditions: { '$app.wholesale_desk.company_id': { $ne: null } } });
+  });
+
+  it('an order on terms gets its invoice number: the prefix and the order number, once', async () => {
+    const terms = { id: 'o00000000000000000000001', number: '1043', account_id: ids.account, $app: { wholesale_desk: { company_id: ids.company, terms: true } } };
+    const fake = fakeSwell({ settings: settingsWith({ terms: { invoice_prefix: 'H-' } }), db: { orders: [terms] } });
+    await orderCreated(requestFor(fake, terms));
+    expect(fake.find('orders', terms.id)).toMatchObject({ $app: { wholesale_desk: { invoice_number: 'H-1043' } } });
+    const numbered = { ...terms, $app: { wholesale_desk: { ...terms.$app.wholesale_desk, invoice_number: 'H-1043' } } };
+    const again = fakeSwell({ settings: settingsWith(), db: { orders: [numbered] } });
+    await orderCreated(requestFor(again, numbered));
+    expect(again.writes()).toEqual([]);
   });
 
   it('marks the account\'s quote ordered with the order\'s id and number, once', async () => {

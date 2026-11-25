@@ -1,0 +1,8 @@
+{
+  "description": "The app's private signing keys for this store (for example, for links to printable invoices). Never readable by the storefront.",
+  "label": "Keys",
+  "fields": {
+    "name": { "type": "string", "required": true, "unique": true },
+    "value": { "type": "string", "required": true }
+  }
+}

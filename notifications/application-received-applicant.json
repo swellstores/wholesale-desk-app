@@ -1,0 +1,17 @@
+{
+  "collection": "applications",
+  "label": "Wholesale application received (to the applicant)",
+  "description": "Tells an applicant their wholesale application arrived and when to expect an answer.",
+  "method": "email",
+  "contact": "email",
+  "event": "created",
+  "subject": "We received your wholesale application at {{ store.name }}",
+  "sample": {
+    "id": "6735c0a1e1b2c3d4e5f60711",
+    "company": "Harbor Street Café",
+    "first_name": "Maya",
+    "email": "maya@harborstreetcafe.com",
+    "status": "new",
+    "review_time": "within two business days"
+  }
+}

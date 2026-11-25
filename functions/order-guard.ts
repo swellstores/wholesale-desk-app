@@ -1,29 +1,34 @@
 // Checkout guard (before:order.created, storefront checkouts only: an order converted from a cart, not a draft).
-// The storefront gate never covers Swell's checkout or API (bridge-spec §4.6), so the app checks here, in order:
-// 1. the gate: while it's on, only a signed-in member may order (a guest checkout under a member's email is a guest:
-//    Swell sets guest when the buyer wasn't signed in);
-// 2. the minimum order of the account's group (before shipping and tax);
-// 3. payment terms, when the buyer chose the terms payment method: an eligible account, within its credit limit;
-//    then the order gets $app.wholesale {terms, net_days, date_due};
-// and copies the buyer's PO number, and the quote the cart came from, to the order's app fields.
+// Store access in the storefront never covers Swell's checkout or API, so the app checks here, in order:
+// 1. members only: with "Only approved customers can order" on, only a signed-in approved buyer may order (a guest
+//    checkout under a buyer's email is a guest: Swell sets guest when the buyer wasn't signed in);
+// 2. a quote's checkout: the cart must still be the accepted quote's own cart, with its lines, quantities and
+//    prices, for the quote's company, before the quote expires, once;
+// 3. the minimum order of the company's group (before shipping and tax); a quote's checkout is exempt (the store
+//    priced that order itself);
+// 4. payment terms, when the buyer chose the terms payment method: a signed-in buyer of a company with terms, not on
+//    hold (paused by the store, or an invoice past the overdue hold), within its credit limit, with a PO number when
+//    the store requires one; then the order gets $app.wholesale_desk {terms, net_days, date_due};
+// and copies the buyer's company, PO number and quote to the order's app fields.
 //
 // Reads that fail (decided per read; a thrown error in a hook doesn't stop the order, only req.reject() does):
-// - settings: the gate, the minimums and the terms method are unknown, so nothing is checked and nothing is granted:
-//   the order goes through as an ordinary order (one placed with the terms method stays unpaid, without terms, for
-//   the store to review). A settings outage must not stop every checkout in the store.
-// - the account: while the gate is on the order is refused (a member can't be proven: fail closed); otherwise the
-//   minimum is skipped and terms aren't granted, as for settings.
-// - the cart's totals or the open orders, when paying on terms with a credit limit: refused with "try again in a
-//   minute". Credit is only extended against a known balance, and this stops only that one checkout on terms.
+// - settings: members only, the minimums and the terms method are unknown, so nothing is checked and nothing is
+//   granted: the order goes through as an ordinary order (one placed with the terms method stays unpaid, without
+//   terms, for the store to review). A settings outage must not stop every checkout in the store.
+// - the account or company: with members only on, refused (an approved buyer can't be proven: fail closed);
+//   otherwise the minimum is skipped and terms aren't granted, as for settings.
+// - the cart's totals or the open orders, when paying on terms: refused with "try again in a minute". Credit is
+//   only extended against a known balance, and this stops only that one checkout on terms.
 // - the cart's totals for the minimum: the minimum is skipped (fail open).
-// - the quote named in the cart's metadata: not copied.
-import { creditUsed, dueDate, openTermsOrders, readAccount, termsOf } from './lib/accounts';
+// - the quote named in the cart's metadata: refused (a quote's prices are only honored when the quote is proven).
+import { companyOfAccount, creditUsed, dueDate, isApprovedBuyer, openTermsOrders, overdueBeyond, readAccount, termsOf } from './lib/companies';
 import { baseAmount, formatMoney } from './lib/money';
-import { isMember, loadSettings, minimumFor, type AppSettings } from './lib/settings';
+import { quoteMatchesCart, isExpired } from './lib/quotes';
+import { loadSettings, minimumFor, type AppSettings } from './lib/settings';
 import { QUOTES, errorText, isNum, isObj, isRecordId, oneLine, type Obj } from './lib/util';
 
 export const config: SwellConfig = {
-  description: 'Checkout: members only while the gate is on, group minimums, payment terms within credit, PO and quote',
+  description: 'Checkout: approved buyers only when set, quote checkouts as quoted, group minimums, payment terms within credit, PO and quote',
   model: {
     events: ['before:order.created'],
     // `$ne: null` rather than `$exists: true`: Swell's condition matcher treats a null cart_id as existing
@@ -33,6 +38,7 @@ export const config: SwellConfig = {
 
 const NOT_APPROVED_TEXT = 'This store sells to approved business customers only. Sign in with your approved account, or apply for a wholesale account.';
 const TRY_AGAIN_TEXT = 'We couldn\'t check your credit for payment terms just now. Please try again in a minute, or choose another payment method.';
+const QUOTE_TEXT = 'This checkout no longer matches your accepted quote. Open your quotes on your account page and check out again, or contact us.';
 
 export default async function (req: SwellRequest) {
   const order = req.data;
@@ -42,6 +48,7 @@ export default async function (req: SwellRequest) {
   const locale = typeof order.display_locale === 'string' && order.display_locale ? order.display_locale : 'en-US';
   const fmt = (amount: number) => formatMoney(amount, currency, locale);
   const signedIn = order.guest !== true;
+  const meta = isObj(order.metadata) ? order.metadata : {};
   const app: Obj = {};
 
   let settings: AppSettings | null = null;
@@ -51,25 +58,54 @@ export default async function (req: SwellRequest) {
     console.error(`wholesale: order-guard: settings not read, no checks for this order: ${errorText(err)}`);
   }
 
-  if (settings) {
-    const { access, terms } = settings;
-    const method = isObj(order.billing) && typeof order.billing.method === 'string' ? order.billing.method : null;
-    const onTerms = terms.terms_method !== null && method === terms.terms_method;
-    const gateOn = access.gate_mode !== 'off';
+  // the buyer and their company (a guest has neither)
+  let account: Obj | null = null;
+  let company: Obj | null = null;
+  let buyerFailed = false;
+  if (signedIn && isRecordId(order.account_id)) {
+    try {
+      account = await readAccount(req.swell, order.account_id);
+      company = await companyOfAccount(req.swell, account);
+    } catch (err) {
+      buyerFailed = true;
+      console.error(`wholesale: order-guard: account ${order.account_id} or its company not read: ${errorText(err)}`);
+    }
+  }
+  const buyer = isApprovedBuyer(account, company);
+  if (buyer && company) app.company_id = String(company.id);
 
-    let account: Obj | null = null;
-    let accountFailed = false;
-    if ((gateOn || terms.minimums.length || onTerms) && isRecordId(order.account_id)) {
+  // 2. a quote's checkout: proven, or refused (checked before members only so a quote can't slip past it)
+  let quote: Obj | null = null;
+  if (meta.quote_id !== undefined && meta.quote_id !== null && meta.quote_id !== '') {
+    try {
+      quote = isRecordId(meta.quote_id) ? await req.swell.get(`${QUOTES}/${meta.quote_id}`) : null;
+    } catch (err) {
+      console.error(`wholesale: order-guard: quote ${String(meta.quote_id)} not read: ${errorText(err)}`);
+    }
+    let items: unknown = order.items;
+    if (!Array.isArray(items)) {
       try {
-        account = await readAccount(req.swell, order.account_id);
+        const cart = await req.swell.get(`/carts/${order.cart_id}`, { fields: 'items' });
+        items = isObj(cart) ? cart.items : null;
       } catch (err) {
-        accountFailed = true;
-        console.error(`wholesale: order-guard: account ${order.account_id} not read: ${errorText(err)}`);
+        console.error(`wholesale: order-guard: cart ${order.cart_id} not read: ${errorText(err)}`);
       }
     }
+    const ok = isObj(quote) && quote.id && signedIn
+      && String(quote.account_id) === String(order.account_id)
+      && String(quote.cart_id ?? '') === String(order.cart_id)
+      && quote.status === 'accepted' && !isExpired(quote)
+      && quoteMatchesCart(quote, items);
+    if (!ok) throw req.reject('wholesale_quote_changed', QUOTE_TEXT, { status: 422 });
+    app.quote_id = String((quote as Obj).id);
+    if ((quote as Obj).number) app.quote_number = String((quote as Obj).number);
+  }
 
-    // 1. the gate
-    if (gateOn && (accountFailed || !account || !signedIn || !isMember(account.group, access))) {
+  if (settings) {
+    const { approval, terms } = settings;
+
+    // 1. members only
+    if (approval.members_only && (buyerFailed || !buyer)) {
       throw req.reject('wholesale_not_approved', NOT_APPROVED_TEXT, { status: 403 });
     }
 
@@ -91,82 +127,82 @@ export default async function (req: SwellRequest) {
       return totals;
     };
 
-    // 2. the group's minimum order
-    const minimum = account ? minimumFor(account.group, terms) : null;
+    // 3. the group's minimum order (after discounts, before shipping and tax); not for a quote's checkout
+    const minimum = buyer && company && !quote ? minimumFor(company.group, terms) : null;
     if (minimum !== null) {
       const { sub_total } = await totalsOf();
       if (sub_total !== null) {
-        const subTotal = baseAmount(order, sub_total);
+        const discount = isNum(order.discount_total) ? order.discount_total : 0;
+        const subTotal = baseAmount(order, sub_total - Math.max(0, discount));
         if (subTotal + 0.005 < minimum) {
           throw req.reject(
             'wholesale_minimum_order',
-            `Orders for your account start at ${fmt(minimum)} before shipping and tax. Add ${fmt(minimum - subTotal)} more to check out.`,
+            `Orders for your account start at ${fmt(minimum)} before shipping and tax. Add ${fmt(minimum - subTotal)} more to check out, or request a quote for a smaller order.`,
             { status: 422 },
           );
         }
       }
     }
 
-    // 3. payment terms
-    if (onTerms && account) {
-      const t = termsOf(account, access);
+    // 4. payment terms
+    const method = isObj(order.billing) && typeof order.billing.method === 'string' ? order.billing.method : null;
+    const onTerms = terms.terms_method !== null && method === terms.terms_method;
+    if (onTerms) {
       if (!signedIn) throw req.reject('wholesale_terms_unavailable', 'Sign in to your account to pay on terms.', { status: 422 });
+      if (buyerFailed) throw req.reject('wholesale_credit_unknown', TRY_AGAIN_TEXT, { status: 422 });
+      const t = termsOf(buyer ? company : null);
       if (!t.eligible) {
         throw req.reject(
           'wholesale_terms_unavailable',
           t.hold
             ? 'Payment terms are paused for your account. Please choose another payment method, or contact us.'
-            : 'Your account doesn\'t have payment terms. Please choose another payment method.',
+            : 'Your account doesn\'t have payment terms. Please choose another payment method, or contact us to apply for terms.',
           { status: 422 },
         );
       }
-      if (t.limit !== null) {
-        if (t.limit <= 0) {
-          throw req.reject('wholesale_credit_limit', 'Your account has no credit for payment terms. Please choose another payment method.', { status: 422 });
-        }
-        const { grand_total } = await totalsOf();
-        if (grand_total === null) throw req.reject('wholesale_credit_unknown', TRY_AGAIN_TEXT, { status: 422 });
-        let orders: Obj[];
-        try {
-          orders = await openTermsOrders(req.swell, String(account.id));
-        } catch (err) {
-          console.error(`wholesale: order-guard: open orders of ${account.id} not read: ${errorText(err)}`);
-          throw req.reject('wholesale_credit_unknown', TRY_AGAIN_TEXT, { status: 422 });
-        }
-        const used = creditUsed(orders);
-        if (used + baseAmount(order, grand_total) > t.limit + 0.005) {
+      const po = oneLine(meta.po_number, 60);
+      if (terms.po_required && !po) {
+        throw req.reject('wholesale_po_required', 'Enter your PO number in your cart to pay on terms.', { status: 422 });
+      }
+      let orders: Obj[];
+      try {
+        orders = await openTermsOrders(req.swell, String((company as Obj).id));
+      } catch (err) {
+        console.error(`wholesale: order-guard: open orders of company ${(company as Obj).id} not read: ${errorText(err)}`);
+        throw req.reject('wholesale_credit_unknown', TRY_AGAIN_TEXT, { status: 422 });
+      }
+      if (terms.overdue_hold_days !== null) {
+        const overdue = overdueBeyond(orders, terms.overdue_hold_days);
+        if (overdue.length) {
           throw req.reject(
-            'wholesale_credit_limit',
-            `This order is over your credit limit: ${fmt(Math.max(0, t.limit - used))} of ${fmt(t.limit)} is available. Please choose another payment method, or pay open invoices first.`,
+            'wholesale_terms_on_hold',
+            `New orders on terms are on hold: ${overdue.length} ${overdue.length === 1 ? 'invoice is' : 'invoices are'} overdue. Pay ${overdue.length === 1 ? 'it' : 'them'} first, or choose another payment method.`,
             { status: 422 },
           );
         }
       }
+      const limit = t.limit as number; // eligible: a limit is set
+      if (limit <= 0) {
+        throw req.reject('wholesale_credit_limit', 'Your account has no credit for payment terms. Please choose another payment method.', { status: 422 });
+      }
+      const { grand_total } = await totalsOf();
+      if (grand_total === null) throw req.reject('wholesale_credit_unknown', TRY_AGAIN_TEXT, { status: 422 });
+      const used = creditUsed(orders);
+      if (used + baseAmount(order, grand_total) > limit + 0.005) {
+        throw req.reject(
+          'wholesale_credit_limit',
+          `This order is over your credit limit: ${fmt(Math.max(0, limit - used))} of ${fmt(limit)} is available. Pay open invoices first, request a quote, or choose another payment method.`,
+          { status: 422 },
+        );
+      }
       const netDays = t.netDays as number; // eligible: > 0
       Object.assign(app, { terms: true, net_days: netDays, date_due: dueDate(netDays) });
-    } else if (onTerms) {
-      console.warn(`wholesale: order-guard: order on the terms method without a readable account ${order.account_id}: terms not granted`);
     }
   }
 
-  // The buyer's PO number and quote, from the cart's metadata (shopper input: the PO is cleaned and capped; the
-  // quote is copied only when it is this account's and this cart is its checkout cart)
-  const meta = isObj(order.metadata) ? order.metadata : {};
+  // The buyer's PO number, from the cart's metadata (shopper input: cleaned and capped)
   const po = oneLine(meta.po_number, 60);
   if (po) app.po_number = po;
-  if (isRecordId(meta.quote_id)) {
-    try {
-      const quote = await req.swell.get(`${QUOTES}/${meta.quote_id}`);
-      if (isObj(quote) && quote.id && String(quote.account_id) === String(order.account_id) && String(quote.cart_id ?? '') === String(order.cart_id)) {
-        app.quote_id = String(quote.id);
-        if (quote.number) app.quote_number = String(quote.number);
-      } else {
-        console.warn(`wholesale: order-guard: quote ${meta.quote_id} in the cart's metadata isn't this cart's: not copied`);
-      }
-    } catch (err) {
-      console.error(`wholesale: order-guard: quote ${meta.quote_id} not read: ${errorText(err)}`);
-    }
-  }
 
   return Object.keys(app).length ? req.appValues(app) : undefined;
 }

@@ -1,7 +1,7 @@
-// Storefront action "decline_quote" (requires: account, members only): the buyer declines a quote (a priced one, or
+// Storefront action "decline_quote" (requires: account, approved buyers only): the buyer declines a quote (a priced one, or
 // withdraws a request), with an optional reason for the store.
 import { formError, message, NOT_AVAILABLE, readCall, type ActionAnswer } from './lib/bridge';
-import { isRefusal, signedInMember } from './lib/accounts';
+import { isRefusal, signedInBuyer } from './lib/companies';
 import { readOwnQuote } from './lib/quotes';
 import { QUOTES, multiLine } from './lib/util';
 import { swellPut } from './lib/write';
@@ -17,10 +17,10 @@ export const config: SwellConfig = {
 export async function post(req: SwellRequest): Promise<ActionAnswer> {
   const call = readCall(req, 'action', 'decline_quote');
   if (!call) return NOT_AVAILABLE;
-  const member = await signedInMember(req);
-  if (isRefusal(member)) return member;
+  const buyer = await signedInBuyer(req);
+  if (isRefusal(buyer)) return buyer;
 
-  const quote = await readOwnQuote(req.swell, call.input.quote, member.accountId);
+  const quote = await readOwnQuote(req.swell, call.input.quote, buyer.accountId);
   if (!quote) return formError('We couldn\'t find that quote.');
   const number = `Quote ${quote.number ?? ''}`.trim();
   if (quote.status !== 'quoted' && quote.status !== 'requested') {
