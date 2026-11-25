@@ -1,0 +1,97 @@
+{
+  "description": "Group prices: one list per customer group, written into products' native price rules (prices[]) by Apply prices.",
+  "label": "Group prices",
+  "name_pattern": "{name}",
+  "fields": {
+    "group": {
+      "type": "string",
+      "required": true,
+      "unique": true,
+      "description": "The customer group id these prices are for"
+    },
+    "name": {
+      "type": "string"
+    },
+    "discount_percent": {
+      "type": "float",
+      "min": 0,
+      "max": 95,
+      "description": "X% off retail for every product without an override"
+    },
+    "rounding": {
+      "type": "string",
+      "enum": ["none", "cents_99", "nickel"],
+      "default": "none"
+    },
+    "category_ids": {
+      "type": "array",
+      "value_type": "objectid",
+      "description": "Only products in these categories; empty for all products"
+    },
+    "categories": {
+      "type": "link",
+      "model": "categories",
+      "value_type": "collection",
+      "params": { "id": { "$in": "category_ids" } }
+    },
+    "overrides": {
+      "type": "array",
+      "value_type": "object",
+      "fields": {
+        "sku": {
+          "type": "string"
+        },
+        "product_id": {
+          "type": "objectid"
+        },
+        "variant_id": {
+          "type": "objectid"
+        },
+        "price": {
+          "type": "currency",
+          "min": 0
+        },
+        "quantity_min": {
+          "type": "int",
+          "min": 1,
+          "description": "A quantity tier: the price applies from this quantity"
+        }
+      }
+    },
+    "import_csv": {
+      "type": "string",
+      "description": "Lines of sku,price[,min_qty] for Import CSV"
+    },
+    "export_csv": {
+      "type": "string",
+      "description": "Written by Export CSV"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["idle", "queued", "running", "done", "failed"],
+      "default": "idle"
+    },
+    "page": {
+      "type": "int",
+      "min": 1,
+      "description": "The next page of products Apply prices processes"
+    },
+    "applied_count": {
+      "type": "int",
+      "min": 0
+    },
+    "date_applied": {
+      "type": "date"
+    },
+    "error": {
+      "type": "string"
+    }
+  },
+  "events": {
+    "types": [
+      { "id": "created" },
+      { "id": "updated" },
+      { "id": "deleted" }
+    ]
+  }
+}

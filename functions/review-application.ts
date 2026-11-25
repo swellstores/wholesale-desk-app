@@ -1,0 +1,42 @@
+// Record actions Approve and Decline on an application (content/applications.json, shown while it's new). Approving
+// sets the status, which fires the application's `approved` event: application-events then provisions the account
+// and the Wholesale application approved email goes out. Declining sends the declined email.
+import { loadSettings } from './lib/settings';
+import { APPLICATIONS, isObj, isRecordId, multiLine, oneLine } from './lib/util';
+import { swellPut } from './lib/write';
+
+export const config: SwellConfig = {
+  description: 'Approve or decline a wholesale application',
+  action: true,
+};
+
+const GROUP_RE = /^[A-Za-z0-9][A-Za-z0-9_-]{0,99}$/;
+
+// a thrown 400 shows in the dashboard as an error, a returned message as a notice
+function fail(message: string, status = 400): never {
+  throw new SwellError(message, { status });
+}
+
+export default async function (req: SwellRequest) {
+  const action = req.data.$action;
+  if (action?.id !== 'approve' && action?.id !== 'decline') fail('This action isn\'t one of Approve or Decline.');
+  const id = action.record_id;
+  if (!isRecordId(id)) fail('Open an application to review it.');
+
+  const application = await req.swell.get(`${APPLICATIONS}/${id}`);
+  if (!isObj(application) || !application.id) fail('This application doesn\'t exist any more.', 404);
+  if (application.status !== 'new') fail(`This application was already ${String(application.status)}.`);
+  const company = oneLine(application.company, 200) || 'the applicant';
+  const reviewed = { reviewed_by: oneLine(action.user_id, 100) || 'admin', date_reviewed: new Date().toISOString() };
+
+  if (action.id === 'approve') {
+    const group = oneLine(req.data.group, 100) || (await loadSettings(req.swell)).access.approval_group;
+    if (!GROUP_RE.test(group)) fail('Enter a customer group ID: letters, digits, dashes and underscores.');
+    await swellPut(req.swell, `${APPLICATIONS}/${id}`, { status: 'approved', group, ...reviewed });
+    return { message: `Approved ${company}. Their account joins the ${group} group, and they'll get an email with how to sign in.` };
+  }
+
+  const reason = multiLine(req.data.decline_reason, 1000);
+  await swellPut(req.swell, `${APPLICATIONS}/${id}`, { status: 'declined', ...reviewed, ...(reason ? { decline_reason: reason } : {}) });
+  return { message: `Declined ${company}. They'll get an email${reason ? ' with your reason' : ''}.` };
+}

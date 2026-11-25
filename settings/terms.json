@@ -1,0 +1,63 @@
+{
+  "label": "Payment terms",
+  "description": "Net terms for approved business customers: they choose your \"Pay on terms\" payment method at checkout and pay later, within their credit limit.",
+  "position": 2,
+  "fields": [
+    {
+      "id": "terms_method",
+      "label": "Terms payment method ID",
+      "type": "text",
+      "placeholder": "net_terms",
+      "hint": "Create a manual payment method under Settings → Payments → Manual methods (for example \"Net terms\", whose ID is net_terms) and enter its ID here. Empty: no payment terms."
+    },
+    {
+      "type": "field_row",
+      "fields": [
+        {
+          "id": "default_net_days",
+          "label": "Default net days",
+          "type": "integer",
+          "default": 30,
+          "min": 0,
+          "admin_span": 2,
+          "hint": "Given to an account when its application is approved."
+        },
+        {
+          "id": "default_credit_limit",
+          "label": "Default credit limit",
+          "type": "currency",
+          "min": 0,
+          "admin_span": 2,
+          "hint": "Given on approval. Empty: no limit. 0: no credit."
+        }
+      ]
+    },
+    {
+      "id": "due_soon_days",
+      "label": "Remind this many days before the due date",
+      "type": "integer",
+      "default": 5,
+      "min": 0
+    },
+    {
+      "id": "minimums",
+      "label": "Minimum order by customer group",
+      "type": "collection",
+      "item_label": "group",
+      "fields": [
+        {
+          "id": "group",
+          "label": "Customer group ID",
+          "type": "text",
+          "admin_span": 2
+        },
+        {
+          "id": "amount",
+          "label": "Minimum order (before shipping and tax)",
+          "type": "currency",
+          "admin_span": 2
+        }
+      ]
+    }
+  ]
+}

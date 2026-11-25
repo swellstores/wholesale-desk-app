@@ -1,0 +1,20 @@
+{
+  "collection": "reminders",
+  "label": "Payment terms reminder",
+  "description": "Reminds a customer of an order on payment terms that is due soon or overdue (created by the app's daily check).",
+  "method": "email",
+  "contact": "email",
+  "event": "created",
+  "subject": "{% if kind == 'overdue' %}Payment overdue for order {{ order_number }}{% else %}Payment due soon for order {{ order_number }}{% endif %} at {{ store.name }}",
+  "sample": {
+    "id": "6735c0a1e1b2c3d4e5f60901",
+    "order_id": "6735c0a1e1b2c3d4e5f60a01",
+    "order_number": "1037",
+    "account_id": "6735c0a1e1b2c3d4e5f60b01",
+    "email": "maya@harborstreetcafe.com",
+    "kind": "due_soon",
+    "amount": 420,
+    "currency": "USD",
+    "date_due": "2026-11-20T00:00:00.000Z"
+  }
+}

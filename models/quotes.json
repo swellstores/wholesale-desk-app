@@ -1,0 +1,129 @@
+{
+  "description": "Quote requests from a business customer's cart, priced by the store, accepted into a checkout at the quoted prices.",
+  "label": "Quotes",
+  "name_pattern": "{number}",
+  "fields": {
+    "number": {
+      "type": "string",
+      "auto": true,
+      "increment": {
+        "start": 1001,
+        "pattern": "Q-{0000}"
+      }
+    },
+    "account_id": {
+      "type": "objectid",
+      "required": true
+    },
+    "account": {
+      "type": "link",
+      "model": "accounts",
+      "key": "account_id"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["requested", "quoted", "accepted", "ordered", "declined", "expired"],
+      "default": "requested"
+    },
+    "items": {
+      "type": "array",
+      "value_type": "object",
+      "fields": {
+        "product_id": {
+          "type": "objectid"
+        },
+        "variant_id": {
+          "type": "objectid"
+        },
+        "product_name": {
+          "type": "string"
+        },
+        "variant_name": {
+          "type": "string"
+        },
+        "sku": {
+          "type": "string"
+        },
+        "quantity": {
+          "type": "int",
+          "min": 1
+        },
+        "price": {
+          "type": "currency",
+          "description": "The buyer's unit price when they asked"
+        },
+        "price_quoted": {
+          "type": "currency",
+          "description": "The unit price the store quotes"
+        }
+      }
+    },
+    "item_count": {
+      "type": "int",
+      "description": "Number of lines"
+    },
+    "total_requested": {
+      "type": "currency",
+      "description": "Sum of price × quantity"
+    },
+    "total": {
+      "type": "currency",
+      "description": "The quoted total: quoted price (or the asked price) × quantity; empty until a line is priced"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string",
+      "description": "The buyer's notes"
+    },
+    "po_number": {
+      "type": "string",
+      "label": "PO number"
+    },
+    "reply": {
+      "type": "string",
+      "description": "The store's note to the buyer"
+    },
+    "decline_reason": {
+      "type": "string"
+    },
+    "date_quoted": {
+      "type": "date"
+    },
+    "date_expires": {
+      "type": "date"
+    },
+    "date_accepted": {
+      "type": "date"
+    },
+    "date_declined": {
+      "type": "date"
+    },
+    "cart_id": {
+      "type": "objectid",
+      "description": "The checkout cart made at the quoted prices when the buyer accepted"
+    },
+    "checkout_url": {
+      "type": "string"
+    },
+    "order_id": {
+      "type": "objectid"
+    },
+    "order_number": {
+      "type": "string"
+    }
+  },
+  "events": {
+    "types": [
+      { "id": "created" },
+      { "id": "updated" },
+      { "id": "deleted" },
+      {
+        "id": "quoted",
+        "description": "The status changed to quoted",
+        "conditions": { "status": "quoted", "$record": { "status": { "$ne": "quoted" } } }
+      }
+    ]
+  }
+}

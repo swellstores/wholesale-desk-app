@@ -1,0 +1,201 @@
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { cartLinesOf, errorsOf, parseLine, parseQuickOrder, resolveSkus, roundQuantity, summarize, unbuyable } from '../../functions/lib/quick-order';
+import { post as quickOrder } from '../../functions/storefront-quick-order';
+import { bridgeBody, fakeSwell, ids, requestFor, settingsWith, type Rec } from '../helpers/fake-swell';
+
+beforeEach(() => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+});
+afterEach(() => vi.restoreAllMocks());
+
+describe('the line parser', () => {
+  it('reads "SKU qty", "SKU,qty", "SKU;qty", "SKU<tab>qty", "qty x SKU" and a SKU alone', () => {
+    expect(parseLine('ESP-1 4')).toEqual({ sku: 'ESP-1', qty: '4' });
+    expect(parseLine('ESP-1,4')).toEqual({ sku: 'ESP-1', qty: '4' });
+    expect(parseLine('ESP-1 , 4')).toEqual({ sku: 'ESP-1', qty: '4' });
+    expect(parseLine('ESP-1;4')).toEqual({ sku: 'ESP-1', qty: '4' });
+    expect(parseLine('ESP-1\t4')).toEqual({ sku: 'ESP-1', qty: '4' });
+    expect(parseLine('ESP-1\t4\t\t')).toEqual({ sku: 'ESP-1', qty: '4' }); // trailing spreadsheet cells
+    expect(parseLine('4 x ESP-1')).toEqual({ sku: 'ESP-1', qty: '4' });
+    expect(parseLine('4x ESP-1')).toEqual({ sku: 'ESP-1', qty: '4' });
+    expect(parseLine('12 × CUP-12')).toEqual({ sku: 'CUP-12', qty: '12' });
+    expect(parseLine('ESP-1')).toEqual({ sku: 'ESP-1', qty: '' });
+    expect(parseLine('ESP-1,')).toEqual({ sku: 'ESP-1', qty: '' });
+    expect(parseLine('4XL-TEE 2')).toEqual({ sku: '4XL-TEE', qty: '2' }); // not "4 x L-TEE"
+    expect(parseLine('ESP-1 4 cases')).toBeNull();
+    expect(parseLine('a,b,c')).toBeNull();
+  });
+
+  it('merges rows and pasted lines (identical SKUs in any case), skips blank lines, an empty quantity is 1', () => {
+    const { entries, problems } = parseQuickOrder({
+      sku_1: 'ESP-1', qty_1: 2,
+      sku_2: 'CUP-12', // no quantity: 1
+      qty_3: 5, // a quantity without a SKU is ignored
+      lines: 'esp-1 3\n\n  \nOAT-B-12;10\r\n4 x cup-12\nTEA-9',
+    });
+    expect(problems).toEqual([]);
+    expect(entries).toEqual([
+      { sku: 'ESP-1', key: 'esp-1', quantity: 5, field: 'sku_1' },
+      { sku: 'CUP-12', key: 'cup-12', quantity: 5, field: 'sku_2' },
+      { sku: 'OAT-B-12', key: 'oat-b-12', quantity: 10, field: 'lines' },
+      { sku: 'TEA-9', key: 'tea-9', quantity: 1, field: 'lines' },
+    ]);
+  });
+
+  it('refuses bad quantities and SKUs, on the row or on lines', () => {
+    const { problems } = parseQuickOrder({
+      sku_1: 'ESP-1', qty_1: 0,
+      sku_2: 'CUP 12', qty_2: 1,
+      sku_3: 'OAT', qty_3: 2.5,
+      lines: 'TEA-1 10000\nTEA-2 abc\nTEA-3 1 2\nTEA 4 -1',
+    });
+    expect(problems).toEqual([
+      { field: 'sku_1', text: 'ESP-1: enter a quantity from 1 to 9999' },
+      { field: 'sku_2', text: '"CUP 12" isn\'t a SKU' },
+      { field: 'sku_3', text: 'OAT: enter a quantity from 1 to 9999' },
+      { field: 'lines', text: 'Line 1: enter a quantity from 1 to 9999' },
+      { field: 'lines', text: 'Line 2: enter a quantity from 1 to 9999' },
+      { field: 'lines', text: 'Line 3: use a SKU and a quantity' },
+      { field: 'lines', text: 'Line 4: use a SKU and a quantity' },
+    ]);
+  });
+
+  it('refuses a merged quantity over 9999 and more than 100 distinct SKUs', () => {
+    expect(parseQuickOrder({ lines: 'ESP-1 9000\nesp-1 1000' }).problems).toEqual([
+      { field: 'lines', text: 'ESP-1: enter a quantity from 1 to 9999 (all lines together)' },
+    ]);
+    const lines = Array.from({ length: 101 }, (_, i) => `SKU-${i} 1`).join('\n');
+    expect(parseQuickOrder({ lines })).toEqual({
+      entries: [],
+      problems: [{ field: 'lines', text: 'Enter at most 100 different SKUs at a time (you entered 101)' }],
+    });
+    expect(parseQuickOrder({ lines: Array.from({ length: 100 }, (_, i) => `SKU-${i} 1`).join('\n') }).entries).toHaveLength(100);
+  });
+
+  it('summarizes at most 3 problems by name, within 300 characters', () => {
+    expect(summarize(['a', 'b'])).toBe('a; b.');
+    expect(summarize(['a', 'b', 'c', 'd', 'e', 'f', 'g'])).toBe('a; b; c; and 4 more.');
+    expect(summarize(['x'.repeat(200), 'y'.repeat(200)]).length).toBeLessThanOrEqual(300);
+    expect(errorsOf([{ field: 'lines', text: 'A' }, { field: 'sku_2', text: 'B' }, { field: 'lines', text: 'C' }])).toEqual({ lines: 'A; C.', sku_2: 'B.' });
+  });
+
+  it('rounds up to the minimum, then to a multiple of the case size, as Swell\'s cart does', () => {
+    expect(roundQuantity(3, 0, 0)).toBe(3);
+    expect(roundQuantity(3, 6, 0)).toBe(6);
+    expect(roundQuantity(7, 0, 6)).toBe(12);
+    expect(roundQuantity(12, 0, 6)).toBe(12);
+    expect(roundQuantity(2, 10, 4)).toBe(12); // min 10, then case of 4
+  });
+});
+
+// A small catalog: products, variants
+const catalog = (): Record<string, Rec[]> => ({
+  accounts: [{ id: ids.account, group: 'trade' }],
+  products: [
+    { id: 'p00000000000000000000001', sku: 'ESP-HOUSE-1K', name: 'House espresso', active: true, quantity_min: 6, quantity_inc: 6 },
+    { id: 'p00000000000000000000002', sku: 'CUP-12', name: 'Cups 12 oz', active: true },
+    { id: 'p00000000000000000000003', sku: 'OLD-1', name: 'Old', active: false },
+    { id: 'p00000000000000000000004', sku: 'TEE', name: 'Tee', active: true, options: [{ name: 'Size', variant: true }] },
+    { id: 'p00000000000000000000005', sku: 'GONE-1', name: 'Gone', active: true, stock_tracking: true, stock_status: 'out_of_stock' },
+    { id: 'p00000000000000000000006', sku: 'BACK-1', name: 'Back', active: true, stock_tracking: true, stock_status: 'backorder' },
+    { id: 'p00000000000000000000007', sku: 'SUB-1', name: 'Club', active: true, purchase_options: { subscription: { active: true, plans: [{ price: 9 }] } } },
+    { id: 'p00000000000000000000008', sku: 'DISC-1', name: 'Disc', active: true, stock_tracking: true, stock_status: 'discontinued' },
+    { id: 'p00000000000000000000009', sku: 'ANY-1', name: 'Any', active: true, stock_tracking: true, stock_status: 'out_of_stock', stock_purchasable: true },
+  ],
+  'products:variants': [
+    { id: 'v00000000000000000000001', sku: 'TEE-S', name: 'S', parent_id: 'p00000000000000000000004', active: true },
+    { id: 'v00000000000000000000002', sku: 'TEE-XXL', name: 'XXL', parent_id: 'p00000000000000000000004', active: false },
+  ],
+});
+
+describe('SKU resolution', () => {
+  it('stock and purchase options as Swell\'s checkout sees them', () => {
+    expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock' })).toBe('is out of stock');
+    expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock', stock_purchasable: true })).toBeNull();
+    expect(unbuyable({ stock_tracking: false, stock_status: 'out_of_stock' })).toBeNull();
+    expect(unbuyable({ stock_tracking: true, stock_status: 'preorder' })).toBeNull();
+    expect(unbuyable({ purchase_options: { standard: { active: true, price: 5 } } })).toBeNull();
+    expect(unbuyable({ purchase_options: { standard: { price: 5 } } })).toBeNull();
+    expect(unbuyable({ purchase_options: { standard: { active: false }, subscription: { active: true } } })).toBe('is sold by subscription only');
+  });
+
+  it('resolves products and variants case-insensitively in at most 3 reads, and explains the rest', async () => {
+    const fake = fakeSwell({ db: catalog() });
+    const skus = ['esp-house-1k', 'TEE-S', 'tee', 'TEE-XXL', 'OLD-1', 'NOPE-9', 'GONE-1', 'SUB-1', 'BACK-1', 'DISC-1', 'ANY-1'];
+    const out = await resolveSkus(fake.swell, skus);
+    expect(Object.fromEntries(out)).toEqual({
+      'esp-house-1k': { ok: { product_id: 'p00000000000000000000001', name: 'House espresso', min: 6, inc: 6 } },
+      'tee-s': { ok: { product_id: 'p00000000000000000000004', variant_id: 'v00000000000000000000001', name: 'Tee – S', min: 0, inc: 0 } },
+      tee: { problem: 'tee comes in options: use the SKU of the one you want' },
+      'tee-xxl': { problem: 'TEE-XXL isn\'t available' },
+      'old-1': { problem: 'OLD-1 isn\'t in the catalog' }, // inactive products aren't read
+      'nope-9': { problem: 'NOPE-9 isn\'t in the catalog' },
+      'gone-1': { problem: 'GONE-1 is out of stock' },
+      'sub-1': { problem: 'SUB-1 is sold by subscription only' },
+      'back-1': { ok: { product_id: 'p00000000000000000000006', name: 'Back', min: 0, inc: 0 } },
+      'disc-1': { problem: 'DISC-1 is discontinued' },
+      'any-1': { ok: { product_id: 'p00000000000000000000009', name: 'Any', min: 0, inc: 0 } },
+    });
+    const reads = fake.reads();
+    expect(reads.length).toBeLessThanOrEqual(3);
+    // the SKU filter is a top-level param (Swell copies it into `where`), asked as typed, upper and lower case
+    expect(reads[0]!.data.sku.$in).toEqual(expect.arrayContaining(['esp-house-1k', 'ESP-HOUSE-1K', 'TEE-S', 'tee-s']));
+  });
+
+  it('lines: rounded to case sizes, counted', () => {
+    const entries = parseQuickOrder({ lines: 'ESP-HOUSE-1K 4\nCUP-12 3' }).entries;
+    const resolved = new Map([
+      ['esp-house-1k', { ok: { product_id: 'p1', name: 'E', min: 6, inc: 6 } }],
+      ['cup-12', { ok: { product_id: 'p2', variant_id: 'v2', name: 'C', min: 0, inc: 0 } }],
+    ]);
+    expect(cartLinesOf(entries, resolved)).toEqual({
+      lines: [{ product_id: 'p1', quantity: 6 }, { product_id: 'p2', variant_id: 'v2', quantity: 3 }],
+      rounded: 1,
+      problems: [],
+    });
+    const big = parseQuickOrder({ lines: 'ESP-HOUSE-1K 9998' }).entries;
+    expect(cartLinesOf(big, resolved).problems).toEqual([{ field: 'lines', text: 'ESP-HOUSE-1K: its case size takes it over 9999' }]);
+  });
+});
+
+describe('storefront-quick-order', () => {
+  const call = (input: Rec) => bridgeBody('action', 'quick_order', input);
+  const session = { account_id: ids.account };
+
+  it('answers cart_add lines and a message, with quantities rounded up to case sizes; never a price', async () => {
+    const fake = fakeSwell({ settings: settingsWith(), db: catalog() });
+    const answer = await quickOrder(requestFor(fake, call({ sku_1: 'ESP-HOUSE-1K', qty_1: 4, lines: 'tee-s, 2\n3 x CUP-12' }), session));
+    expect(answer).toEqual({
+      cart_add: [
+        { product_id: 'p00000000000000000000001', quantity: 6 },
+        { product_id: 'p00000000000000000000004', variant_id: 'v00000000000000000000001', quantity: 2 },
+        { product_id: 'p00000000000000000000002', quantity: 3 },
+      ],
+      message: { text: 'Added 3 lines to your cart. 1 quantity was rounded up to case sizes.', tone: 'success' },
+    });
+    expect(fake.writes()).toEqual([]); // the shopper's cart is the host's to change
+  });
+
+  it('adds nothing when any SKU is unknown or unbuyable: a summary on lines, the row\'s own error on sku_N', async () => {
+    const fake = fakeSwell({ settings: settingsWith(), db: catalog() });
+    const answer = await quickOrder(requestFor(fake, call({ sku_2: 'GONE-1', lines: 'NOPE-1 1\nNOPE-2 1\nTEE 1\nSUB-1 1\nCUP-12 1\nNOPE-3 1' }), session));
+    expect(answer).toEqual({
+      errors: {
+        sku_2: 'GONE-1 is out of stock.',
+        lines: 'NOPE-1 isn\'t in the catalog; NOPE-2 isn\'t in the catalog; TEE comes in options: use the SKU of the one you want; and 2 more.',
+      },
+    });
+  });
+
+  it('refuses a guest, a non-member while the gate is on, an empty form and another action', async () => {
+    const fake = fakeSwell({ settings: settingsWith(), db: catalog() });
+    expect(await quickOrder(requestFor(fake, call({ lines: 'CUP-12 1' })))).toEqual({ errors: { _form: 'Sign in to your account first.' } });
+    fake.db.accounts![0]!.group = 'retail';
+    expect((await quickOrder(requestFor(fake, call({ lines: 'CUP-12 1' }), session))).errors?._form).toMatch(/isn't approved/);
+    expect(fake.reads('/products')).toHaveLength(0);
+    fake.db.accounts![0]!.group = 'trade';
+    expect(await quickOrder(requestFor(fake, call({ lines: '\n \n' }), session))).toEqual({ errors: { lines: 'Enter at least one SKU and quantity.' } });
+    expect(await quickOrder(requestFor(fake, bridgeBody('action', 'apply', { lines: 'CUP-12 1' }), session))).toEqual({ errors: { _form: 'This form isn\'t available.' } });
+  });
+});

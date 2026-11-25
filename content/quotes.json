@@ -1,0 +1,249 @@
+{
+  "collection": "quotes",
+  "label": "Quotes",
+  "description": "Quote requests from business customers. Price each line, set the status to Quoted and the customer gets an email to accept.",
+  "fields": [
+    {
+      "id": "number",
+      "label": "Number",
+      "type": "text",
+      "readonly": true
+    },
+    {
+      "id": "account",
+      "label": "Customer",
+      "type": "customer_lookup",
+      "key": "account_id",
+      "readonly": true
+    },
+    {
+      "id": "status",
+      "label": "Status",
+      "type": "select",
+      "options": [
+        { "value": "requested", "label": "Requested" },
+        { "value": "quoted", "label": "Quoted" },
+        { "value": "accepted", "label": "Accepted" },
+        { "value": "ordered", "label": "Ordered" },
+        { "value": "declined", "label": "Declined" },
+        { "value": "expired", "label": "Expired" }
+      ],
+      "hint": "Set to Quoted when every line is priced: the customer gets an email with your prices."
+    },
+    {
+      "id": "po_number",
+      "label": "PO number",
+      "type": "text",
+      "readonly": true
+    },
+    {
+      "id": "notes",
+      "label": "Customer's notes",
+      "type": "textarea",
+      "readonly": true
+    },
+    {
+      "id": "items",
+      "label": "Lines",
+      "type": "collection",
+      "item_label": "product_name",
+      "fields": [
+        {
+          "id": "product_name",
+          "label": "Product",
+          "type": "text",
+          "readonly": true,
+          "admin_span": 2
+        },
+        {
+          "id": "variant_name",
+          "label": "Variant",
+          "type": "text",
+          "readonly": true,
+          "admin_span": 2
+        },
+        {
+          "id": "sku",
+          "label": "SKU",
+          "type": "text",
+          "readonly": true,
+          "admin_span": 1
+        },
+        {
+          "id": "quantity",
+          "label": "Quantity",
+          "type": "integer",
+          "readonly": true,
+          "admin_span": 1
+        },
+        {
+          "id": "price",
+          "label": "Asked price (each)",
+          "type": "currency",
+          "readonly": true,
+          "admin_span": 1
+        },
+        {
+          "id": "price_quoted",
+          "label": "Quoted price (each)",
+          "type": "currency",
+          "admin_span": 1
+        }
+      ]
+    },
+    {
+      "id": "item_count",
+      "label": "Line count",
+      "type": "integer",
+      "readonly": true
+    },
+    {
+      "id": "total_requested",
+      "label": "Asked total",
+      "type": "currency",
+      "readonly": true
+    },
+    {
+      "id": "total",
+      "label": "Quoted total",
+      "type": "currency",
+      "readonly": true
+    },
+    {
+      "id": "currency",
+      "label": "Currency",
+      "type": "text",
+      "readonly": true
+    },
+    {
+      "id": "reply",
+      "label": "Note to the customer",
+      "type": "textarea",
+      "hint": "Shown with the quote and in the email."
+    },
+    {
+      "id": "date_expires",
+      "label": "Expires",
+      "type": "datetime",
+      "hint": "Empty when you quote: the validity in the app settings (30 days by default)."
+    },
+    {
+      "id": "date_quoted",
+      "label": "Quoted",
+      "type": "datetime",
+      "readonly": true
+    },
+    {
+      "id": "date_accepted",
+      "label": "Accepted",
+      "type": "datetime",
+      "readonly": true
+    },
+    {
+      "id": "date_declined",
+      "label": "Declined",
+      "type": "datetime",
+      "readonly": true
+    },
+    {
+      "id": "decline_reason",
+      "label": "Customer's decline reason",
+      "type": "textarea",
+      "readonly": true
+    },
+    {
+      "id": "checkout_url",
+      "label": "Checkout link",
+      "type": "text",
+      "readonly": true
+    },
+    {
+      "id": "order_number",
+      "label": "Order",
+      "type": "text",
+      "readonly": true
+    }
+  ],
+  "views": [
+    {
+      "id": "list",
+      "nav": {
+        "parent": "orders",
+        "label": "Quotes"
+      },
+      "tabs": [
+        { "id": "requested", "label": "Requested", "query": { "status": "requested" } },
+        { "id": "quoted", "label": "Quoted", "query": { "status": "quoted" } },
+        { "id": "accepted", "label": "Accepted", "query": { "status": "accepted" } },
+        { "id": "ordered", "label": "Ordered", "query": { "status": "ordered" } },
+        { "id": "closed", "label": "Closed", "query": { "status": { "$in": ["declined", "expired"] } } }
+      ],
+      "fields": [
+        { "id": "number" },
+        { "id": "account" },
+        { "id": "status" },
+        { "id": "item_count" },
+        { "id": "total_requested" },
+        { "id": "total" },
+        { "id": "date_created", "label": "Requested", "type": "datetime" },
+        { "id": "date_expires" }
+      ],
+      "sort": "date_created desc"
+    },
+    {
+      "id": "edit",
+      "title": "Quote {{ number }}",
+      "fields": [
+        {
+          "type": "field_row",
+          "fields": [
+            { "id": "number", "admin_span": 1 },
+            { "id": "status", "admin_span": 1 },
+            { "id": "account", "admin_span": 2 }
+          ]
+        },
+        {
+          "type": "field_row",
+          "fields": [
+            { "id": "po_number", "admin_span": 1 },
+            { "id": "notes", "admin_span": 3 }
+          ]
+        },
+        { "id": "items" },
+        {
+          "type": "field_row",
+          "fields": [
+            { "id": "item_count", "admin_span": 1 },
+            { "id": "total_requested", "admin_span": 1 },
+            { "id": "total", "admin_span": 1 },
+            { "id": "currency", "admin_span": 1 }
+          ]
+        },
+        {
+          "type": "field_row",
+          "fields": [
+            { "id": "reply", "admin_span": 3 },
+            { "id": "date_expires", "admin_span": 1 }
+          ]
+        },
+        {
+          "type": "field_group",
+          "label": "Progress",
+          "fields": [
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "date_quoted", "admin_span": 1 },
+                { "id": "date_accepted", "admin_span": 1 },
+                { "id": "date_declined", "admin_span": 1 },
+                { "id": "order_number", "admin_span": 1 }
+              ]
+            },
+            { "id": "decline_reason" },
+            { "id": "checkout_url" }
+          ]
+        }
+      ]
+    }
+  ]
+}

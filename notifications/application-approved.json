@@ -1,0 +1,20 @@
+{
+  "collection": "applications",
+  "label": "Wholesale application approved",
+  "description": "Tells the applicant their wholesale account is approved and how to sign in (or set a password).",
+  "method": "email",
+  "contact": "email",
+  "event": "approved",
+  "repeat": true,
+  "subject": "Your wholesale account at {{ store.name }} is approved",
+  "sample": {
+    "id": "6735c0a1e1b2c3d4e5f60711",
+    "company": "Harbor Street Café",
+    "first_name": "Maya",
+    "last_name": "Okafor",
+    "email": "maya@harborstreetcafe.com",
+    "status": "approved",
+    "group": "trade",
+    "date_reviewed": "2026-11-12T14:05:00.000Z"
+  }
+}

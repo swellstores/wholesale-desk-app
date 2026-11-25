@@ -1,0 +1,254 @@
+{
+  "collection": "applications",
+  "label": "Applications",
+  "description": "Wholesale account applications from the storefront",
+  "fields": [
+    {
+      "id": "company",
+      "label": "Company",
+      "type": "text",
+      "required": true
+    },
+    {
+      "id": "business_type",
+      "label": "Business type",
+      "type": "text"
+    },
+    {
+      "id": "tax_id",
+      "label": "Tax ID",
+      "type": "text"
+    },
+    {
+      "id": "website",
+      "label": "Website",
+      "type": "text"
+    },
+    {
+      "id": "city",
+      "label": "City",
+      "type": "text"
+    },
+    {
+      "id": "country",
+      "label": "Country",
+      "type": "text"
+    },
+    {
+      "id": "message",
+      "label": "Message from the applicant",
+      "type": "textarea"
+    },
+    {
+      "id": "first_name",
+      "label": "First name",
+      "type": "text"
+    },
+    {
+      "id": "last_name",
+      "label": "Last name",
+      "type": "text"
+    },
+    {
+      "id": "email",
+      "label": "Email",
+      "type": "email",
+      "required": true
+    },
+    {
+      "id": "phone",
+      "label": "Phone",
+      "type": "text"
+    },
+    {
+      "id": "account",
+      "label": "Customer account",
+      "type": "customer_lookup",
+      "key": "account_id",
+      "hint": "Set when the applicant was signed in, or when the application is approved."
+    },
+    {
+      "id": "status",
+      "label": "Status",
+      "type": "select",
+      "options": [
+        { "value": "new", "label": "New" },
+        { "value": "approved", "label": "Approved" },
+        { "value": "declined", "label": "Declined" }
+      ]
+    },
+    {
+      "id": "group",
+      "label": "Customer group",
+      "type": "text",
+      "hint": "Given to the account on approval. Empty: the approval group in the app settings."
+    },
+    {
+      "id": "reviewed_by",
+      "label": "Reviewed by",
+      "type": "text",
+      "readonly": true
+    },
+    {
+      "id": "date_reviewed",
+      "label": "Reviewed",
+      "type": "datetime",
+      "readonly": true
+    },
+    {
+      "id": "decline_reason",
+      "label": "Decline reason",
+      "type": "textarea",
+      "hint": "Included in the email to the applicant."
+    },
+    {
+      "id": "notes",
+      "label": "Internal notes",
+      "type": "textarea",
+      "hint": "Never shown to the applicant."
+    }
+  ],
+  "views": [
+    {
+      "id": "list",
+      "nav": {
+        "parent": "customers",
+        "label": "Applications"
+      },
+      "tabs": [
+        { "id": "new", "label": "New", "query": { "status": "new" } },
+        { "id": "approved", "label": "Approved", "query": { "status": "approved" } },
+        { "id": "declined", "label": "Declined", "query": { "status": "declined" } },
+        { "id": "all", "label": "All" }
+      ],
+      "fields": [
+        { "id": "company" },
+        { "id": "first_name", "label": "Name", "template": "{{ first_name }} {{ last_name }}" },
+        { "id": "email" },
+        { "id": "status" },
+        { "id": "date_created", "label": "Applied", "type": "datetime" }
+      ],
+      "sort": "date_created desc"
+    },
+    {
+      "id": "edit",
+      "title": "{{ company }}",
+      "subtitle": "{{ email }}",
+      "actions": [
+        {
+          "id": "approve",
+          "label": "Approve",
+          "type": "primary",
+          "function": "review-application",
+          "loading_label": "Approving…",
+          "conditions": { "status": "new" },
+          "modal": {
+            "title": "Approve this application",
+            "description": "The applicant's account joins the customer group below (an account is created for them if they have none) and gets your default payment terms. They get an email with how to sign in.",
+            "submit_label": "Approve",
+            "fields": [
+              {
+                "id": "group",
+                "label": "Customer group",
+                "type": "text",
+                "hint": "Empty: the approval group in the app settings."
+              }
+            ]
+          }
+        },
+        {
+          "id": "decline",
+          "label": "Decline",
+          "function": "review-application",
+          "loading_label": "Declining…",
+          "conditions": { "status": "new" },
+          "modal": {
+            "title": "Decline this application",
+            "description": "The applicant gets an email saying the application wasn't approved, with your reason if you give one.",
+            "submit_label": "Decline",
+            "fields": [
+              {
+                "id": "decline_reason",
+                "label": "Reason",
+                "type": "textarea"
+              }
+            ]
+          }
+        }
+      ],
+      "fields": [
+        {
+          "type": "field_group",
+          "label": "Company",
+          "fields": [
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "company", "admin_span": 2 },
+                { "id": "business_type", "admin_span": 2 }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "tax_id", "admin_span": 2 },
+                { "id": "website", "admin_span": 2 }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "city", "admin_span": 2 },
+                { "id": "country", "admin_span": 2 }
+              ]
+            },
+            { "id": "message", "readonly": true }
+          ]
+        },
+        {
+          "type": "field_group",
+          "label": "Contact",
+          "fields": [
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "first_name", "admin_span": 2 },
+                { "id": "last_name", "admin_span": 2 }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "email", "admin_span": 2 },
+                { "id": "phone", "admin_span": 2 }
+              ]
+            },
+            { "id": "account" }
+          ]
+        },
+        {
+          "type": "field_group",
+          "label": "Review",
+          "fields": [
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "status", "admin_span": 2 },
+                { "id": "group", "admin_span": 2 }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "reviewed_by", "admin_span": 2 },
+                { "id": "date_reviewed", "admin_span": 2 }
+              ]
+            },
+            { "id": "decline_reason" },
+            { "id": "notes" }
+          ]
+        }
+      ]
+    }
+  ]
+}

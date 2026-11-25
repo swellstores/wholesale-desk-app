@@ -1,0 +1,16 @@
+{
+  "name": "wholesale",
+  "description": "Wholesale Desk: account approval, a private storefront, quick order, quotes, net terms and group prices",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": {
+    "typecheck": "tsc --noEmit && tsc --noEmit -p test",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@swell/app-types": "^1.2.0",
+    "typescript": "^5.9.3",
+    "@cloudflare/vitest-pool-workers": "0.12.x",
+    "vitest": "3.2.x"
+  }
+}

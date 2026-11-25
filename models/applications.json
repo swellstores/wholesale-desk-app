@@ -1,0 +1,94 @@
+{
+  "description": "Wholesale account applications from the storefront: the business, its contact and the store's review.",
+  "label": "Applications",
+  "name_pattern": "{company}",
+  "fields": {
+    "account_id": {
+      "type": "objectid",
+      "description": "The customer account: the applicant's when they were signed in, else the one approval found or created"
+    },
+    "account": {
+      "type": "link",
+      "model": "accounts",
+      "key": "account_id"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "required": true
+    },
+    "first_name": {
+      "type": "string"
+    },
+    "last_name": {
+      "type": "string"
+    },
+    "company": {
+      "type": "string",
+      "required": true
+    },
+    "phone": {
+      "type": "string"
+    },
+    "tax_id": {
+      "type": "string",
+      "label": "Tax ID"
+    },
+    "website": {
+      "type": "string"
+    },
+    "business_type": {
+      "type": "string"
+    },
+    "city": {
+      "type": "string"
+    },
+    "country": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string",
+      "description": "The applicant's message to the store"
+    },
+    "status": {
+      "type": "string",
+      "enum": ["new", "approved", "declined"],
+      "default": "new"
+    },
+    "group": {
+      "type": "string",
+      "description": "The customer group given on approval"
+    },
+    "reviewed_by": {
+      "type": "string",
+      "description": "The admin user who reviewed it, or auto"
+    },
+    "date_reviewed": {
+      "type": "date"
+    },
+    "decline_reason": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Internal notes, never shown to the applicant"
+    }
+  },
+  "events": {
+    "types": [
+      { "id": "created" },
+      { "id": "updated" },
+      { "id": "deleted" },
+      {
+        "id": "approved",
+        "description": "The status changed to approved",
+        "conditions": { "status": "approved", "$record": { "status": { "$ne": "approved" } } }
+      },
+      {
+        "id": "declined",
+        "description": "The status changed to declined",
+        "conditions": { "status": "declined", "$record": { "status": { "$ne": "declined" } } }
+      }
+    ]
+  }
+}

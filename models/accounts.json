@@ -1,0 +1,32 @@
+{
+  "description": "Wholesale Desk fields on customer accounts: the business, its payment terms and credit.",
+  "fields": {
+    "company": {
+      "type": "string"
+    },
+    "net_days": {
+      "type": "int",
+      "min": 0,
+      "description": "Days to pay an order on terms; empty or 0: no terms"
+    },
+    "credit_limit": {
+      "type": "currency",
+      "min": 0,
+      "description": "Most owed on terms at once; empty: no limit, 0: no credit"
+    },
+    "credit_used": {
+      "type": "currency",
+      "description": "Owed on open orders on terms (a daily snapshot)"
+    },
+    "approved_at": {
+      "type": "date"
+    },
+    "application_id": {
+      "type": "objectid"
+    },
+    "terms_hold": {
+      "type": "bool",
+      "description": "The store paused this account's payment terms"
+    }
+  }
+}

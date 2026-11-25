@@ -1,0 +1,29 @@
+{
+  "description": "Wholesale Desk fields on orders: payment terms, the buyer's PO number and the quote it came from.",
+  "fields": {
+    "terms": {
+      "type": "bool",
+      "description": "Paid on terms (the buyer chose the terms payment method and was eligible)"
+    },
+    "net_days": {
+      "type": "int"
+    },
+    "date_due": {
+      "type": "date"
+    },
+    "po_number": {
+      "type": "string",
+      "label": "PO number"
+    },
+    "quote_id": {
+      "type": "objectid"
+    },
+    "quote_number": {
+      "type": "string"
+    },
+    "reminder_sent": {
+      "type": "string",
+      "enum": ["none", "due_soon", "overdue"]
+    }
+  }
+}

@@ -1,0 +1,49 @@
+// Storefront action "request_quote" (requires: account, members only, quotes enabled): turns the signed-in
+// customer's cart into a quote request for the store to price. The shopper's cart is read, never changed.
+import { formError, message, NOT_AVAILABLE, readCall, type ActionAnswer } from './lib/bridge';
+import { isRefusal, signedInMember } from './lib/accounts';
+import { cartItems, findShopperCart, quoteItemsOf, quoteTotals } from './lib/quotes';
+import { QUOTES, isObj, multiLine, oneLine } from './lib/util';
+import { swellPost } from './lib/write';
+
+export const config: SwellConfig = {
+  description: 'Storefront action: request a quote for the cart',
+  route: {
+    methods: ['post'],
+    public: true,
+  },
+};
+
+export async function post(req: SwellRequest): Promise<ActionAnswer> {
+  const call = readCall(req, 'action', 'request_quote');
+  if (!call) return NOT_AVAILABLE;
+  const member = await signedInMember(req);
+  if (isRefusal(member)) return member;
+  const { accountId, settings } = member;
+  if (!settings.quotes.quotes_enabled) return formError('Quote requests aren\'t available at the moment.');
+
+  // the session's cart, else the host's cart_id (an unverified hint), else the account's latest cart with items
+  const cart = await findShopperCart(req.swell, accountId, req.session?.cart_id, call.cartId);
+  const items = cart ? cartItems(cart) : [];
+  if (!cart || !items.length) return formError('Your cart is empty. Add the products you want priced, then request a quote.');
+  const max = settings.quotes.max_lines;
+  if (items.length > max) {
+    return formError(`A quote can have up to ${max} ${max === 1 ? 'line' : 'lines'} and your cart has ${items.length}. Remove some, then request a quote.`);
+  }
+
+  const lines = await quoteItemsOf(req.swell, items);
+  const notes = multiLine(call.input.notes, 2000);
+  const po = oneLine(call.input.po_number, 60);
+  const quote = await swellPost(req.swell, QUOTES, {
+    account_id: accountId,
+    status: 'requested',
+    items: lines,
+    ...quoteTotals(lines), // quote-totals computes these again on save
+    ...(typeof cart.currency === 'string' && cart.currency ? { currency: cart.currency } : {}),
+    ...(notes ? { notes } : {}),
+    ...(po ? { po_number: po } : {}),
+  });
+
+  const number = isObj(quote) && quote.number ? `Quote ${quote.number}` : 'Your quote';
+  return { message: message(`${number} requested. We'll email you when it's priced.`), redirect: '/account' };
+}

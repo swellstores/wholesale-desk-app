@@ -1,0 +1,219 @@
+{
+  "collection": "price-lists",
+  "label": "Group prices",
+  "description": "Prices for a customer group: X% off retail with optional rounding, plus per-SKU overrides and quantity tiers. Apply prices writes them into the products' own price rules, so the storefront and checkout price them natively.",
+  "fields": [
+    {
+      "id": "name",
+      "label": "Name",
+      "type": "text"
+    },
+    {
+      "id": "group",
+      "label": "Customer group ID",
+      "type": "text",
+      "required": true,
+      "hint": "One list per group. Rules for other groups on your products are never changed."
+    },
+    {
+      "id": "discount_percent",
+      "label": "Off retail",
+      "type": "percent",
+      "min": 0,
+      "max": 95,
+      "hint": "For every product without an override. Empty or 0: overrides only."
+    },
+    {
+      "id": "rounding",
+      "label": "Rounding",
+      "type": "select",
+      "options": [
+        { "value": "none", "label": "None (to the cent)" },
+        { "value": "cents_99", "label": "To .99 (never above retail)" },
+        { "value": "nickel", "label": "To 5 cents (never above retail)" }
+      ]
+    },
+    {
+      "id": "categories",
+      "label": "Categories",
+      "type": "category_lookup",
+      "value_type": "collection",
+      "key": "category_ids",
+      "hint": "Only products in these categories. Empty: all products."
+    },
+    {
+      "id": "overrides",
+      "label": "Overrides",
+      "type": "collection",
+      "item_label": "sku",
+      "description": "A SKU with an override gets these prices instead of the discount. Add rows with a minimum quantity for tiers.",
+      "fields": [
+        {
+          "id": "sku",
+          "label": "SKU",
+          "type": "text",
+          "admin_span": 2
+        },
+        {
+          "id": "price",
+          "label": "Price",
+          "type": "currency",
+          "admin_span": 1
+        },
+        {
+          "id": "quantity_min",
+          "label": "From quantity",
+          "type": "integer",
+          "min": 1,
+          "admin_span": 1
+        }
+      ]
+    },
+    {
+      "id": "import_csv",
+      "label": "Import CSV",
+      "type": "textarea",
+      "placeholder": "sku,price,min_qty\nESP-HOUSE-1K,19.90\nESP-HOUSE-1K,18.50,24",
+      "hint": "One sku,price[,min_qty] per line (commas, semicolons or tabs; a header row is optional). Save, then choose Import CSV: it replaces the overrides."
+    },
+    {
+      "id": "export_csv",
+      "label": "Export CSV",
+      "type": "textarea",
+      "readonly": true,
+      "hint": "Export CSV writes this group's current prices on your products here."
+    },
+    {
+      "id": "status",
+      "label": "Status",
+      "type": "select",
+      "readonly": true,
+      "options": [
+        { "value": "idle", "label": "Not applied" },
+        { "value": "queued", "label": "Queued" },
+        { "value": "running", "label": "Applying" },
+        { "value": "done", "label": "Applied" },
+        { "value": "failed", "label": "Failed" }
+      ]
+    },
+    {
+      "id": "page",
+      "label": "Next page",
+      "type": "integer",
+      "readonly": true
+    },
+    {
+      "id": "applied_count",
+      "label": "Products done",
+      "type": "integer",
+      "readonly": true
+    },
+    {
+      "id": "date_applied",
+      "label": "Last applied",
+      "type": "datetime",
+      "readonly": true
+    },
+    {
+      "id": "error",
+      "label": "Error",
+      "type": "textarea",
+      "readonly": true
+    }
+  ],
+  "views": [
+    {
+      "id": "list",
+      "nav": {
+        "parent": "products",
+        "label": "Group prices"
+      },
+      "fields": [
+        { "id": "name" },
+        { "id": "group" },
+        { "id": "discount_percent" },
+        { "id": "rounding" },
+        { "id": "status" },
+        { "id": "applied_count" },
+        { "id": "date_applied" }
+      ],
+      "sort": "name asc"
+    },
+    {
+      "id": "edit",
+      "title": "{{ name | default: group }}",
+      "actions": [
+        {
+          "id": "apply",
+          "label": "Apply prices",
+          "type": "primary",
+          "function": "price-list-action",
+          "loading_label": "Starting…",
+          "modal": {
+            "title": "Apply prices",
+            "description": "Rewrites this group's price rules on every matching product and variant, a page of 50 products at a time in the background. Other groups' rules and quantity tiers are kept. Progress shows on this page.",
+            "submit_label": "Apply prices"
+          }
+        }
+      ],
+      "extra_actions": [
+        {
+          "id": "import_csv",
+          "label": "Import CSV",
+          "function": "price-list-action",
+          "loading_label": "Importing…",
+          "hint": "Replaces the overrides with the saved Import CSV lines"
+        },
+        {
+          "id": "export_csv",
+          "label": "Export CSV",
+          "function": "price-list-action",
+          "loading_label": "Exporting…",
+          "hint": "Writes this group's current prices on your products to Export CSV"
+        }
+      ],
+      "fields": [
+        {
+          "type": "field_row",
+          "fields": [
+            { "id": "name", "admin_span": 2 },
+            { "id": "group", "admin_span": 2 }
+          ]
+        },
+        {
+          "type": "field_row",
+          "fields": [
+            { "id": "discount_percent", "admin_span": 2 },
+            { "id": "rounding", "admin_span": 2 }
+          ]
+        },
+        { "id": "categories" },
+        { "id": "overrides" },
+        {
+          "type": "field_group",
+          "label": "CSV",
+          "fields": [
+            { "id": "import_csv" },
+            { "id": "export_csv" }
+          ]
+        },
+        {
+          "type": "field_group",
+          "label": "Apply prices",
+          "fields": [
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "status", "admin_span": 1 },
+                { "id": "page", "admin_span": 1 },
+                { "id": "applied_count", "admin_span": 1 },
+                { "id": "date_applied", "admin_span": 1 }
+              ]
+            },
+            { "id": "error", "conditions": { "status": "failed" } }
+          ]
+        }
+      ]
+    }
+  ]
+}

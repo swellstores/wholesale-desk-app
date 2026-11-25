@@ -1,0 +1,61 @@
+{
+  "collection": "orders",
+  "description": "Wholesale Desk: payment terms, the buyer's PO number and the quote an order came from",
+  "fields": [
+    {
+      "id": "po_number",
+      "label": "PO number",
+      "type": "text"
+    },
+    {
+      "id": "terms",
+      "label": "Paid on terms",
+      "type": "toggle"
+    },
+    {
+      "id": "net_days",
+      "label": "Net days",
+      "type": "integer",
+      "min": 0
+    },
+    {
+      "id": "date_due",
+      "label": "Payment due",
+      "type": "datetime"
+    },
+    {
+      "id": "quote_number",
+      "label": "Quote",
+      "type": "text",
+      "readonly": true
+    }
+  ],
+  "views": [
+    {
+      "id": "edit",
+      "tabs": [
+        {
+          "id": "wholesale",
+          "label": "Wholesale",
+          "fields": [
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "po_number", "admin_span": 2 },
+                { "id": "quote_number", "admin_span": 2 }
+              ]
+            },
+            {
+              "type": "field_row",
+              "fields": [
+                { "id": "terms", "admin_span": 1 },
+                { "id": "net_days", "admin_span": 1 },
+                { "id": "date_due", "admin_span": 2 }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

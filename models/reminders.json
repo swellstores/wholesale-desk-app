@@ -1,0 +1,47 @@
+{
+  "description": "Payment-terms reminders the daily job creates for orders on terms, so the Terms reminder notification emails them.",
+  "label": "Reminders",
+  "fields": {
+    "order_id": {
+      "type": "objectid",
+      "required": true
+    },
+    "order_number": {
+      "type": "string"
+    },
+    "account_id": {
+      "type": "objectid"
+    },
+    "account": {
+      "type": "link",
+      "model": "accounts",
+      "key": "account_id"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["due_soon", "overdue"],
+      "required": true
+    },
+    "amount": {
+      "type": "currency",
+      "description": "The amount still owed"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "date_due": {
+      "type": "date"
+    }
+  },
+  "events": {
+    "types": [
+      { "id": "created" },
+      { "id": "updated" },
+      { "id": "deleted" }
+    ]
+  }
+}
