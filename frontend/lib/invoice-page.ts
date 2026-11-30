@@ -33,46 +33,81 @@ export function invoiceHtml(v: InvoiceView): string {
   const billing = v.order.billing && typeof v.order.billing === "object" ? v.order.billing : {};
   const billTo = [billing.name, billing.address1, billing.address2, [billing.city, billing.state, billing.zip].filter(Boolean).join(" "), billing.country].filter(Boolean);
   const rows = items
-    .map((it) => `<tr><td>${esc(it.product_name)}${it.variant_name ? ` – ${esc(it.variant_name)}` : ""}${it.sku ? `<br><small>${esc(it.sku)}</small>` : ""}</td><td class="num">${esc(it.quantity)}</td><td class="num">${fmt(it.price)}</td><td class="num">${fmt(it.price_total ?? (Number(it.price) || 0) * (Number(it.quantity) || 0))}</td></tr>`)
+    .map((it) => `<tr><td><strong>${esc(it.product_name)}</strong>${it.variant_name || it.sku ? `<small>${esc([it.variant_name, it.sku].filter(Boolean).join(" · "))}</small>` : ""}</td><td class="num">${esc(it.quantity)}</td><td class="num">${fmt(it.price)}</td><td class="num">${fmt(it.price_total ?? (Number(it.price) || 0) * (Number(it.quantity) || 0))}</td></tr>`)
     .join("");
   const total = (label: string, n: unknown, strong = false) =>
-    typeof n === "number" && (n !== 0 || strong) ? `<tr><td colspan="3" class="num">${strong ? "<strong>" : ""}${esc(label)}${strong ? "</strong>" : ""}</td><td class="num">${strong ? "<strong>" : ""}${fmt(n)}${strong ? "</strong>" : ""}</td></tr>` : "";
+    typeof n === "number" && (n !== 0 || strong) ? `<tr${strong ? ' class="strong"' : ""}><th scope="row">${esc(label)}</th><td class="num">${fmt(n)}</td></tr>` : "";
+  const paid = v.paid || v.owed <= 0;
+  const daysLate = !paid && v.date_due ? Math.floor((Date.now() - Date.parse(v.date_due)) / 86_400_000) : 0;
+  const state = paid ? "paid" : daysLate > 0 ? "late" : "open";
+  const fact = (label: string, value: unknown) => (value ? `<div><div class="label">${esc(label)}</div><div>${esc(value)}</div></div>` : "");
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
+<meta name="robots" content="noindex"><meta name="color-scheme" content="light">
 <title>Invoice ${esc(v.invoice_number)} – ${esc(v.store.name)}</title>
 <style>
-body{margin:0;background:#f4f5f7;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#111;font-size:14px;line-height:1.5}
-.invoice{max-width:800px;margin:24px auto;padding:32px 24px;background:#fff;border-radius:8px;display:grid;gap:24px}
-h1{margin:0;font-size:24px}.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:16px}
-.label{color:#555;font-size:12px;text-transform:uppercase;letter-spacing:.03em}.pre{white-space:pre-line}
-table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid #ddd;vertical-align:top}
-.num{text-align:right;font-variant-numeric:tabular-nums}.status{font-weight:600}.due{font-size:18px}
-.actions button{font:inherit;padding:8px 16px;border-radius:6px;border:1px solid #111;background:#111;color:#fff;cursor:pointer}
-.note{color:#555;font-size:12px}
-@media print{body{background:#fff}.invoice{margin:0;padding:0}.actions{display:none}}
+*{box-sizing:border-box}
+body{margin:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#14161f;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.invoice{max-width:820px;margin:32px auto;padding:40px;background:#fff;border:1px solid #e4e6eb;border-radius:12px;display:grid;gap:28px}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between}
+.store{font-size:14px;font-weight:600;color:#5b6272}
+h1{margin:2px 0 0;font-size:26px;line-height:1.2;letter-spacing:-.01em}
+.actions button{font:inherit;font-weight:600;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid #14161f;background:#14161f;color:#fff;cursor:pointer}
+.actions button:hover{background:#2b2f3d}
+.actions button:focus-visible{outline:2px solid #3b63f6;outline-offset:2px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px 24px;align-items:center;padding:18px 20px;border:1px solid #e4e6eb;border-radius:10px;background:#f8f9fb}
+.summary .big{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.3}
+.summary .state{justify-self:end;text-align:right}
+.pill{display:inline-block;padding:3px 12px;border:1px solid #c5c9d3;border-radius:999px;font-size:13px;font-weight:600;background:#fff}
+.late .pill{border-color:#c8281e;color:#a51d15}.paid .pill{border-color:#1b7f4b;color:#14633a}
+.state small{display:block;margin-top:4px;font-size:12px;color:#5b6272}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px}
+.label{margin-bottom:2px;color:#5b6272;font-size:12px;font-weight:600}
+.pre{white-space:pre-line}
+table{width:100%;border-collapse:collapse}
+.lines th{padding:8px 0;border-bottom:1px solid #14161f;text-align:left;font-size:12px;font-weight:600;color:#5b6272}
+.lines td{padding:12px 0;border-bottom:1px solid #e4e6eb;vertical-align:top}
+.lines td small{display:block;font-size:12px;color:#5b6272}
+.lines th+th,.lines td+td{padding-left:16px}
+.num{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.totals{width:min(320px,100%);margin-left:auto}
+.totals th{padding:4px 0;text-align:left;font-weight:400;color:#5b6272}
+.totals td{padding:4px 0}
+.totals .strong th,.totals .strong td{font-weight:650;color:#14161f}
+.totals tr.due th,.totals tr.due td{padding-top:10px;border-top:1px solid #14161f;font-size:16px;font-weight:650;color:#14161f}
+.pay{padding-top:24px;border-top:1px solid #e4e6eb}
+.note{margin:0;color:#5b6272;font-size:12px}
+@media (max-width:600px){.invoice{margin:0;padding:24px 16px;border:0;border-radius:0}.totals{width:100%}.summary .state{justify-self:start;text-align:left}h1{font-size:22px}}
+@page{margin:16mm}
+@media print{body{background:#fff}.invoice{max-width:none;margin:0;padding:0;border:0}.actions{display:none}.summary{background:none}tr{break-inside:avoid}}
 </style></head><body>
 <main class="invoice">
-  <div class="meta">
-    <div><h1>Invoice ${esc(v.invoice_number)}</h1><div>${esc(v.store.name)}</div></div>
-    <div class="num"><div class="label">Status</div><div class="status">${v.paid || v.owed <= 0 ? "Paid" : v.date_due && Date.parse(v.date_due) < Date.now() ? "Overdue" : "Open"}</div></div>
+  <div class="top">
+    <div><div class="store">${esc(v.store.name)}</div><h1>Invoice ${esc(v.invoice_number)}</h1></div>
+    <div class="actions"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
+  </div>
+  <div class="summary ${state}">
+    <div><div class="label">Amount due</div><div class="big">${fmt(Math.max(0, v.owed))}</div></div>
+    ${v.date_due ? `<div><div class="label">Due</div><div class="big">${esc(date(v.date_due))}</div></div>` : ""}
+    <div class="state"><span class="pill">${paid ? "Paid" : daysLate > 0 ? "Overdue" : "Open"}</span>${daysLate > 0 ? `<small>${daysLate === 1 ? "1 day late" : `${daysLate} days late`}</small>` : ""}</div>
   </div>
   <div class="meta">
-    <div><div class="label">Bill to</div><div>${esc(v.company)}</div>${billTo.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
-    <div><div class="label">Order</div><div>${esc(v.order.number)} · ${date(v.order.date_created)}</div>
-      ${v.po_number ? `<div class="label" style="margin-top:8px">PO number</div><div>${esc(v.po_number)}</div>` : ""}
-      ${v.quote_number ? `<div class="label" style="margin-top:8px">Quote</div><div>${esc(v.quote_number)}</div>` : ""}</div>
-    <div><div class="label">Due</div><div class="due">${esc(date(v.date_due))}</div>
-      <div class="label" style="margin-top:8px">Amount due</div><div class="due">${fmt(v.owed)}</div></div>
+    <div><div class="label">Bill to</div><div><strong>${esc(v.company)}</strong></div>${billTo.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
+    <div><div class="label">Order</div><div>${esc(v.order.number)}</div><div>${esc(date(v.order.date_created))}</div></div>
+    ${fact("PO number", v.po_number)}
+    ${fact("Quote", v.quote_number)}
   </div>
-  <table><thead><tr><th>Item</th><th class="num">Qty</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
-  <tbody>${rows}</tbody>
-  <tfoot>${total("Subtotal", v.order.sub_total, true)}${total("Discounts", typeof v.order.discount_total === "number" ? -v.order.discount_total : 0)}${total("Shipping", v.order.shipment_total)}${total("Tax", v.order.tax_total)}${total("Total", v.order.grand_total, true)}${total("Paid", v.order.payment_total)}${total("Amount due", v.owed, true)}</tfoot></table>
-  <div class="meta">
+  <table class="lines"><thead><tr><th scope="col">Item</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Price</th><th scope="col" class="num">Total</th></tr></thead>
+  <tbody>${rows}</tbody></table>
+  <table class="totals"><tbody>${total("Subtotal", v.order.sub_total)}${total("Discounts", typeof v.order.discount_total === "number" ? -v.order.discount_total : 0)}${total("Shipping", v.order.shipment_total)}${total("Tax", v.order.tax_total)}${total("Total", v.order.grand_total, true)}${total("Paid", typeof v.order.payment_total === "number" ? -v.order.payment_total : 0)}<tr class="due"><th scope="row">Amount due</th><td class="num">${fmt(Math.max(0, v.owed))}</td></tr></tbody></table>
+  ${
+    v.store.remit_to || v.store.how_to_pay
+      ? `<div class="meta pay">
     ${v.store.remit_to ? `<div><div class="label">Remit to</div><div class="pre">${esc(v.store.remit_to)}</div></div>` : ""}
     ${v.store.how_to_pay ? `<div><div class="label">How to pay</div><div class="pre">${esc(v.store.how_to_pay)}</div></div>` : ""}
-  </div>
-  <div class="actions"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
-  <p class="note">Please include the invoice number with your payment.</p>
+  </div>`
+      : ""
+  }
+  ${paid ? "" : `<p class="note">Please include the invoice number with your payment.</p>`}
 </main></body></html>`;
 }

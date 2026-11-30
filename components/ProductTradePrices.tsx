@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentProps } from '@swell/apps-sdk/components';
-import { call, money } from './shared';
+import { Badge, call, Loading, money, Root, Stat } from './shared';
 
 // The Trade prices tab on a product's page: its price for each customer group and quantity tier (from its own price
 // rules, as checkout prices it), its minimum and case size, and who can buy it.
@@ -16,6 +16,14 @@ interface Prices {
   price_lists: { id: string; name: string; group: string; discount_percent?: number; status?: string }[];
 }
 
+const LIST: Record<string, { label: string; type?: 'success' | 'warning' | 'danger' }> = {
+  not_applied: { label: 'Not applied' },
+  queued: { label: 'Queued', type: 'warning' },
+  running: { label: 'Applying', type: 'warning' },
+  applied: { label: 'Applied', type: 'success' },
+  failed: { label: 'Failed', type: 'danger' },
+};
+
 export default function ProductTradePrices({ context, fetch }: ComponentProps<unknown, Context>) {
   const id = context?.record?.id;
   const [data, setData] = useState<Prices | null>(null);
@@ -23,47 +31,68 @@ export default function ProductTradePrices({ context, fetch }: ComponentProps<un
   useEffect(() => {
     if (id) call<Prices>(fetch, `/products/${id}`).then(setData, (e: Error) => setError(e.message));
   }, [fetch, id]);
-  if (!id) return <swell-text>Save the product to see its trade prices.</swell-text>;
-  if (error) return <swell-status type="danger">{error}</swell-status>;
-  if (!data) return <swell-skeleton />;
-  const cell = { textAlign: 'left', padding: '6px 8px', borderBottom: '1px solid var(--swell-color-border, #e5e7eb)' } as const;
+  if (!id) return <Root><p class="wd-muted">Save the product to see its trade prices.</p></Root>;
+  if (!data) return error ? <Root><swell-status type="danger">{error}</swell-status></Root> : <Loading />;
+  const p = data.product;
   const lists = data.price_lists.filter((l) => l.group);
+  const off = (price: number) => (p.price > 0 && price < p.price ? `${Math.round((1 - price / p.price) * 100)}% off` : '');
   return (
-    <div style={{ display: 'grid', gap: '12px', fontFamily: 'var(--swell-font-family, system-ui, sans-serif)' }}>
-      <swell-text>
-        Retail {money(data.product.price)}
-        {data.product.quantity_min ? ` · minimum ${data.product.quantity_min}` : ''}
-        {data.product.quantity_inc ? ` · sold in multiples of ${data.product.quantity_inc}` : ''}
-        {data.product.who_can_buy.length ? ` · only ${data.product.who_can_buy.join(', ')} can buy` : ''}
-      </swell-text>
+    <Root>
+      <div class="wd-stats">
+        <Stat label="Retail price" value={money(p.price)} />
+        <Stat label="Minimum quantity" value={p.quantity_min || 1} />
+        <Stat label="Sold in multiples of" value={p.quantity_inc || 1} />
+        <Stat label="Who can buy" value={p.who_can_buy.length ? p.who_can_buy.join(', ') : 'Everyone'} />
+      </div>
       {data.prices.length ? (
-        <table style={{ borderCollapse: 'collapse', width: '100%' }}>
-          <thead>
-            <tr>
-              <th style={cell}>Group</th>
-              <th style={cell}>From quantity</th>
-              <th style={{ ...cell, textAlign: 'right' }}>Price</th>
-            </tr>
-          </thead>
-          <tbody>
-            {data.prices.map((p, i) => (
-              <tr key={i}>
-                <td style={cell}>{p.group || 'Everyone'}</td>
-                <td style={cell}>{p.from_quantity}</td>
-                <td style={{ ...cell, textAlign: 'right' }}>{money(p.price)}</td>
+        <div class="wd-scroll">
+          <table class="wd-table">
+            <thead>
+              <tr>
+                <th scope="col">Customer group</th>
+                <th scope="col" class="wd-num">From quantity</th>
+                <th scope="col" class="wd-num">Price each</th>
+                <th scope="col" class="wd-num">Off retail</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {data.prices.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.group || 'Everyone'}</td>
+                  <td class="wd-num">{r.from_quantity}</td>
+                  <td class="wd-num">
+                    <strong>{money(r.price)}</strong>
+                  </td>
+                  <td class="wd-num wd-muted">{off(r.price) || '–'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       ) : (
-        <swell-text type="caption">No group or tier prices on this product yet.</swell-text>
+        <p class="wd-muted">No group or quantity prices on this product yet. Everyone pays the retail price.</p>
       )}
       {lists.length > 0 && (
-        <swell-text type="caption">
-          Price lists: {lists.map((l) => `${l.name} (${l.group}${l.discount_percent ? `, ${l.discount_percent}% off` : ''})`).join('; ')}. Edit them in Products › Group prices,
-          then apply.
-        </swell-text>
+        <section>
+          <h3 class="wd-h">Price lists</h3>
+          <ul class="wd-list">
+            {lists.map((l) => (
+              <li key={l.id}>
+                <span>
+                  <strong>{l.name}</strong>
+                  <span class="wd-muted">
+                    {' '}
+                    · Group {l.group}
+                    {l.discount_percent ? ` · ${l.discount_percent}% off retail` : ''}
+                  </span>
+                </span>
+                <Badge type={LIST[l.status || 'not_applied']?.type}>{LIST[l.status || 'not_applied']?.label ?? l.status}</Badge>
+              </li>
+            ))}
+          </ul>
+          <p class="wd-muted wd-small" style={{ marginTop: '6px' }}>Edit price lists in Products › Group prices, then apply them to write these prices.</p>
+        </section>
       )}
-    </div>
+    </Root>
   );
 }

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentProps } from '@swell/apps-sdk/components';
-import { Btn, call, date, grid, Line, money, stack } from './shared';
+import { Badge, Btn, call, date, late, Loading, money, Root, Stat } from './shared';
 
 // The Wholesale tab on a customer's page: their company, terms and credit, open invoices and quotes, with the main
 // actions; or their latest application. Full details are in Customers › Wholesale.
@@ -21,85 +21,141 @@ interface Summary {
   application?: { id: string; company: string; status: string; date_created: string; decline_reason?: string } | null;
 }
 
+const QUOTE: Record<string, { label: string; type?: 'success' | 'warning' }> = {
+  requested: { label: 'Requested', type: 'warning' },
+  quoted: { label: 'Quoted' },
+  accepted: { label: 'Accepted', type: 'success' },
+  ordered: { label: 'Ordered', type: 'success' },
+  declined: { label: 'Declined' },
+  expired: { label: 'Expired' },
+};
+
 export default function CustomerWholesale({ context, fetch }: ComponentProps<unknown, Context>) {
   const id = context?.record?.id;
   const [data, setData] = useState<Summary | null>(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
   const load = () => {
     if (!id) return;
     call<Summary>(fetch, `/customers/${id}`).then(setData, (e: Error) => setError(e.message));
   };
   useEffect(load, [fetch, id]);
 
-  if (!id) return <swell-text>Save the customer to see their wholesale account.</swell-text>;
-  if (error) return <swell-status type="danger">{error}</swell-status>;
-  if (!data) return <swell-skeleton />;
+  if (!id) return <Root><p class="wd-muted">Save the customer to see their wholesale account.</p></Root>;
+  if (!data) return error ? <Root><swell-status type="danger">{error}</swell-status></Root> : <Loading />;
 
   if (!data.company) {
     const a = data.application;
     return (
-      <div style={stack}>
-        {a ? (
-          <swell-text>
-            Applied for {a.company} on {date(a.date_created)}: {a.status === 'new' ? 'waiting for review' : a.status}
-            {a.decline_reason ? ` (${a.decline_reason})` : ''}.
-          </swell-text>
+      <Root>
+        {!a ? (
+          <p class="wd-muted">Not a wholesale customer. Approving their application in Customers › Wholesale makes them one.</p>
         ) : (
-          <swell-text>Not a wholesale customer. Approve an application in Customers › Wholesale to make one.</swell-text>
+          <>
+            <div class="wd-head">
+              <span class="wd-name">{a.company}</span>
+              <Badge type={a.status === 'new' ? 'warning' : undefined}>{a.status === 'new' ? 'Application waiting' : a.status === 'declined' ? 'Application declined' : 'Application approved'}</Badge>
+            </div>
+            <p class="wd-muted">
+              Applied {date(a.date_created)}.{a.decline_reason ? ` Reason given: ${a.decline_reason}` : ''}
+              {a.status === 'new' ? ' Review it in Customers › Wholesale › Applications.' : ''}
+            </p>
+          </>
         )}
-      </div>
+      </Root>
     );
   }
 
   const { company, terms, invoices, quotes, members } = data.company;
   const pause = async () => {
+    setBusy(true);
+    setError('');
     try {
       await call(fetch, `/companies/${company.id}`, { terms_hold: !company.terms_hold });
-      setMessage(company.terms_hold ? 'Terms resumed.' : 'Terms paused.');
+      setMessage(company.terms_hold ? 'Terms resumed.' : 'Terms paused. Checkout refuses terms for this company.');
       load();
     } catch (e) {
       setError((e as Error).message);
+    } finally {
+      setBusy(false);
     }
   };
   const overdue = invoices.filter((i) => i.days_late > 0);
+  const share = terms.limit ? Math.min(100, Math.round((terms.used / terms.limit) * 100)) : null;
   return (
-    <div style={stack}>
+    <Root>
+      {error && <swell-status type="danger">{error}</swell-status>}
       {message && <swell-status type="success">{message}</swell-status>}
-      <div style={grid}>
-        <Line label="Company">{company.name}</Line>
-        <Line label="Group">{company.group}</Line>
-        <Line label="Terms">{company.terms_hold ? 'Paused' : terms.eligible ? `Net ${terms.netDays}` : 'None'}</Line>
-        <Line label="Credit used / limit">
-          {money(terms.used)} / {terms.limit === null ? '–' : money(terms.limit)}
-        </Line>
-        <Line label="Overdue">{overdue.length ? `${money(overdue.reduce((s, i) => s + i.owed, 0))} (${overdue.length})` : 'None'}</Line>
-        <Line label="Tax exempt">{company.tax_exempt ? 'Yes' : 'No'}</Line>
+      <div>
+        <div class="wd-head">
+          <span class="wd-name">{company.name}</span>
+          {company.terms_hold ? <Badge type="warning">Terms paused</Badge> : terms.eligible ? <Badge type="success">Net {terms.netDays}</Badge> : <Badge>No terms</Badge>}
+          {company.tax_exempt && <Badge>Tax exempt</Badge>}
+        </div>
+        <p class="wd-muted wd-small">
+          Group {company.group} · {members.length} {members.length === 1 ? 'buyer' : 'buyers'}
+        </p>
+      </div>
+      <div class="wd-stats">
+        <Stat label="Credit limit" value={terms.limit === null ? '–' : money(terms.limit)} note={terms.netDays ? `Net ${terms.netDays}` : 'No terms yet'} />
+        <Stat label="Used" value={money(terms.used)} note={share === null ? undefined : `${share}% of the limit`}>
+          {share !== null && (
+            <div class={share >= 80 ? 'wd-meter high' : 'wd-meter'} aria-hidden="true">
+              <span style={{ width: `${share}%` }} />
+            </div>
+          )}
+        </Stat>
+        <Stat label="Available" value={terms.available === null ? '–' : money(terms.available)} note={company.terms_hold ? 'Paused' : terms.netDays ? 'For new orders on terms' : undefined} />
+        <Stat
+          label="Overdue"
+          warn={overdue.length > 0}
+          value={money(overdue.reduce((s, i) => s + i.owed, 0))}
+          note={overdue.length ? `${overdue.length} ${overdue.length === 1 ? 'invoice' : 'invoices'}` : 'Nothing late'}
+        />
       </div>
       {invoices.length > 0 && (
-        <div style={{ display: 'grid', gap: '4px' }}>
-          <swell-text type="caption">Open invoices</swell-text>
-          {invoices.slice(0, 5).map((i) => (
-            <div key={i.id}>
-              {i.invoice_number} · {money(i.owed, i.currency)} · due {date(i.date_due)}
-              {i.days_late > 0 ? ` · ${i.days_late} days late` : ''}
-            </div>
-          ))}
-        </div>
+        <section>
+          <h3 class="wd-h">Open invoices</h3>
+          <ul class="wd-list">
+            {invoices.slice(0, 5).map((i) => (
+              <li key={i.id}>
+                <span>
+                  <strong>{i.invoice_number}</strong>
+                  <span class="wd-muted"> · Due {date(i.date_due)}</span>
+                  {i.days_late > 0 && <span class="wd-warn"> · {late(i.days_late)}</span>}
+                </span>
+                <span class="wd-num">{money(i.owed, i.currency)}</span>
+              </li>
+            ))}
+          </ul>
+          {invoices.length > 5 && <p class="wd-muted wd-small" style={{ marginTop: '6px' }}>And {invoices.length - 5} more in Customers › Wholesale.</p>}
+        </section>
       )}
       {quotes.length > 0 && (
-        <swell-text type="caption">
-          Quotes: {quotes.slice(0, 5).map((q) => `${q.number} (${q.status})`).join(', ')}
-        </swell-text>
+        <section>
+          <h3 class="wd-h">Quotes</h3>
+          <ul class="wd-list">
+            {quotes.slice(0, 5).map((q) => (
+              <li key={q.id}>
+                <span class="wd-row">
+                  <strong>{q.number}</strong>
+                  <Badge type={QUOTE[q.status]?.type}>{QUOTE[q.status]?.label ?? q.status}</Badge>
+                </span>
+                <span class="wd-num">{q.total === null ? <span class="wd-muted">Not priced</span> : money(q.total, q.currency)}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
-      <swell-text type="caption">{members.length} {members.length === 1 ? 'buyer' : 'buyers'} in this company</swell-text>
-      <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+      <div class="wd-row">
         {terms.netDays ? (
-          <Btn size="small" variant="secondary" appearance="outline" onClick={pause}>
+          <Btn variant="secondary" appearance="outline" loading={busy} onClick={pause}>
             {company.terms_hold ? 'Resume terms' : 'Pause terms'}
           </Btn>
         ) : null}
+        <span class="wd-muted wd-small">Change terms, record payments and edit the company in Customers › Wholesale.</span>
       </div>
-    </div>
+    </Root>
   );
 }
