@@ -237,9 +237,10 @@ export async function listCompanies(backend: SwellBackendAPI, context: SwellRequ
   };
 }
 
-export async function getCompany(backend: SwellBackendAPI, context: SwellRequestContext, id: string) {
+// record: the company as a write just returned it (a read right after a write can still return the old record)
+export async function getCompany(backend: SwellBackendAPI, context: SwellRequestContext, id: string, record?: Obj | null) {
   const p = pathsOf(context);
-  const company = (await backend.get(`${p.companies}/${requireId(id, "company")}`)) as Obj | null;
+  const company = (isObj(record) && record.id ? record : await backend.get(`${p.companies}/${requireId(id, "company")}`)) as Obj | null;
   if (!isObj(company) || !company.id) fail("Unknown company", 404);
   const memberIds: string[] = Array.isArray(company!.member_ids) ? company!.member_ids.map(String) : [];
   const [members, orders, quotes, settings] = await Promise.all([
@@ -302,8 +303,8 @@ export async function updateCompany(backend: SwellBackendAPI, context: SwellRequ
     };
   }
   if (!Object.keys(update).length) fail("Nothing to change.");
-  await backend.put(`${p.companies}/${id}`, { ...update, $user: user });
-  return getCompany(backend, context, id);
+  const saved = (await backend.put(`${p.companies}/${id}`, { ...update, $user: user })) as Obj | null;
+  return getCompany(backend, context, id, saved);
 }
 
 // ---------------------------------------------------------------------------------------------------------------

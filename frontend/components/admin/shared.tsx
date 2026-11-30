@@ -38,7 +38,9 @@ export function useApi<T>(path: string | null) {
     };
   }, [path, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { data, error, reload };
+  // show what a write answered, without reading again
+  const replace = useCallback((next: T) => setData(next), []);
+  return { data, error, reload, replace };
 }
 
 const NAV = [

@@ -21,7 +21,7 @@ const who = (user?: string) => (!user || user === "dashboard" ? "the dashboard" 
 const late = (n: number) => (n === 1 ? "1 day late" : `${n} days late`);
 
 export default function CompanyPage({ id }: { id?: string }) {
-  const { data, error, reload } = useApi<Detail>(id ? `/companies/${id}` : null);
+  const { data, error, reload, replace } = useApi<Detail>(id ? `/companies/${id}` : null);
   const notice = useNotice();
   const [termsOpen, setTermsOpen] = useState(false);
   const [paying, setPaying] = useState(false);
@@ -40,8 +40,7 @@ export default function CompanyPage({ id }: { id?: string }) {
   const share = t.limit ? Math.min(100, Math.round((t.used / t.limit) * 100)) : null;
   const save = (body: Record<string, unknown>, done: string) =>
     notice.run(async () => {
-      await api(`/companies/${c.id}`, body);
-      reload();
+      replace(await api<Detail>(`/companies/${c.id}`, body));
       return done;
     });
 
@@ -161,7 +160,7 @@ export default function CompanyPage({ id }: { id?: string }) {
                 {data.members.map((m) => (
                   <li key={m.id}>
                     <span>
-                      <strong>{m.name || [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email}</strong>
+                      <strong>{[m.first_name, m.last_name].filter(Boolean).join(" ") || m.name || m.email}</strong>
                       {m.role === "admin" && <span className="muted small"> · Company admin</span>}
                     </span>
                     <span className="muted small">{m.email}</span>
