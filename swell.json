@@ -4,6 +4,7 @@
 	"type": "admin",
 	"version": "2.0.0",
 	"description": "Sell to approved businesses: applications, trade prices, quick order, quotes and net terms with credit control",
+	"repository_url": "https://github.com/swellstores/wholesale-desk-app",
 	"images": [
 		{
 			"id": "quick-order",

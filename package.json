@@ -1,5 +1,6 @@
 {
   "name": "wholesale-desk",
+  "license": "MIT",
   "description": "Wholesale Desk: applications, companies, trade prices, quick order, quotes and net terms with credit control",
   "private": true,
   "version": "2.0.0",
@@ -7,12 +8,16 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p test && npm run typecheck:components && npm run typecheck:frontend",
     "test": "vitest run",
     "typecheck:components": "tsc -p components/tsconfig.json",
-    "typecheck:frontend": "cd frontend && npx vinext typegen && npx tsc --noEmit --incremental false"
+    "typecheck:frontend": "npm run typecheck --prefix frontend",
+    "postinstall": "npm install --prefix frontend --no-audit --no-fund"
   },
   "devDependencies": {
     "@cloudflare/vitest-pool-workers": "0.12.x",
     "@swell/app-types": "^1.2.0",
+    "@swell/apps-sdk": "2.1.5",
+    "@swell/swell-ui": "0.1.3",
     "playwright-core": "^1.65.1",
+    "preact": "^10.28.0",
     "typescript": "^5.9.3",
     "vitest": "3.2.x"
   }

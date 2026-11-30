@@ -23,6 +23,7 @@ A Swell app for selling to businesses: applications and approval, companies, gro
 ## Development
 
 ```bash
+npm install              # also installs frontend/, which keeps its own node_modules
 npm test                 # vitest in workerd: unit tests, a fake req.swell, no store is called
 npm run typecheck        # functions, tests, dashboard components and the frontend
 cd frontend && npx vite build
@@ -34,3 +35,7 @@ cd frontend && npx vite build
 - `scripts/` — renders the UI with stand-in data, so it can be reviewed without a store: `node scripts/admin-shots.mjs` (every admin page, dialog and state), `node scripts/component-shots.mjs` (the dashboard components) and `node scripts/invoice-shots.mjs` (the printable invoice, also as a PDF). They need Chrome, write to `frontend/.shots/`, and the first two exit 1 when a page throws or scrolls sideways.
 
 Every write from a function goes through `functions/lib/write.ts`: the functions runtime's Swell client sets `Content-Length` to the JSON's character count, which cuts any body with non-ASCII text short, so such bodies are sent with fetch, escaped to ASCII. The declaration test reads Wave's bridge reader from a Wave checkout beside this repo (`../wave`) when there is one.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md).
