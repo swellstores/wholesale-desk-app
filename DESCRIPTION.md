@@ -12,4 +12,4 @@ Sell to businesses from your Swell store. Wholesale Desk approves your business 
 
 Store access, in your storefront's editor, decides what shoppers can see: the whole store, or prices only for approved customers. Wholesale Desk decides who can order.
 
-Setup takes a few minutes: create your wholesale customer group, add a "Net terms" manual payment method, and add the Account application section to a page in your theme.
+Setup takes a few minutes: create your wholesale customer group, add a "Net terms" manual payment method, and add the Wholesale application block to a page in your storefront's editor.

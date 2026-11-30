@@ -243,6 +243,55 @@
 					"limit": 1
 				},
 				"sample": []
+			},
+			{
+				"id": "quotes_page",
+				"label": "Your quotes page",
+				"description": "The account page /wholesale/quotes: the signed-in customer's quotes, newest first, with status, total, expiry, the store's note and a checkout link once accepted.",
+				"scope": "account",
+				"from": {
+					"function": "storefront-quotes-page"
+				},
+				"cache": 0,
+				"sample": {
+					"title": "Your quotes",
+					"items": [
+						{
+							"title": "Quote Q-1004 · Ready to accept",
+							"text": "Nov 10, 2026 · 2 lines · $833.60 · PO number: PO-7781 · Valid until Dec 11, 2026 · Note from us: Volume pricing applied for 24+ bags."
+						},
+						{
+							"title": "Quote Q-1003 · Requested",
+							"text": "Nov 12, 2026 · 1 line · $340.00 · We're pricing it and will email you."
+						}
+					]
+				}
+			},
+			{
+				"id": "invoices_page",
+				"label": "Open invoices page",
+				"description": "The account page /wholesale/invoices: an approved buyer's terms, credit, How to pay and open invoices, each a link to its printable invoice.",
+				"scope": "account",
+				"from": {
+					"function": "storefront-invoices-page"
+				},
+				"cache": 0,
+				"sample": {
+					"title": "Open invoices",
+					"body": "<p>Harbor Street Café</p><p>Terms: Net 30 · Credit limit: $5,000.00 · Available: $3,760.00 · Minimum order: $150.00</p><p><strong>How to pay</strong></p><p>ACH to Harbor Roasters, routing 000000000, account 000000000.</p>",
+					"items": [
+						{
+							"title": "INV-1042 · $820.00",
+							"text": "Due Dec 4, 2026",
+							"url": "/account/orders/1042"
+						},
+						{
+							"title": "INV-1037 · $420.00",
+							"text": "Due Nov 20, 2026",
+							"url": "/account/orders/1037"
+						}
+					]
+				}
 			}
 		],
 		"actions": [
@@ -511,6 +560,122 @@
 					"message",
 					"reload"
 				]
+			}
+		],
+		"embeds": {
+			"version": 1,
+			"script": "frontend://embed.js",
+			"integrity": "auto",
+			"blocks": [
+				{
+					"id": "wholesale_application",
+					"label": "Wholesale application",
+					"description": "The form businesses use to apply for a wholesale account. Signed-in customers see that it's under review, or that they're approved.",
+					"icon": "user",
+					"pages": [
+						"home",
+						"content",
+						"account"
+					],
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Apply for a wholesale account”."
+						},
+						{
+							"id": "text",
+							"type": "textarea",
+							"label": "Text under the heading",
+							"default": "Tell us about your business. We review every application and reply by email."
+						},
+						{
+							"id": "show_steps",
+							"type": "boolean",
+							"label": "Show what happens next beside the form",
+							"default": true
+						},
+						{
+							"id": "optional_fields",
+							"type": "boolean",
+							"label": "Ask for type of business, tax number, website, city, country and phone",
+							"default": true
+						},
+						{
+							"id": "certificate",
+							"type": "boolean",
+							"label": "Ask for resale or exemption certificate details",
+							"default": true
+						},
+						{
+							"id": "message",
+							"type": "boolean",
+							"label": "Show a message box",
+							"default": true
+						}
+					]
+				},
+				{
+					"id": "payment_terms",
+					"label": "Payment terms",
+					"description": "An approved buyer's terms, credit used and available, open invoices with invoice links, and how to pay. Hidden for everyone else.",
+					"icon": "calendar",
+					"pages": [
+						"account",
+						"content"
+					],
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Payment terms”."
+						}
+					]
+				},
+				{
+					"id": "wholesale_quotes",
+					"label": "Your quotes",
+					"description": "The signed-in customer's quotes with their status, lines and your notes. They accept or decline a priced quote here, then check out.",
+					"icon": "tag",
+					"pages": [
+						"account",
+						"content"
+					],
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Your quotes”."
+						}
+					]
+				}
+			]
+		},
+		"pages": [
+			{
+				"id": "quotes",
+				"label": "Your quotes",
+				"path": "/wholesale/quotes",
+				"requires": "account",
+				"data": [
+					"quotes_page"
+				],
+				"primary": "quotes_page",
+				"index": false
+			},
+			{
+				"id": "invoices",
+				"label": "Open invoices",
+				"path": "/wholesale/invoices",
+				"requires": "account",
+				"data": [
+					"invoices_page"
+				],
+				"primary": "invoices_page",
+				"index": false
 			}
 		]
 	}

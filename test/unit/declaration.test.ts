@@ -18,11 +18,15 @@ import { bridgeBody, buyerDb, fakeSwell, ids, requestFor, settingsWith, type Rec
 // Wave's reader, when a Wave checkout sits beside this repo
 const HOST = '../../../wave/frontend/src/app-bridge.ts';
 const loadHost = import.meta.glob('../../../wave/frontend/src/app-bridge.ts')[HOST];
+const EMBEDS = '../../../wave/frontend/src/app-embeds.ts';
+const loadEmbeds = import.meta.glob('../../../wave/frontend/src/app-embeds.ts')[EMBEDS];
 type BridgeEntry = { data: any[]; actions: any[] };
 type BridgeAction = any;
 let host: any = null;
+let embeds: any = null;
 beforeAll(async () => {
   if (loadHost) host = await loadHost();
+  if (loadEmbeds) embeds = await loadEmbeds();
 });
 
 const json = import.meta.glob(['../../swell.json', '../../models/*.json', '../../settings/*.json'], { eager: true, import: 'default' }) as Record<string, any>;
@@ -47,8 +51,26 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
     expect(warnings).toEqual([]);
     expect(entry.data.map((d) => d.id)).toEqual(swellJson.storefront.data.map((d: Rec) => d.id));
     expect(entry.actions.map((a) => a.id)).toEqual(swellJson.storefront.actions.map((a: Rec) => a.id));
-    expect(entry.data.map((d) => d.id)).toEqual(['options', 'quotes', 'terms', 'application']);
+    expect(entry.data.map((d) => d.id)).toEqual(['options', 'quotes', 'terms', 'application', 'quotes_page', 'invoices_page']);
     expect(entry.actions.map((a) => a.id)).toEqual(['apply', 'quick_order', 'request_quote', 'accept_quote', 'decline_quote']);
+  });
+
+  it('reads both account pages, each answered by its own account source', () => {
+    const pages = (read() as BridgeEntry & { pages?: any[] }).pages ?? [];
+    expect(warnings).toEqual([]);
+    expect(pages.map((p) => [p.id, p.path, p.requires, p.primary])).toEqual([
+      ['quotes', '/wholesale/quotes', 'account', 'quotes_page'],
+      ['invoices', '/wholesale/invoices', 'account', 'invoices_page'],
+    ]);
+  });
+
+  it.skipIf(!loadEmbeds)('reads every embed block (one bad block or prop would drop them all)', () => {
+    const { script, integrity, ...rest } = swellJson.storefront.embeds;
+    expect(script).toBe('frontend://embed.js');
+    expect(integrity).toBe('auto');
+    const [entry] = embeds.readAppEmbeds([{ app: 'wholesale_desk', name: swellJson.name, script: 'https://example.com/embed.js', ...rest }]);
+    expect(warnings).toEqual([]);
+    expect(entry.blocks.map((b: Rec) => b.id)).toEqual(['wholesale_application', 'payment_terms', 'wholesale_quotes']);
   });
 
   it('collection sources read fields their models have (plus id, date_created, date_updated)', () => {

@@ -1,0 +1,96 @@
+/// <reference types="@swell/app-types" />
+// The storefront routes behind the embed blocks (/.swell/apps/wholesale_desk/* on a storefront's own origin, which
+// Swell forwards to /app-api/storefront/* with a signed Swell-Context). Server-only. The logic is the app's own, shared
+// with its functions (functions/lib), so a block and a theme's form answer alike.
+//
+// Who is signed in comes only from the context (context.accountId, from the shopper's session); every request is
+// otherwise public, and its body untrusted.
+import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
+import { submitApplication } from "../../functions/lib/apply";
+import type { ActionAnswer } from "../../functions/lib/bridge";
+import { buyerFor, companyOfAccount, isRefusal, openTermsOrders, readAccount, termsData } from "../../functions/lib/companies";
+import { storeLocaleOf } from "../../functions/lib/money";
+import { acceptQuote, declineQuote } from "../../functions/lib/quote-actions";
+import { loadSettings } from "../../functions/lib/settings";
+import { fail } from "./swell";
+import { invoiceKey, invoiceToken, isObj, pathsOf, resultsOf, type Obj } from "./wholesale";
+
+// Applications a minute from one shopper (per isolate): the form is public, so this keeps one address from filling the
+// queue. Keyed on the shopper's address as Swell saw it (context.clientIp), never the proxy's own.
+const APPLY_LIMIT = 5;
+const WINDOW_MS = 60_000;
+const recent = new Map<string, number[]>();
+function allowed(key: string, now = Date.now()) {
+  const hits = (recent.get(key) ?? []).filter((t) => t > now - WINDOW_MS);
+  if (hits.length >= APPLY_LIMIT) return false;
+  recent.set(key, [...hits, now]);
+  if (recent.size > 5000) recent.delete(recent.keys().next().value as string);
+  return true;
+}
+
+const storeOf = (backend: SwellBackendAPI) => backend.get("/settings/store").catch(() => null);
+
+// What the application block shows: the form, the review in progress, or that the account is approved
+export async function wholesaleState(backend: SwellBackendAPI, context: SwellRequestContext) {
+  const accountId = context.accountId ?? null;
+  const p = pathsOf(context);
+  const [settings, account, latest] = await Promise.all([
+    loadSettings(backend),
+    accountId ? readAccount(backend, accountId) : null,
+    accountId ? backend.get(p.applications, { where: { account_id: accountId }, fields: "status,company,date_created,date_reviewed", sort: "date_created desc", limit: 1 }) : null,
+  ]);
+  const company = account ? await companyOfAccount(backend, account) : null;
+  const buyer = accountId ? await buyerFor(backend, accountId) : null;
+  const a = resultsOf(latest)[0] ?? null;
+  return {
+    signed_in: Boolean(accountId),
+    approved: Boolean(buyer && !isRefusal(buyer)),
+    company: company ? (company.name as string) ?? null : null,
+    account: account ? { first_name: account.first_name ?? "", last_name: account.last_name ?? "", email: account.email ?? "" } : null,
+    application: a ? { status: a.status, company: a.company ?? null, date_created: a.date_created ?? null, date_reviewed: a.date_reviewed ?? null } : null,
+    review_time: settings.approval.review_time,
+  };
+}
+
+export async function apply(backend: SwellBackendAPI, context: SwellRequestContext, input: unknown): Promise<ActionAnswer> {
+  if (!allowed(context.clientIp || context.accountId || "anonymous")) {
+    return { errors: { _form: "Too many applications from here. Please wait a minute and try again." } };
+  }
+  return submitApplication(backend, context.accountId ?? null, isObj(input) ? input : {});
+}
+
+// The signed-in buyer's payment terms and open invoices, each with a signed link to its printable invoice on this
+// storefront (a path: the block is on the storefront's own origin)
+export async function buyerTerms(backend: SwellBackendAPI, context: SwellRequestContext) {
+  const accountId = context.accountId ?? null;
+  if (!accountId) return { approved: false, signed_in: false };
+  const [settings, account, store] = await Promise.all([loadSettings(backend), readAccount(backend, accountId), storeOf(backend)]);
+  const company = await companyOfAccount(backend, account);
+  if (!company) return { approved: false, signed_in: true };
+  const orders = await openTermsOrders(backend, String(company.id));
+  const key = orders.length ? await invoiceKey(backend, pathsOf(context)).catch(() => null) : null;
+  const links = new Map<string, string>();
+  if (key) {
+    for (const o of orders) links.set(String(o.id), `/.swell/apps/${context.appId}/invoice/${o.id}?t=${await invoiceToken(key, String(o.id))}`);
+  }
+  return { signed_in: true, ...termsData(account, company, settings, orders, storeLocaleOf(store), (o: Obj) => links.get(String(o.id)) ?? null) };
+}
+
+const QUOTE_FIELDS = "id,number,status,items,item_count,total_requested,total,currency,notes,po_number,reply,date_created,date_quoted,date_expires,checkout_url,order_number";
+
+// The signed-in customer's own quotes, newest first
+export async function buyerQuotes(backend: SwellBackendAPI, context: SwellRequestContext) {
+  const accountId = context.accountId ?? null;
+  if (!accountId) return { signed_in: false, results: [] };
+  const page = await backend.get(pathsOf(context).quotes, { where: { account_id: accountId }, fields: QUOTE_FIELDS, sort: "date_created desc", limit: 20 });
+  return { signed_in: true, results: resultsOf(page) };
+}
+
+export async function quoteAction(backend: SwellBackendAPI, context: SwellRequestContext, action: string, body: unknown): Promise<ActionAnswer> {
+  const input = isObj(body) ? body : {};
+  const buyer = await buyerFor(backend, context.accountId ?? null);
+  if (isRefusal(buyer)) return buyer;
+  if (action === "accept") return acceptQuote(backend, buyer, input.quote);
+  if (action === "decline") return declineQuote(backend, buyer, input.quote, input.reason);
+  fail("Unknown action", 404);
+}

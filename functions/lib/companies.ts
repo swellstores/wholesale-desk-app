@@ -5,6 +5,7 @@
 import { NOT_APPROVED, SIGN_IN, storefrontAccountId, type ActionAnswer } from './bridge';
 import { baseAmount, money, owed, type Money, type StoreLocale } from './money';
 import { loadSettings, minimumFor, type AppSettings } from './settings';
+import type { StoreApi } from './store-api';
 import { APP_ID, COMPANIES, DAY_MS, isNum, isObj, isRecordId, resultsOf, round2, type Obj } from './util';
 
 // The app's fields on a standard record ($app.wholesale_desk.*)
@@ -52,11 +53,15 @@ export interface Buyer { accountId: string; account: Obj; company: Obj; settings
 
 // The signed-in approved buyer of a storefront action, or the refusal to answer. Quotes, quick order and the other
 // buyer forms are for approved buyers whatever "Only approved customers can order" says.
-export async function signedInBuyer(req: SwellRequest): Promise<Buyer | ActionAnswer> {
-  const accountId = storefrontAccountId(req as SwellRequest & { swellContext?: unknown });
+export const signedInBuyer = (req: SwellRequest): Promise<Buyer | ActionAnswer> =>
+  buyerFor(req.swell, storefrontAccountId(req as SwellRequest & { swellContext?: unknown }));
+
+// The same for any reader (the functions' req.swell, or the frontend's storefront routes): accountId is the signed-in
+// customer as the platform says, never a request's input
+export async function buyerFor(api: Pick<StoreApi, 'get' | 'settings'>, accountId: string | null): Promise<Buyer | ActionAnswer> {
   if (!accountId) return SIGN_IN;
-  const [settings, account] = await Promise.all([loadSettings(req.swell), readAccount(req.swell, accountId)]);
-  const company = await companyOfAccount(req.swell, account);
+  const [settings, account] = await Promise.all([loadSettings(api), readAccount(api, accountId)]);
+  const company = await companyOfAccount(api, account);
   return account && company && isApprovedBuyer(account, company) ? { accountId, account, company, settings } : NOT_APPROVED;
 }
 

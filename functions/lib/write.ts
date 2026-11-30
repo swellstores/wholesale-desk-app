@@ -8,6 +8,7 @@
 // An ASCII body goes through req.swell as usual. Any other is sent here to the same endpoint with the same
 // credentials, with its non-ASCII characters escaped (é): the same JSON value, in an ASCII body whose length
 // can't be miscounted. Remove this once the wrapper sets the byte length.
+import type { StoreApi } from './store-api';
 import { isObj } from './util';
 
 const NON_ASCII = /[^\u0000-\u007f]/;
@@ -43,3 +44,11 @@ async function send(swell: SwellAPI, method: 'POST' | 'PUT', url: string, data: 
 
 export const swellPost = (swell: SwellAPI, url: string, data: unknown) => send(swell, 'POST', url, data);
 export const swellPut = (swell: SwellAPI, url: string, data: unknown) => send(swell, 'PUT', url, data);
+
+// req.swell as the shared storefront logic's StoreApi, writing through send() above
+export const functionsApi = (swell: SwellAPI): StoreApi => ({
+  get: (path, query) => swell.get(path, query as SwellData),
+  post: (path, data) => swellPost(swell, path, data),
+  put: (path, data) => swellPut(swell, path, data),
+  settings: () => swell.settings(),
+});
