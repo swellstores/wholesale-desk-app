@@ -108,7 +108,7 @@ describe('storefront-request-quote', () => {
   it('copies the session\'s cart into a requested quote (names, SKUs, prices), and never changes the cart', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: db([cart()]) });
     const answer = await requestQuote(requestFor(fake, call({ notes: 'Monthly order\nfor two sites', po_number: ' PO-7781 ' }), { ...session, cart_id: ids.cart }));
-    expect(answer).toEqual({ message: { text: 'Quote Q-1001 requested. We\'ll email you when it\'s priced.', tone: 'success' }, redirect: '/account' });
+    expect(answer).toEqual({ message: { text: 'Quote Q-1001 requested. We\'ll email you when it\'s priced.', tone: 'success' } });
     expect(fake.db[QUOTES]![0]).toMatchObject({
       number: 'Q-1001', account_id: ids.account, company_id: ids.company, status: 'requested', currency: 'USD', notes: 'Monthly order\nfor two sites', po_number: 'PO-7781',
       item_count: 2, total_requested: 900, total: null,

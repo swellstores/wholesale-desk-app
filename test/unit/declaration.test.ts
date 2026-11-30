@@ -116,7 +116,7 @@ describe.skipIf(!loadHost)('end to end through the host\'s checks', () => {
   it('request_quote: a message and a redirect to /account', async () => {
     const fake = store();
     const result = await roundTrip('request_quote', { notes: 'Monthly', po_number: 'PO-1' }, requestQuote, fake);
-    expect(result).toEqual({ cartAdd: [], message: { text: 'Quote Q-1002 requested. We\'ll email you when it\'s priced.', tone: 'success' }, redirect: '/account', reload: false, errors: null });
+    expect(result).toEqual({ cartAdd: [], message: { text: 'Quote Q-1002 requested. We\'ll email you when it\'s priced.', tone: 'success' }, redirect: null, reload: false, errors: null });
   });
 
   it('accept_quote and decline_quote: a message and a reload', async () => {

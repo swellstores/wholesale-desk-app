@@ -47,5 +47,6 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
   });
 
   const number = isObj(quote) && quote.number ? `Quote ${quote.number}` : 'Your quote';
-  return { message: message(`${number} requested. We'll email you when it's priced.`), redirect: '/account' };
+  // back to the cart, where the theme's quote request shows this in place of the form
+  return { message: message(`${number} requested. We'll email you when it's priced.`) };
 }
