@@ -113,7 +113,6 @@
     {
       "id": "list",
       "nav": {
-        "parent": "customers",
         "label": "Wholesale",
         "link": "frontend://"
       },

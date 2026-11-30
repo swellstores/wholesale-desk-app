@@ -16,11 +16,12 @@ interface Prices {
   price_lists: { id: string; name: string; group: string; discount_percent?: number; status?: string }[];
 }
 
+// The model's statuses (models/price-lists.json)
 const LIST: Record<string, { label: string; type?: 'success' | 'warning' | 'danger' }> = {
-  not_applied: { label: 'Not applied' },
+  idle: { label: 'Not applied' },
   queued: { label: 'Queued', type: 'warning' },
   running: { label: 'Applying', type: 'warning' },
-  applied: { label: 'Applied', type: 'success' },
+  done: { label: 'Applied', type: 'success' },
   failed: { label: 'Failed', type: 'danger' },
 };
 
@@ -86,11 +87,11 @@ export default function ProductTradePrices({ context, fetch }: ComponentProps<un
                     {l.discount_percent ? ` · ${l.discount_percent}% off retail` : ''}
                   </span>
                 </span>
-                <Badge type={LIST[l.status || 'not_applied']?.type}>{LIST[l.status || 'not_applied']?.label ?? l.status}</Badge>
+                <Badge type={LIST[l.status || 'idle']?.type}>{LIST[l.status || 'idle']?.label ?? l.status}</Badge>
               </li>
             ))}
           </ul>
-          <p class="wd-muted wd-small" style={{ marginTop: '6px' }}>Edit price lists in Products › Group prices, then apply them to write these prices.</p>
+          <p class="wd-muted wd-small" style={{ marginTop: '6px' }}>Edit price lists in Apps › Wholesale › Group prices, then apply them to write these prices.</p>
         </section>
       )}
     </Root>

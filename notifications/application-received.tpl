@@ -14,7 +14,7 @@
               <td style="padding:32px;">
                 <h1 style="margin:0 0 16px;font-size:20px;line-height:28px;font-weight:600;">New wholesale application: {{ company | escape }}</h1>
                 {%- if status == 'approved' %}
-                <p style="margin:0 0 16px;font-size:15px;line-height:24px;">It was approved automatically (Approval and ordering, in the Wholesale Desk settings). It got prices only: give payment terms in Customers › Wholesale.</p>
+                <p style="margin:0 0 16px;font-size:15px;line-height:24px;">It was approved automatically (Approval and ordering, in the Wholesale Desk settings). It got prices only: give payment terms in Apps › Wholesale.</p>
                 {%- endif %}
                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;font-size:15px;line-height:24px;">
                   <tr><td style="padding:2px 16px 2px 0;color:#616e7c;width:130px;">Contact</td><td>{{ first_name | escape }} {{ last_name | escape }}</td></tr>
@@ -28,7 +28,7 @@
                 {%- if message %}
                 <p style="margin:0 0 16px;font-size:15px;line-height:24px;white-space:pre-line;">{{ message | escape }}</p>
                 {%- endif %}
-                <p style="margin:0;font-size:15px;line-height:24px;">Review it in your dashboard under Customers → Applications, where you can approve or decline it.</p>
+                <p style="margin:0;font-size:15px;line-height:24px;">Review it in your dashboard under Apps → Wholesale → Applications, where you can approve or decline it.</p>
               </td>
             </tr>
           </table>

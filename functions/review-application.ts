@@ -33,7 +33,7 @@ export default async function (req: SwellRequest) {
     const group = oneLine(req.data.group, 100) || (await loadSettings(req.swell)).approval.approval_group;
     if (!GROUP_RE.test(group)) fail('Enter a customer group ID: letters, digits, dashes and underscores.');
     await swellPut(req.swell, `${APPLICATIONS}/${id}`, { status: 'approved', group, ...reviewed });
-    return { message: `Approved ${company}. They join the ${group} group with its prices and get an email with how to sign in. Give them payment terms in Customers › Wholesale.` };
+    return { message: `Approved ${company}. They join the ${group} group with its prices and get an email with how to sign in. Give them payment terms in Apps › Wholesale.` };
   }
 
   const reason = multiLine(req.data.decline_reason, 1000);

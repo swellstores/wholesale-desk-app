@@ -124,10 +124,6 @@
   "views": [
     {
       "id": "list",
-      "nav": {
-        "parent": "products",
-        "label": "Group prices"
-      },
       "fields": [
         { "id": "name" },
         { "id": "group" },

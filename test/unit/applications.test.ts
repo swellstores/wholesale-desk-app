@@ -72,7 +72,7 @@ describe('review-application (Approve / Decline)', () => {
   it('approve: the modal\'s group, else the approval group; reviewed by the admin user', async () => {
     const fake = fakeSwell({ settings: settingsWith({ approval: { approval_group: 'wholesale' } }), db: { [APPS]: [application({ status: 'new' })] } });
     expect(await reviewApplication(requestFor(fake, action('approve')))).toEqual({
-      message: 'Approved Harbor Street Cafe. They join the wholesale group with its prices and get an email with how to sign in. Give them payment terms in Customers › Wholesale.',
+      message: 'Approved Harbor Street Cafe. They join the wholesale group with its prices and get an email with how to sign in. Give them payment terms in Apps › Wholesale.',
     });
     expect(fake.find(APPS, APP_ID)).toMatchObject({ status: 'approved', group: 'wholesale', reviewed_by: 'user1' });
     expect(fake.find(APPS, APP_ID)!.date_reviewed).toBeTruthy();

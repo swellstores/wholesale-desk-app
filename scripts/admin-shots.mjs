@@ -86,10 +86,19 @@ const API = {
   },
   '/prices': {
     results: [
-      { id: 'p1', name: 'Trade', group: 'trade', discount_percent: 20, status: 'applied', applied_count: 148, date_applied: day(-6) },
-      { id: 'p2', name: 'Distributor', group: 'distributor', discount_percent: 32, status: 'not_applied' },
+      { id: 'p1', name: 'Trade', group: 'trade', discount_percent: 20, status: 'done', applied_count: 148, date_applied: day(-6), sku_count: 3 },
+      { id: 'p2', name: 'Distributor', group: 'distributor', discount_percent: 32, status: 'idle', sku_count: 0 },
     ],
   },
+  '/prices/p1': {
+    list: {
+      id: 'p1', name: 'Trade', group: 'trade', discount_percent: 20, rounding: 'cents_99', status: 'done', applied_count: 148, date_applied: day(-6), date_updated: day(-6), error: null,
+      overrides: [{ sku: 'ESP-HOUSE-1K', price: 17.2, quantity_min: null }, { sku: 'ESP-HOUSE-1K', price: 16.5, quantity_min: 24 }, { sku: 'CUP-12-1000', price: 89, quantity_min: null }],
+    },
+    groups: [{ id: 'trade', name: 'Trade' }, { id: 'distributor', name: 'Distributor' }, { id: 'vip', name: 'VIP' }],
+    taken: ['distributor'],
+  },
+  '/prices/new': { list: null, groups: [{ id: 'trade', name: 'Trade' }, { id: 'distributor', name: 'Distributor' }, { id: 'vip', name: 'VIP' }], taken: ['trade', 'distributor'] },
 };
 // A shot: a page, optionally with other stand-in data (`api`), a failing or slow API, and steps to run before the
 // picture (`act`), such as opening a dialog.
@@ -120,6 +129,9 @@ const PAGES = [
   { name: 'invoices-empty', path: '/invoices', api: { '/invoices': { results: [], aging: { current: 0, d1_30: 0, d31_60: 0, d60: 0, total: 0, overdue: 0 } } } },
   { name: 'prices', path: '/prices' },
   { name: 'prices-empty', path: '/prices', api: { '/prices': { results: [] } } },
+  { name: 'price', path: '/prices/p1' },
+  { name: 'price-new', path: '/prices/new' },
+  { name: 'price-paste', path: '/prices/p1', act: async (page) => { await page.locator('swell-button', { hasText: 'Paste CSV' }).click(); await page.waitForSelector('dialog[open] swell-textarea'); await page.locator('dialog[open] swell-textarea textarea').fill('sku,price,min_qty\nCUP-12-1000,86,10\nLID-12-1000,24.50\nnot a line'); } },
 ].filter((p) => !only.length || only.includes(p.name) || only.includes(p.name.split('-')[0]));
 const widths = arg('widths', '1280,390').split(',').map(Number);
 const schemes = arg('schemes', 'light,dark').split(',');
@@ -157,7 +169,7 @@ try {
         page.on('pageerror', (e) => problems.push(String(e).split('\n')[0]));
         try {
           await page.goto(`${base}${path}`, { waitUntil: shot.slow ? 'load' : 'networkidle', timeout: 60_000 });
-          await page.waitForSelector(shot.slow ? 'main.page swell-skeleton' : shot.fail ? 'main.page swell-status' : 'main.page table.data, main.page .stat, main.page .empty', { timeout: 30_000 });
+          await page.waitForSelector(shot.slow ? 'main.page swell-skeleton' : shot.fail ? 'main.page swell-status' : 'main.page table.data, main.page .stat, main.page .empty, main.page .panel', { timeout: 30_000 });
           await page.waitForTimeout(600);
           if (shot.act) {
             await shot.act(page);

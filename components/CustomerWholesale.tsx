@@ -3,7 +3,7 @@ import type { ComponentProps } from '@swell/apps-sdk/components';
 import { Badge, Btn, call, date, late, Loading, money, Root, Stat } from './shared/wholesale';
 
 // The Wholesale tab on a customer's page: their company, terms and credit, open invoices and quotes, with the main
-// actions; or their latest application. Full details are in Customers › Wholesale.
+// actions; or their latest application. Full details are in Apps › Wholesale.
 export const config = {
   description: "A customer's company, payment terms, credit and invoices, in their Wholesale tab",
   ui: true,
@@ -50,7 +50,7 @@ export default function CustomerWholesale({ context, fetch }: ComponentProps<unk
     return (
       <Root>
         {!a ? (
-          <p class="wd-muted">Not a wholesale customer. Approving their application in Customers › Wholesale makes them one.</p>
+          <p class="wd-muted">Not a wholesale customer. Approving their application in Apps › Wholesale makes them one.</p>
         ) : (
           <>
             <div class="wd-head">
@@ -59,7 +59,7 @@ export default function CustomerWholesale({ context, fetch }: ComponentProps<unk
             </div>
             <p class="wd-muted">
               Applied {date(a.date_created)}.{a.decline_reason ? ` Reason given: ${a.decline_reason}` : ''}
-              {a.status === 'new' ? ' Review it in Customers › Wholesale › Applications.' : ''}
+              {a.status === 'new' ? ' Review it in Apps › Wholesale › Applications.' : ''}
             </p>
           </>
         )}
@@ -129,7 +129,7 @@ export default function CustomerWholesale({ context, fetch }: ComponentProps<unk
               </li>
             ))}
           </ul>
-          {invoices.length > 5 && <p class="wd-muted wd-small" style={{ marginTop: '6px' }}>And {invoices.length - 5} more in Customers › Wholesale.</p>}
+          {invoices.length > 5 && <p class="wd-muted wd-small" style={{ marginTop: '6px' }}>And {invoices.length - 5} more in Apps › Wholesale.</p>}
         </section>
       )}
       {quotes.length > 0 && (
@@ -154,7 +154,7 @@ export default function CustomerWholesale({ context, fetch }: ComponentProps<unk
             {company.terms_hold ? 'Resume terms' : 'Pause terms'}
           </Btn>
         ) : null}
-        <span class="wd-muted wd-small">Change terms, record payments and edit the company in Customers › Wholesale.</span>
+        <span class="wd-muted wd-small">Change terms, record payments and edit the company in Apps › Wholesale.</span>
       </div>
     </Root>
   );

@@ -426,16 +426,140 @@ export async function productPrices(backend: SwellBackendAPI, context: SwellRequ
 
 export async function priceLists(backend: SwellBackendAPI, context: SwellRequestContext) {
   const p = pathsOf(context);
-  return { results: resultsOf(await backend.get(p.priceLists, { fields: "id,name,group,discount_percent,rounding,status,applied_count,date_applied,error", sort: "name asc", limit: 100 })) };
+  return {
+    results: resultsOf(await backend.get(p.priceLists, { fields: "id,name,group,discount_percent,rounding,overrides,status,applied_count,date_applied,date_updated,error", sort: "name asc", limit: 100 }))
+      .map(({ overrides, ...l }) => ({ ...l, sku_count: Array.isArray(overrides) ? overrides.length : 0 })),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Price lists: a customer group's prices (percent off retail, rounding, SKU prices with quantity tiers). Apply prices
+// writes them into products' own price rules (the app's price-list-run, a page at a time).
+
+const ROUNDING = ["none", "cents_99", "nickel"] as const;
+const SKU_RE = /^[A-Za-z0-9][A-Za-z0-9._\-/#+]{0,63}$/;
+export const MAX_SKU_PRICES = 1000;
+const STALE_MS = 15 * 60 * 1000;
+
+// The store's customer groups (Settings › Customer accounts)
+async function customerGroups(backend: SwellBackendAPI): Promise<{ id: string; name: string }[]> {
+  const settings = (await backend.get("/settings/accounts")) as Obj | null;
+  const groups = isObj(settings) && Array.isArray(settings.groups) ? settings.groups.filter(isObj) : [];
+  return groups.filter((g) => typeof g.id === "string").map((g) => ({ id: g.id as string, name: typeof g.name === "string" && g.name ? g.name : g.id as string }));
+}
+
+export async function getPriceList(backend: SwellBackendAPI, context: SwellRequestContext, id: string) {
+  const p = pathsOf(context);
+  const [groups, list, others] = await Promise.all([
+    customerGroups(backend),
+    id === "new" ? null : backend.get(`${p.priceLists}/${requireId(id, "price list")}`),
+    backend.get(p.priceLists, { fields: "id,group", limit: 100 }),
+  ]);
+  if (id !== "new" && (!isObj(list) || !list.id)) fail("Unknown price list", 404);
+  const l = list as Obj | null;
+  return {
+    list: l && {
+      id: l.id, name: l.name ?? "", group: l.group ?? "", discount_percent: isNum(l.discount_percent) ? l.discount_percent : null,
+      rounding: ROUNDING.includes(l.rounding) ? l.rounding : "none", status: l.status ?? "idle", applied_count: l.applied_count ?? 0,
+      date_applied: l.date_applied ?? null, date_updated: l.date_updated ?? null, error: l.error ?? null,
+      overrides: (Array.isArray(l.overrides) ? l.overrides.filter(isObj) : []).map((o) => ({ sku: o.sku ?? "", price: o.price, quantity_min: isNum(o.quantity_min) && o.quantity_min > 1 ? o.quantity_min : null })),
+    },
+    groups,
+    // groups another price list already has (one price list per group)
+    taken: resultsOf(others).filter((o) => o.id !== id && o.group).map((o) => o.group as string),
+  };
+}
+
+// SKUs (any case) → products or variants, 100 at a time
+async function skusInCatalog(backend: SwellBackendAPI, skus: string[]) {
+  const found = new Map<string, { sku: string; product_id: string; variant_id?: string }>();
+  const unique = [...new Map(skus.map((s) => [s.toLowerCase(), s])).values()];
+  for (let i = 0; i < unique.length; i += 100) {
+    const part = unique.slice(i, i + 100);
+    const asked = [...new Set(part.flatMap((s) => [s, s.toLowerCase(), s.toUpperCase()]))];
+    const [products, variants] = await Promise.all([
+      backend.get("/products", { sku: { $in: asked }, fields: "id,sku", limit: 1000 }),
+      backend.get("/products:variants", { sku: { $in: asked }, fields: "id,sku,parent_id", limit: 1000 }),
+    ]);
+    for (const r of resultsOf(variants)) if (r.sku && r.parent_id) found.set(String(r.sku).toLowerCase(), { sku: String(r.sku), product_id: String(r.parent_id), variant_id: String(r.id) });
+    for (const r of resultsOf(products)) if (r.sku) found.set(String(r.sku).toLowerCase(), { sku: String(r.sku), product_id: String(r.id) });
+  }
+  return found;
+}
+
+// Create (id "new") or update a price list. Body: {name, group, discount_percent, rounding, overrides: [{sku, price, quantity_min?}]}
+export async function savePriceList(backend: SwellBackendAPI, context: SwellRequestContext, id: string, body: Obj) {
+  const p = pathsOf(context);
+  const name = typeof body.name === "string" ? body.name.trim().slice(0, 100) : "";
+  if (!name) fail("Give the price list a name.");
+  const group = typeof body.group === "string" ? body.group.trim() : "";
+  const { groups, taken, list } = await getPriceList(backend, context, id);
+  if (!groups.some((g) => g.id === group)) fail("Choose a customer group. Create groups in Settings › Customer accounts.");
+  if (taken.includes(group)) fail(`The ${group} group already has a price list. Edit that one instead.`);
+  const discount = body.discount_percent === null || body.discount_percent === "" || body.discount_percent === undefined ? null : Number(body.discount_percent);
+  if (discount !== null && !(Number.isFinite(discount) && discount >= 0 && discount <= 95)) fail("Percent off retail must be from 0 to 95.");
+  const rounding = ROUNDING.includes(body.rounding) ? body.rounding : "none";
+
+  const rows = Array.isArray(body.overrides) ? body.overrides.filter(isObj) : [];
+  if (rows.length > MAX_SKU_PRICES) fail(`A price list can have up to ${MAX_SKU_PRICES} SKU prices.`);
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const clean: { sku: string; price: number; quantity_min?: number }[] = [];
+  rows.forEach((r, i) => {
+    const sku = typeof r.sku === "string" ? r.sku.trim() : "";
+    const price = Number(r.price);
+    const min = r.quantity_min === null || r.quantity_min === "" || r.quantity_min === undefined ? 1 : Number(r.quantity_min);
+    if (!sku && (r.price === "" || r.price === null || r.price === undefined)) return; // an empty row
+    if (!SKU_RE.test(sku)) return problems.push(`Row ${i + 1}: "${sku.slice(0, 64)}" isn't a SKU`);
+    if (!(Number.isFinite(price) && price >= 0)) return problems.push(`Row ${i + 1}: enter a price for ${sku}`);
+    if (!(Number.isInteger(min) && min >= 1 && min <= 100000)) return problems.push(`Row ${i + 1}: the quantity must be a whole number from 1`);
+    const key = `${sku.toLowerCase()}|${min}`;
+    if (seen.has(key)) return problems.push(`Row ${i + 1}: ${sku}${min > 1 ? ` from ${min}` : ""} is already in the list`);
+    seen.add(key);
+    clean.push({ sku, price: round2(price), ...(min > 1 ? { quantity_min: min } : {}) });
+  });
+  if (problems.length) fail(problems.slice(0, 5).join(". ") + (problems.length > 5 ? `, and ${problems.length - 5} more.` : "."));
+  const catalog = await skusInCatalog(backend, clean.map((r) => r.sku));
+  const unknown = [...new Set(clean.filter((r) => !catalog.has(r.sku.toLowerCase())).map((r) => r.sku))];
+  if (unknown.length) fail(`Not in your catalog: ${unknown.slice(0, 8).join(", ")}${unknown.length > 8 ? `, and ${unknown.length - 8} more` : ""}. Check the SKUs, or remove those rows.`);
+  const overrides = clean.map((r) => {
+    const hit = catalog.get(r.sku.toLowerCase())!;
+    return { sku: hit.sku, product_id: hit.product_id, ...(hit.variant_id ? { variant_id: hit.variant_id } : {}), price: r.price, ...(r.quantity_min ? { quantity_min: r.quantity_min } : {}) };
+  });
+
+  const fields = { name, group, discount_percent: discount, rounding };
+  if (id === "new") {
+    const created = (await backend.post(p.priceLists, { ...fields, overrides, status: "idle" })) as Obj;
+    if (!isObj(created) || !created.id) fail("The price list couldn't be saved. Please try again.");
+    return { id: created.id };
+  }
+  // a list already applied is out of date once its prices change: back to Not applied (a run in progress keeps going)
+  const busy = list!.status === "queued" || list!.status === "running";
+  await backend.put(`${p.priceLists}/${id}`, { ...fields, $set: { overrides }, ...(busy ? {} : { status: "idle" }) });
+  return { id };
+}
+
+export async function deletePriceList(backend: SwellBackendAPI, context: SwellRequestContext, id: string) {
+  const p = pathsOf(context);
+  const list = (await backend.get(`${p.priceLists}/${requireId(id, "price list")}`)) as Obj | null;
+  if (!isObj(list) || !list.id) fail("Unknown price list", 404);
+  if (list!.status === "queued" || list!.status === "running") fail("Wait until the prices are applied, then delete the price list.");
+  await backend.delete(`${p.priceLists}/${id}`);
+  return { deleted: true };
 }
 
 // Apply a price list: queue it, as its Apply prices action does; the app's price-list-run processes it page by page
 export async function applyPriceList(backend: SwellBackendAPI, context: SwellRequestContext, id: string) {
   const p = pathsOf(context);
-  const list = (await backend.get(`${p.priceLists}/${requireId(id, "price list")}`)) as Obj | null;
+  const path = `${p.priceLists}/${requireId(id, "price list")}`;
+  const list = (await backend.get(path)) as Obj | null;
   if (!isObj(list) || !list.id) fail("Unknown price list", 404);
   if (!list!.group) fail("Give the price list a customer group first.");
-  if (list!.status === "queued" || list!.status === "running") fail("This price list is already being applied.");
-  await backend.put(`${p.priceLists}/${id}`, { status: "queued", page: 1, applied_count: 0, error: null });
+  const running = list!.status === "queued" || list!.status === "running";
+  const updated = Date.parse(String(list!.date_updated ?? ""));
+  if (running && Number.isFinite(updated) && Date.now() - updated < STALE_MS) fail("This price list is already being applied.");
+  // a run that stopped while queued: step off queued first, so queueing again is a change that starts a run
+  if (list!.status === "queued") await backend.put(path, { status: "idle" });
+  await backend.put(path, { status: "queued", page: 1, applied_count: 0, error: null });
   return { queued: true };
 }

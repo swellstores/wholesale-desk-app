@@ -1,6 +1,6 @@
 {
   "label": "Payment terms",
-  "description": "Net terms for approved businesses: they choose your terms payment method at checkout and pay later, within their credit limit. You give terms to each business in Customers → Wholesale.",
+  "description": "Net terms for approved businesses: they choose your terms payment method at checkout and pay later, within their credit limit. You give terms to each business in Apps → Wholesale.",
   "position": 2,
   "fields": [
     {

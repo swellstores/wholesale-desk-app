@@ -1,6 +1,6 @@
 Sell to businesses from your Swell store. Wholesale Desk approves your business customers, gives them their own prices, and runs the parts of wholesale that usually live in spreadsheets: quick orders by SKU, quotes, and payment terms with credit control. It works with any Wave theme.
 
-- **Applications and approval.** Businesses apply from your storefront, with their resale certificate if they have one. You approve them in Customers › Wholesale, or automatically by email domain. Approval gives trade prices; payment terms are a separate step, with a credit limit you set.
+- **Applications and approval.** Businesses apply from your storefront, with their resale certificate if they have one. You approve them in Apps › Wholesale, or automatically by email domain. Approval gives trade prices; payment terms are a separate step, with a credit limit you set.
 - **Companies.** Each approved business is a company with its buyers, customer group, terms, credit and tax exemption, shared by everyone who orders for it.
 - **Trade prices.** Price lists per customer group: a percent off retail, rounding, per-SKU overrides and quantity tiers, by CSV too. They're written into your products' own prices, so your storefront and checkout show them.
 - **Quick order.** Buyers add dozens of lines at once by SKU, typed or pasted from a spreadsheet. Quantities round up to your minimums and case sizes, and the buyer is told why.

@@ -12,6 +12,7 @@ const pages = {
   company: dynamic(() => import("./company"), { ssr: false }),
   invoices: dynamic(() => import("./invoices"), { ssr: false }),
   prices: dynamic(() => import("./prices"), { ssr: false }),
+  price: dynamic(() => import("./price"), { ssr: false }),
 };
 
 export default function ClientPage({ name, id }: { name: keyof typeof pages; id?: string }) {

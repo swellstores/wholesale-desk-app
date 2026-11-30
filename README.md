@@ -4,7 +4,7 @@ A Swell app for selling to businesses: applications and approval, companies, gro
 
 ## What it does
 
-- **Applications.** A business applies from the storefront (with an optional resale certificate); staff approve or decline it in Customers › Wholesale, or it's approved automatically for everyone or listed email domains (never free email domains). Approval makes a **company** in the customer group with the applicant as its first buyer, and emails them. Approval gives prices only.
+- **Applications.** A business applies from the storefront (with an optional resale certificate); staff approve or decline it in Apps › Wholesale, or it's approved automatically for everyone or listed email domains (never free email domains). Approval makes a **company** in the customer group with the applicant as its first buyer, and emails them. Approval gives prices only.
 - **Companies.** Terms, credit, tax exemption and invoices belong to the company; every buyer in it shares them. A buyer's account names its company, and the company lists the account; both must agree.
 - **Payment terms.** Net days and a required credit limit per company, given as a separate step and logged. Checkout (the `order-guard` hook) refuses terms for guests, companies without terms or paused, orders over the credit limit, and new terms orders while an invoice is past the overdue hold; it can require a PO number. Reminders go out before, on and seven days after the due date, then a hold notice.
 - **Quotes.** A buyer turns their cart into a quote request; staff price it in the admin and send it; the buyer accepts it into a separate checkout cart at the quoted prices. The checkout guard refuses that checkout if its lines, quantities or prices changed, it expired, or it's someone else's.
