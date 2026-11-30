@@ -1,6 +1,6 @@
 {
   "label": "Quotes",
-  "description": "Business customers turn their cart into a quote request; you price it in Orders → Quotes and they accept it into a checkout at your prices.",
+  "description": "Business customers turn their cart into a quote request; you price it in Customers → Wholesale → Quotes and they accept it into a checkout at your prices.",
   "position": 3,
   "fields": [
     {
