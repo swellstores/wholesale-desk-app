@@ -10,9 +10,10 @@
     "typecheck:frontend": "cd frontend && npx vinext typegen && npx tsc --noEmit --incremental false"
   },
   "devDependencies": {
-    "@swell/app-types": "^1.2.0",
-    "typescript": "^5.9.3",
     "@cloudflare/vitest-pool-workers": "0.12.x",
+    "@swell/app-types": "^1.2.0",
+    "playwright-core": "^1.65.1",
+    "typescript": "^5.9.3",
     "vitest": "3.2.x"
   }
 }

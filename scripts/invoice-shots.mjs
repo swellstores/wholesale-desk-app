@@ -2,8 +2,7 @@
 //
 //   node scripts/invoice-shots.mjs [--out /path/to/folder]
 //
-// Builds the page's HTML from frontend/lib/invoice-page.ts and opens it in headless Chrome (playwright-core, found in
-// WAVE_NODE_MODULES or ../wave/node_modules): open, overdue and paid, at 1280 and 390 wide, and as printed (a PDF).
+// Builds the page's HTML from frontend/lib/invoice-page.ts and opens it in headless Chrome (playwright-core): open, overdue and paid, at 1280 and 390 wide, and as printed (a PDF).
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -12,9 +11,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const i = process.argv.indexOf('--out');
 const OUT = resolve(i > 0 ? process.argv[i + 1] : join(ROOT, 'frontend/.shots'));
-const mods = process.env.WAVE_NODE_MODULES || resolve(ROOT, '../wave/node_modules');
-const { chromium } = createRequire(join(mods, 'x.js'))('playwright-core');
-const { transformSync } = createRequire(join(ROOT, 'frontend/node_modules/x.js'))('esbuild');
+const { chromium } = createRequire(join(ROOT, 'x.js'))('playwright-core');
+const { transformSync } = createRequire(join(ROOT, 'x.js'))('esbuild');
 
 mkdirSync(OUT, { recursive: true });
 const built = join(OUT, 'invoice-page.mjs');

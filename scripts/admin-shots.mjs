@@ -2,9 +2,8 @@
 //
 //   node scripts/admin-shots.mjs [--out /path/to/folder] [--only overview,company-pay] [--widths 1280] [--schemes light]
 //
-// Starts the frontend's dev server (frontend/, vite), opens each page in headless Chrome (playwright-core, found in
-// WAVE_NODE_MODULES or ../wave/node_modules) and answers every /app-api/admin/* call in the browser from the fixtures
-// below, so nothing reaches a store. Writes <shot>-<width>-<scheme>.png at 1280 and 390 wide, light and dark: every page,
+// Starts the frontend's dev server (frontend/, vite), opens each page in headless Chrome (playwright-core) and answers
+// every /app-api/admin/* call in the browser from the fixtures below, so nothing reaches a store. Writes <shot>-<width>-<scheme>.png at 1280 and 390 wide, light and dark: every page,
 // its empty state, its dialogs, and the loading and error states. Exits 1 when a page throws or scrolls sideways.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -20,8 +19,7 @@ const arg = (name, dflt) => {
 const OUT = resolve(arg('out', join(ROOT, 'frontend/.shots')));
 const only = arg('only', '').split(',').filter(Boolean);
 const PORT = Number(arg('port', 4317));
-const mods = process.env.WAVE_NODE_MODULES || resolve(ROOT, '../wave/node_modules');
-const { chromium } = createRequire(join(mods, 'x.js'))('playwright-core');
+const { chromium } = createRequire(join(ROOT, 'x.js'))('playwright-core');
 
 const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
 const COMPANY = {

@@ -4,7 +4,7 @@
 //
 // Bundles the three components with Swell UI and Preact (esbuild), mounts each in a box the size of its place in the
 // dashboard (a tab, or the order sidebar) and answers its calls from the fixtures below. Headless Chrome through
-// playwright-core, found in WAVE_NODE_MODULES or ../wave/node_modules. Light and dark, every state.
+// playwright-core. Light and dark, every state.
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -13,9 +13,8 @@ import { fileURLToPath } from 'node:url';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const i = process.argv.indexOf('--out');
 const OUT = resolve(i > 0 ? process.argv[i + 1] : join(ROOT, 'frontend/.shots'));
-const mods = process.env.WAVE_NODE_MODULES || resolve(ROOT, '../wave/node_modules');
-const { chromium } = createRequire(join(mods, 'x.js'))('playwright-core');
-const { build } = createRequire(join(ROOT, 'frontend/node_modules/x.js'))('esbuild');
+const { chromium } = createRequire(join(ROOT, 'x.js'))('playwright-core');
+const { build } = createRequire(join(ROOT, 'x.js'))('esbuild');
 
 const entry = `
 import { configure } from '@swell/swell-ui';
