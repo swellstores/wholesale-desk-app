@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { SwellButton, SwellInput } from "@swell/swell-ui/react";
-import { Badge, Loading, money, Pager, Shell, Tabs, useApi, useQueryState } from "./shared";
+import { SwellButton } from "@swell/swell-ui/react";
+import { Badge, Empty, Loading, money, Pager, Shell, Tabs, TextField, useApi, useQueryState } from "./shared";
 
 interface Company {
   id: string; name: string; group: string; net_days: number | null; credit_limit: number | null; credit_used?: number;
@@ -30,24 +30,26 @@ export default function CompaniesPage() {
         ]}
       />
       <form
-        className="row"
+        className="searchbar"
         onSubmit={(e) => {
           e.preventDefault();
           setParams({ search });
         }}
       >
-        <SwellInput label="Search" placeholder="Company name" value={search} onInput={(e) => setSearch((e.currentTarget as unknown as { value: string }).value)} />
-        <SwellButton type="submit" variant="secondary" appearance="outline">
+        <TextField type="search" label="Search" placeholder="Company name" value={search} onChange={setSearch} />
+        <SwellButton type="submit" size="small" variant="secondary" appearance="outline">
           Search
         </SwellButton>
       </form>
       {!data ? (
         <Loading error={error} />
       ) : !data.results.length ? (
-        <p className="muted">No companies here. Approving an application makes one.</p>
+        <div className="table-wrap">
+          <Empty>{params.get("search") ? "No company matches that search." : "No companies here. Approving an application makes one."}</Empty>
+        </div>
       ) : (
         <div className="table-wrap">
-          <table className="data">
+          <table className="data wide">
             <thead>
               <tr>
                 <th>Company</th>
@@ -66,16 +68,16 @@ export default function CompaniesPage() {
                     <a className="rowlink" href={`/companies/${c.id}`}>
                       {c.name}
                     </a>
-                    {c.tax_exempt && <div className="small muted">Tax exempt</div>}
+                    {c.tax_exempt && <span className="sub">Tax exempt</span>}
                   </td>
                   <td>{c.group}</td>
                   <td className="num">{c.buyers}</td>
                   <td>
                     {c.terms_hold ? <Badge type="warning">Paused</Badge> : c.terms.eligible ? `Net ${c.net_days}` : <span className="muted">None</span>}
                   </td>
-                  <td className="num">{c.credit_limit === null ? "–" : money(c.credit_limit)}</td>
+                  <td className="num">{c.credit_limit === null ? <span className="muted">–</span> : money(c.credit_limit)}</td>
                   <td className="num">{money(c.credit_used ?? 0)}</td>
-                  <td className={`num ${c.overdue > 0 ? "warn" : ""}`}>{c.overdue > 0 ? money(c.overdue) : "–"}</td>
+                  <td className={`num ${c.overdue > 0 ? "warn" : ""}`}>{c.overdue > 0 ? money(c.overdue) : <span className="muted">–</span>}</td>
                 </tr>
               ))}
             </tbody>

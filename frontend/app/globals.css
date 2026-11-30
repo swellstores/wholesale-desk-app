@@ -1,24 +1,45 @@
-/* Wholesale Desk's admin pages and printable invoice. Colors, fonts and radius come from Swell UI's --swell-* variables, so the pages match the kit's
-   components in light and dark. */
+/* Wholesale Desk's admin pages. Colors, fonts and corners come from Swell UI's global tokens (--swell-color-background,
+   -foreground, -border, -muted, -accent, -danger; --swell-font-family; --swell-border-radius), which the kit defines on
+   the page for light and dark, so the app's own markup matches its components in both. */
 :root {
   color-scheme: light dark;
+  --wd-bg: var(--swell-color-background, light-dark(#fff, #14161f));
+  --wd-fg: var(--swell-color-foreground, light-dark(#14161f, #f2f3f5));
+  --wd-muted: var(--swell-color-muted, light-dark(#667085, #9aa1b2));
+  --wd-line: var(--swell-color-border, light-dark(#e4e6eb, #2a2e3b));
+  --wd-soft: var(--swell-color-secondary-background, light-dark(#f5f6f8, #1c1f2a));
+  --wd-accent: var(--swell-color-accent, light-dark(#3b63f6, #7d97ff));
+  --wd-danger: var(--swell-color-danger, light-dark(#c8281e, #ff7a70));
+  --wd-success: var(--swell-color-success, light-dark(#1b7f4b, #5fd39a));
+  --wd-radius: var(--swell-border-radius, 10px);
+}
+* {
+  box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: var(--swell-color-background, #fff);
-  color: var(--swell-color-text, #1a1a1a);
+  background: var(--wd-bg);
+  color: var(--wd-fg);
   font-family: var(--swell-font-family, system-ui, -apple-system, "Segoe UI", sans-serif);
   font-size: 14px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 a {
   color: inherit;
 }
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
 .page {
   max-width: 1120px;
   margin: 0 auto;
-  padding: 20px 24px 48px;
+  padding: 16px 24px 64px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 .page-head {
@@ -28,24 +49,63 @@ a {
   align-items: center;
   justify-content: space-between;
 }
+.page-head h1 {
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+}
+.crumb {
+  font-size: 13px;
+  color: var(--wd-muted);
+  text-decoration: none;
+}
+.crumb:hover {
+  color: var(--wd-fg);
+}
+
+/* Tabs: the app's pages, and a page's filters */
 .nav {
   display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  border-bottom: 1px solid var(--swell-color-border, #e5e7eb);
+  gap: 2px;
+  border-bottom: 1px solid var(--wd-line);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.nav::-webkit-scrollbar {
+  display: none;
 }
 .nav a {
-  padding: 8px 12px;
+  flex: none;
+  padding: 10px 12px;
   text-decoration: none;
+  white-space: nowrap;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
-  color: var(--swell-color-text-secondary, #6b7280);
+  color: var(--wd-muted);
+  font-weight: 500;
+}
+.nav a:hover {
+  color: var(--wd-fg);
 }
 .nav a[aria-current="page"] {
-  color: inherit;
-  border-bottom-color: currentColor;
+  color: var(--wd-fg);
+  border-bottom-color: var(--wd-fg);
   font-weight: 600;
 }
+.nav .count {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--wd-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--wd-muted);
+}
+.nav a[aria-current="page"] .count {
+  color: var(--wd-fg);
+}
+
 .row {
   display: flex;
   flex-wrap: wrap;
@@ -58,129 +118,163 @@ a {
 .stack {
   display: grid;
   gap: 12px;
-}
-.cards {
-  display: grid;
-  gap: 12px;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  align-content: start;
 }
 .two {
   display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 20px;
-  grid-template-columns: minmax(0, 1fr);
-}
-@media (min-width: 860px) {
-  .two {
-    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
-  }
-}
-.big {
-  font-size: 28px;
-  font-weight: 600;
-  line-height: 1.1;
+  align-items: start;
 }
 .muted {
-  color: var(--swell-color-text-secondary, #6b7280);
+  color: var(--wd-muted);
 }
 .small {
-  font-size: 12px;
+  font-size: 13px;
 }
-.stars {
-  color: #b7791f;
-  letter-spacing: 1px;
-  white-space: nowrap;
-}
-.stars .off {
-  color: var(--swell-color-border, #d1d5db);
-}
-table.list {
-  width: 100%;
-  border-collapse: collapse;
-}
-table.list th,
-table.list td {
-  text-align: left;
-  padding: 10px 8px;
-  border-bottom: 1px solid var(--swell-color-border, #e5e7eb);
-  vertical-align: top;
-}
-table.list th {
-  font-weight: 600;
-  font-size: 12px;
-  color: var(--swell-color-text-secondary, #6b7280);
-}
-table.list tr.clickable:hover td {
-  background: var(--swell-color-background-secondary, rgba(0, 0, 0, 0.03));
-  cursor: pointer;
-}
-.clip {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  max-width: 520px;
+.warn {
+  color: var(--wd-danger);
 }
 .pre {
   white-space: pre-line;
-  overflow-wrap: anywhere;
 }
-.thumbs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.lead {
+  max-width: 76ch;
+  color: var(--wd-muted);
 }
-.thumb {
-  position: relative;
-  width: 96px;
-  height: 96px;
-  border-radius: 8px;
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-  background: var(--swell-color-background-secondary, #f3f4f6);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
-.thumb img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  display: block;
-}
-.thumb.hidden img {
-  opacity: 0.3;
-}
-.bar {
-  display: grid;
-  grid-template-columns: 52px 1fr 48px;
-  gap: 8px;
-  align-items: center;
-}
-.track {
-  height: 8px;
-  border-radius: 4px;
-  background: var(--swell-color-border, #e5e7eb);
-  overflow: hidden;
-}
-.fill {
-  height: 100%;
-  background: #b7791f;
-}
-.toast {
-  position: fixed;
-  bottom: 16px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-}
-.timeline {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 6px;
+.num {
+  font-variant-numeric: tabular-nums;
 }
 
-/* Tables: Swell UI has none yet, so a plain table in the kit's colors (a Swell UI gap) */
+/* A titled panel */
+.panel {
+  border: 1px solid var(--wd-line);
+  border-radius: var(--wd-radius);
+  background: var(--wd-bg);
+  min-width: 0;
+}
+.panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  padding: 10px 18px;
+  border-bottom: 1px solid var(--wd-line);
+}
+.panel-head h2 {
+  font-size: 15px;
+  font-weight: 600;
+}
+.panel-body {
+  padding: 18px;
+  display: grid;
+  gap: 14px;
+}
+.panel-body.flush {
+  padding: 0;
+}
+.panel-body.flush > .table-wrap {
+  border: 0;
+  border-radius: 0 0 var(--wd-radius) var(--wd-radius);
+}
+.panel-body.flush > .table-wrap th {
+  background: none;
+}
+
+/* Numbers at a glance */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+.stat {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+  padding: 14px 16px;
+  border: 1px solid var(--wd-line);
+  border-radius: var(--wd-radius);
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+a.stat:hover {
+  background: var(--wd-soft);
+}
+.stat .label {
+  font-size: 13px;
+  color: var(--wd-muted);
+}
+.stat .value {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.stat .note {
+  font-size: 12px;
+  color: var(--wd-muted);
+}
+.strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.strip > div {
+  padding: 14px 18px;
+  display: grid;
+  gap: 2px;
+  border-left: 1px solid var(--wd-line);
+  min-width: 0;
+}
+.strip .small {
+  white-space: nowrap;
+}
+.strip > div:first-child {
+  border-left: 0;
+}
+.strip .value {
+  font-size: 17px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-right: 6px;
+  border-radius: 50%;
+}
+.bar {
+  display: flex;
+  height: 8px;
+  margin: 0 18px 16px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: var(--wd-soft);
+}
+.bar > span {
+  display: block;
+  min-width: 2px;
+}
+
+/* Tables: Swell UI has none yet, so a plain table in the kit's colors (a Swell UI gap). On a narrow screen a table
+   keeps its columns and scrolls sideways. */
 .table-wrap {
+  position: relative;
   overflow-x: auto;
-  border: 1px solid var(--swell-color-border, #e5e7eb);
-  border-radius: var(--swell-radius, 8px);
+  border: 1px solid var(--wd-line);
+  border-radius: var(--wd-radius);
 }
 table.data {
   width: 100%;
@@ -190,140 +284,165 @@ table.data {
 table.data th,
 table.data td {
   text-align: left;
-  padding: 8px 12px;
-  border-bottom: 1px solid var(--swell-color-border, #e5e7eb);
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--wd-line);
   vertical-align: top;
 }
 table.data th {
   font-weight: 600;
-  color: var(--swell-color-text-secondary, #6b7280);
+  color: var(--wd-muted);
   font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  white-space: nowrap;
+  background: var(--wd-soft);
 }
-table.data tr:last-child td {
+table.data tbody tr:last-child td,
+table.data tfoot tr:last-child td {
   border-bottom: 0;
 }
 table.data td.num,
 table.data th.num {
   text-align: right;
-  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+table.data td.nowrap {
+  white-space: nowrap;
 }
 table.data tbody tr:hover {
-  background: var(--swell-color-surface-hover, rgba(127, 127, 127, 0.06));
+  background: var(--wd-soft);
 }
-table.data a.rowlink {
+table.data .sub {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--wd-muted);
+}
+table.data .sub.warn {
+  color: var(--wd-danger);
+}
+table.data swell-badge + .sub {
+  margin-top: 4px;
+}
+a.rowlink {
   text-decoration: none;
   font-weight: 600;
 }
-/* Dialogs: the native <dialog>, styled in the kit's colors (Swell UI has no dialog yet) */
-dialog.sheet {
-  border: 1px solid var(--swell-color-border, #e5e7eb);
-  border-radius: var(--swell-radius, 8px);
-  background: var(--swell-color-background, #fff);
-  color: inherit;
-  padding: 20px;
-  width: min(560px, calc(100vw - 32px));
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.2);
+a.rowlink:hover {
+  text-decoration: underline;
 }
-dialog.sheet::backdrop {
-  background: rgba(0, 0, 0, 0.35);
-}
-.grid4 {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-}
-.stat {
-  border: 1px solid var(--swell-color-border, #e5e7eb);
-  border-radius: var(--swell-radius, 8px);
-  padding: 12px 16px;
-  display: grid;
-  gap: 2px;
-}
-.stat .value {
-  font-size: 22px;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.warn {
-  color: var(--swell-color-danger, #b42318);
-}
-.field-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
-}
-.log li {
-  margin: 0 0 4px;
-}
-@media (max-width: 640px) {
-  .page {
-    padding: 16px;
-  }
+table.data input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--wd-accent);
 }
 
-/* The printable invoice */
-.invoice {
-  max-width: 800px;
-  margin: 0 auto;
-  padding: 32px 24px;
-  display: grid;
-  gap: 24px;
-  color: #111;
-  background: #fff;
-}
-.invoice h1 {
+/* Plain rows (buyers, quotes, changes) */
+.rows {
+  list-style: none;
   margin: 0;
-  font-size: 24px;
+  padding: 0;
 }
-.invoice .meta {
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 10px 18px;
+  border-top: 1px solid var(--wd-line);
+}
+.rows li:first-child {
+  border-top: 0;
+}
+.empty {
+  padding: 28px 18px;
+  text-align: center;
+  color: var(--wd-muted);
+}
+.facts {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 14px 20px;
 }
-.invoice .pre {
-  white-space: pre-line;
+dl.facts {
+  margin: 0;
 }
-.invoice table {
+.quote {
+  margin: 0;
+  padding: 10px 14px;
+  border-left: 3px solid var(--wd-line);
+  background: var(--wd-soft);
+  border-radius: 0 var(--wd-radius) var(--wd-radius) 0;
+}
+.facts dt {
+  font-size: 12px;
+  color: var(--wd-muted);
+}
+.facts dd {
+  margin: 2px 0 0;
+}
+
+/* Fields the kit doesn't have yet (a date, a price inside a table row): the browser's own control drawn as the kit
+   draws its small outline field, from the same tokens, so both kinds sit side by side in one form. */
+.field {
+  display: grid;
+  gap: var(--swell-field-label-gap, 6px);
+  min-width: 0;
+  align-content: start;
+}
+.field > span {
+  font-size: var(--swell-control-small-font-size, 13px);
+  font-weight: var(--swell-field-label-font-weight, 600);
+  color: var(--swell-field-label-color-foreground, inherit);
+  line-height: 1.4;
+}
+.field > small {
+  font-size: var(--swell-font-footnote-size, 12px);
+  color: var(--wd-muted);
+}
+.field input,
+.cell-input {
   width: 100%;
-  border-collapse: collapse;
+  height: var(--swell-control-small-height, 40px);
+  padding: 0 var(--swell-field-small-padding, 13px);
+  font: inherit;
+  font-size: var(--swell-control-small-font-size, 13px);
+  color: var(--swell-field-color-foreground, inherit);
+  background: var(--swell-field-outline-color-background, transparent);
+  border: var(--swell-border-width, 1px) solid var(--swell-field-color-border, var(--wd-line));
+  border-radius: var(--swell-border-small-radius, var(--wd-radius));
 }
-.invoice th,
-.invoice td {
-  text-align: left;
-  padding: 6px 8px;
-  border-bottom: 1px solid #ddd;
+.field input:hover,
+.cell-input:hover {
+  border-color: var(--swell-field-hover-color-border, var(--wd-muted));
 }
-.invoice .num {
+.field input:focus-visible,
+.cell-input:focus-visible {
+  outline: 0;
+  border-color: var(--swell-focus-color, var(--wd-accent));
+  box-shadow: 0 0 0 var(--swell-field-ring-width, 3px) var(--swell-field-focus-color-ring, transparent);
+}
+.cell-input {
+  width: 116px;
+  height: var(--swell-control-xsmall-height, 32px);
+  padding: 0 10px;
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
-.invoice .actions {
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+  align-items: start;
+}
+.searchbar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  align-items: end;
 }
-@media print {
-  .invoice .actions {
-    display: none;
-  }
-  .invoice {
-    padding: 0;
-  }
-}
-
-/* Native inputs (dates, amounts) in the kit's look */
-input[type="number"],
-input[type="date"],
-input[type="text"] {
-  font: inherit;
-  color: inherit;
-  background: var(--swell-color-background, #fff);
-  border: 1px solid var(--swell-color-border, #d1d5db);
-  border-radius: var(--swell-radius-small, 6px);
-  padding: 6px 8px;
-  min-height: 32px;
-  box-sizing: border-box;
+.searchbar > swell-input {
+  flex: 1 1 240px;
+  max-width: 360px;
 }
 button.link {
   background: none;
@@ -333,4 +452,67 @@ button.link {
   color: inherit;
   text-decoration: underline;
   cursor: pointer;
+}
+
+/* Dialogs: the native <dialog> in the kit's colors (Swell UI has no dialog yet) */
+dialog.sheet {
+  border: 1px solid var(--wd-line);
+  border-radius: calc(var(--wd-radius) + 4px);
+  background: var(--wd-bg);
+  color: inherit;
+  padding: 22px;
+  width: min(600px, calc(100vw - 32px));
+  max-height: calc(100vh - 48px);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
+}
+dialog.sheet::backdrop {
+  background: rgba(10, 12, 20, 0.45);
+}
+dialog.sheet h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.toast {
+  position: fixed;
+  right: 16px;
+  bottom: 16px;
+  z-index: 20;
+  max-width: min(440px, calc(100vw - 32px));
+}
+
+@media (max-width: 860px) {
+  .two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .strip > div:nth-child(3) {
+    border-left: 0;
+  }
+  .strip > div:nth-child(n + 3) {
+    border-top: 1px solid var(--wd-line);
+  }
+}
+@media (max-width: 640px) {
+  .page {
+    padding: 12px 16px 48px;
+  }
+  table.data.wide {
+    min-width: 620px;
+  }
+  table.data.wide td,
+  table.data.wide th {
+    white-space: nowrap;
+  }
+  table.data th,
+  table.data td {
+    padding: 10px 12px;
+  }
+  .panel-head,
+  .panel-body:not(.flush),
+  .rows li {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
 }

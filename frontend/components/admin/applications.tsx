@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { SwellButton, SwellInput, SwellText, SwellTextarea } from "@swell/swell-ui/react";
-import { api, Badge, Dialog, formatDate, Loading, Pager, Shell, Tabs, useApi, useNotice, useQueryState } from "./shared";
+import { SwellButton } from "@swell/swell-ui/react";
+import { api, Badge, Dialog, Empty, formatDate, Loading, Pager, Shell, Tabs, TextArea, TextField, useApi, useNotice, useQueryState } from "./shared";
 
 interface Application {
   id: string; company: string; first_name: string; last_name: string; email: string; business_type?: string;
@@ -48,37 +48,45 @@ export default function ApplicationsPage() {
           { value: "all", label: "All" },
         ]}
       />
-      <form
-        className="row"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setParams({ search });
-        }}
-      >
-        <SwellInput label="Search" placeholder="Company, name or email" value={search} onInput={(e) => setSearch((e.currentTarget as unknown as { value: string }).value)} />
-        <SwellButton type="submit" variant="secondary" appearance="outline">
-          Search
-        </SwellButton>
+      <div className="row spread" style={{ alignItems: "flex-end" }}>
+        <form
+          className="searchbar"
+          style={{ flex: "1 1 320px" }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            setParams({ search });
+          }}
+        >
+          <TextField type="search" label="Search" placeholder="Company, name or email" value={search} onChange={setSearch} />
+          <SwellButton type="submit" size="small" variant="secondary" appearance="outline">
+            Search
+          </SwellButton>
+        </form>
         {tab === "new" && selected.length > 0 && (
-          <>
-            <SwellButton onClick={() => review(selected, "approve")}>Approve {selected.length}</SwellButton>
-            <SwellButton variant="secondary" appearance="outline" onClick={() => setDecline(selected)}>
-              Decline {selected.length}
+          <div className="row" role="group" aria-label="Selected applications">
+            <span className="muted small">{selected.length} selected</span>
+            <SwellButton size="small" onClick={() => review(selected, "approve")}>
+              Approve
             </SwellButton>
-          </>
+            <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => setDecline(selected)}>
+              Decline
+            </SwellButton>
+          </div>
         )}
-      </form>
+      </div>
       {!data ? (
         <Loading error={error} />
       ) : !data.results.length ? (
-        <p className="muted">{tab === "new" ? "No applications waiting. New ones from your storefront appear here." : "Nothing here."}</p>
+        <div className="table-wrap">
+          <Empty>{params.get("search") ? "No application matches that search." : tab === "new" ? "No applications waiting. New ones from your storefront appear here." : "Nothing here."}</Empty>
+        </div>
       ) : (
         <div className="table-wrap">
-          <table className="data">
+          <table className="data wide">
             <thead>
               <tr>
                 {tab === "new" && (
-                  <th>
+                  <th style={{ width: 36 }}>
                     <input
                       type="checkbox"
                       aria-label="Select all"
@@ -118,21 +126,20 @@ export default function ApplicationsPage() {
                     >
                       {a.company}
                     </a>
-                    {a.business_type && <div className="small muted">{a.business_type}</div>}
-                    {a.permit && <div className="small muted">Certificate on file</div>}
+                    {(a.business_type || a.permit) && <span className="sub">{[a.business_type, a.permit ? "Certificate on file" : ""].filter(Boolean).join(" · ")}</span>}
                   </td>
                   <td>
                     {a.first_name} {a.last_name}
-                    <div className="small muted">{a.email}</div>
+                    <span className="sub">{a.email}</span>
                   </td>
                   <td>{[a.city, a.country].filter(Boolean).join(", ")}</td>
-                  <td>{formatDate(a.date_created)}</td>
+                  <td className="nowrap">{formatDate(a.date_created)}</td>
                   <td>
                     <Badge type={STATUS[a.status]?.type}>{STATUS[a.status]?.label ?? a.status}</Badge>
                     {a.company_id && (
-                      <div className="small">
-                        <a href={`/companies/${a.company_id}`}>Company</a>
-                      </div>
+                      <span className="sub">
+                        <a href={`/companies/${a.company_id}`}>View company</a>
+                      </span>
                     )}
                   </td>
                 </tr>
@@ -145,11 +152,13 @@ export default function ApplicationsPage() {
 
       <ApplicationDialog id={open} onClose={() => setOpen(null)} onApprove={(id, group) => review([id], "approve", group ? { group } : {}).then(() => setOpen(null))} onDecline={(id) => setDecline([id])} />
 
-      <Dialog open={decline !== null} title="Decline" onClose={() => setDecline(null)}>
-        <p>The applicant gets an email saying the application wasn't approved, with your reason if you give one.</p>
-        <SwellTextarea label="Reason (optional)" value={reason} onInput={(e) => setReason((e.currentTarget as unknown as { value: string }).value)} />
+      <Dialog open={decline !== null} title={decline && decline.length > 1 ? `Decline ${decline.length} applications` : "Decline application"} onClose={() => setDecline(null)}>
+        <p className="muted">The applicant gets an email saying the application wasn't approved, with your reason if you give one.</p>
+        <TextArea label="Reason (optional)" value={reason} onChange={setReason} />
         <div className="row">
           <SwellButton
+            size="small"
+            variant="destructive"
             onClick={async () => {
               const ids = decline ?? [];
               setDecline(null);
@@ -160,7 +169,7 @@ export default function ApplicationsPage() {
           >
             Decline
           </SwellButton>
-          <SwellButton appearance="plain" onClick={() => setDecline(null)}>
+          <SwellButton size="small" variant="secondary" appearance="plain" onClick={() => setDecline(null)}>
             Cancel
           </SwellButton>
         </div>
@@ -176,8 +185,8 @@ function ApplicationDialog({ id, onClose, onApprove, onDecline }: { id: string |
   const row = (label: string, value: unknown) =>
     value ? (
       <div>
-        <div className="small muted">{label}</div>
-        <div>{String(value)}</div>
+        <dt>{label}</dt>
+        <dd>{String(value)}</dd>
       </div>
     ) : null;
   return (
@@ -186,7 +195,7 @@ function ApplicationDialog({ id, onClose, onApprove, onDecline }: { id: string |
         <Loading error={error} />
       ) : (
         <>
-          <div className="field-grid">
+          <dl className="facts">
             {row("Contact", `${a.first_name} ${a.last_name}`)}
             {row("Email", a.email)}
             {row("Phone", a.phone)}
@@ -195,29 +204,46 @@ function ApplicationDialog({ id, onClose, onApprove, onDecline }: { id: string |
             {row("EIN or permit", a.tax_id)}
             {row("Location", [a.city, a.country].filter(Boolean).join(", "))}
             {row("Certificate", a.permit ? `${a.permit}${a.permit_states ? ` (${a.permit_states})` : ""}${a.permit_expires ? `, expires ${formatDate(a.permit_expires)}` : ""}` : "")}
-          </div>
-          {a.message && <p className="pre">{a.message}</p>}
+            {row("Applied", formatDate(a.date_created))}
+          </dl>
+          {a.message && <blockquote className="quote pre">{a.message}</blockquote>}
           {data!.account && (
-            <p className="small">
-              Existing customer since {formatDate(data!.account.date_created)}, {data!.account.order_count || 0} orders.
+            <p className="small muted">
+              Already a customer since {formatDate(data!.account.date_created)}, with {data!.account.order_count || 0} {data!.account.order_count === 1 ? "order" : "orders"}.
             </p>
           )}
           {a.status === "new" ? (
             <>
-              <SwellInput label="Customer group" placeholder="The approval group in settings" value={group} onInput={(e) => setGroup((e.currentTarget as unknown as { value: string }).value)} />
-              <p className="small muted">Approving gives trade prices only. Give payment terms on the company afterwards.</p>
+              <TextField label="Customer group" placeholder="The approval group in settings" hint="Approving gives this group's prices only. Give payment terms on the company afterwards." value={group} onChange={setGroup} />
               <div className="row">
-                <SwellButton onClick={() => onApprove(a.id, group)}>Approve</SwellButton>
-                <SwellButton variant="secondary" appearance="outline" onClick={() => onDecline(a.id)}>
+                <SwellButton size="small" onClick={() => onApprove(a.id, group)}>
+                  Approve
+                </SwellButton>
+                <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => onDecline(a.id)}>
                   Decline
+                </SwellButton>
+                <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
+                  Close
                 </SwellButton>
               </div>
             </>
           ) : (
-            <SwellText>
-              {a.status === "approved" ? "Approved" : "Declined"} {formatDate(a.date_reviewed)}
-              {a.decline_reason ? `: ${a.decline_reason}` : ""}
-            </SwellText>
+            <>
+              <p>
+                <Badge type={a.status === "approved" ? "success" : undefined}>{a.status === "approved" ? "Approved" : "Declined"}</Badge> {formatDate(a.date_reviewed)}
+                {a.decline_reason ? `: ${a.decline_reason}` : ""}
+              </p>
+              <div className="row">
+                {a.company_id && (
+                  <SwellButton size="small" variant="secondary" appearance="outline" href={`/companies/${a.company_id}`}>
+                    View company
+                  </SwellButton>
+                )}
+                <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
+                  Close
+                </SwellButton>
+              </div>
+            </>
           )}
         </>
       )}

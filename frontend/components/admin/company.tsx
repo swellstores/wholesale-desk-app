@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SwellButton, SwellInput, SwellSwitch, SwellText, SwellTextarea } from "@swell/swell-ui/react";
-import { api, Badge, Dialog, Field, formatDate, Loading, money, Shell, useApi, useNotice } from "./shared";
+import { SwellButton, SwellStatus, SwellSwitch } from "@swell/swell-ui/react";
+import { api, Badge, DateField, Dialog, Empty, formatDate, Loading, money, Panel, Shell, Stat, TextArea, TextField, useApi, useNotice } from "./shared";
 import { QUOTE_STATUS } from "./quotes";
 
 interface Invoice { id: string; number: string; invoice_number: string; owed: number; total: number; currency: string; date_due: string | null; days_late: number; po_number: string | null }
@@ -15,13 +15,29 @@ interface Detail {
   defaults: { net_days: number; terms_method: string | null };
 }
 
+const BACK = { href: "/companies", label: "Companies" };
+// Who made a change. The dashboard tells an app a store user's id, not their name.
+const who = (user?: string) => (!user || user === "dashboard" ? "the dashboard" : user.startsWith("user:") || user === "admin" ? "store staff" : user);
+const late = (n: number) => (n === 1 ? "1 day late" : `${n} days late`);
+
 export default function CompanyPage({ id }: { id?: string }) {
   const { data, error, reload } = useApi<Detail>(id ? `/companies/${id}` : null);
   const notice = useNotice();
   const [termsOpen, setTermsOpen] = useState(false);
   const [paying, setPaying] = useState(false);
-  if (!data) return <Shell title="Company" current="/companies"><Loading error={error} /></Shell>;
+  const ready = Boolean(data?.invoices.length);
+  // "Record payment" on the invoices page lands here with #pay
+  useEffect(() => {
+    if (ready && window.location.hash === "#pay") {
+      window.history.replaceState(null, "", window.location.pathname);
+      setPaying(true);
+    }
+  }, [ready]);
+  if (!data) return <Shell title="Company" current="/companies" back={BACK}><Loading error={error} lines={8} /></Shell>;
   const c = data.company;
+  const t = data.terms;
+  const overdue = data.invoices.filter((i) => i.days_late > 0).reduce((s, i) => s + i.owed, 0);
+  const share = t.limit ? Math.min(100, Math.round((t.used / t.limit) * 100)) : null;
   const save = (body: Record<string, unknown>, done: string) =>
     notice.run(async () => {
       await api(`/companies/${c.id}`, body);
@@ -30,140 +46,181 @@ export default function CompanyPage({ id }: { id?: string }) {
     });
 
   return (
-    <Shell title={c.name} current="/companies" actions={c.terms_hold ? <Badge type="warning">Terms paused</Badge> : data.terms.eligible ? <Badge type="success">Net {data.terms.netDays}</Badge> : <Badge>No terms</Badge>}>
+    <Shell
+      title={c.name}
+      current="/companies"
+      back={BACK}
+      actions={
+        <>
+          {c.terms_hold ? <Badge type="warning">Terms paused</Badge> : t.eligible ? <Badge type="success">Net {t.netDays}</Badge> : <Badge>No terms</Badge>}
+          {c.tax_exempt && <Badge>Tax exempt</Badge>}
+        </>
+      }
+    >
       {notice.el}
-      <div className="grid4">
-        <div className="stat">
-          <span className="muted small">Credit limit</span>
-          <span className="value">{data.terms.limit === null ? "–" : money(data.terms.limit)}</span>
-        </div>
-        <div className="stat">
-          <span className="muted small">Used</span>
-          <span className="value">{money(data.terms.used)}</span>
-        </div>
-        <div className="stat">
-          <span className="muted small">Available</span>
-          <span className="value">{data.terms.available === null ? "–" : money(data.terms.available)}</span>
-        </div>
-        <div className="stat">
-          <span className="muted small">Overdue</span>
-          <span className="value">{money(data.invoices.filter((i) => i.days_late > 0).reduce((s, i) => s + i.owed, 0))}</span>
-        </div>
+      <div className="stats">
+        <Stat label="Credit limit" value={t.limit === null ? "–" : money(t.limit)} note={t.netDays ? `Net ${t.netDays}` : "No terms yet"} />
+        <Stat label="Used" value={money(t.used)} note={share === null ? "Open orders on terms" : `${share}% of the limit`} />
+        <Stat label="Available" value={t.available === null ? "–" : money(t.available)} note={c.terms_hold ? "Paused: checkout refuses terms" : t.netDays ? "For new orders on terms" : "No terms yet"} />
+        <Stat label="Overdue" value={money(overdue)} warn={overdue > 0} note={overdue > 0 ? `Oldest is ${late(Math.max(...data.invoices.map((i) => i.days_late)))}` : "Nothing late"} />
       </div>
 
-      <section className="stack">
-        <SwellText type="title" level={2}>
-          Payment terms
-        </SwellText>
-        {!data.defaults.terms_method && <p className="warn">Set the terms payment method in the app settings before giving terms.</p>}
-        <div className="row">
-          <SwellButton onClick={() => setTermsOpen(true)}>{data.terms.netDays ? "Change terms" : "Give payment terms"}</SwellButton>
-          {data.terms.netDays ? (
-            <SwellButton variant="secondary" appearance="outline" onClick={() => save({ terms_hold: !c.terms_hold }, c.terms_hold ? "Terms resumed." : "Terms paused. Checkout refuses terms for this company.")}>
-              {c.terms_hold ? "Resume terms" : "Pause terms"}
-            </SwellButton>
-          ) : null}
-          {data.terms.netDays ? (
-            <SwellButton variant="secondary" appearance="outline" onClick={() => save({ net_days: null }, "Terms removed.")}>
-              Remove terms
-            </SwellButton>
-          ) : null}
-        </div>
-        <SwellSwitch checked={Boolean(c.reminders_paused)} onChange={() => save({ reminders_paused: !c.reminders_paused }, c.reminders_paused ? "Reminders on." : "Reminders paused for this company.")}>
-          Pause payment reminders (for example, while an invoice is disputed)
-        </SwellSwitch>
-        {c.terms_granted_at && <p className="small muted">Terms given {formatDate(c.terms_granted_at)} by {c.terms_granted_by}.</p>}
-      </section>
-
-      <section className="stack">
-        <div className="row spread">
-          <SwellText type="title" level={2}>
-            Invoices on terms
-          </SwellText>
-          {data.invoices.length > 0 && <SwellButton onClick={() => setPaying(true)}>Record payment</SwellButton>}
-        </div>
-        {!data.invoices.length ? (
-          <p className="muted">No open invoices.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>Invoice</th>
-                  <th>PO</th>
-                  <th>Due</th>
-                  <th className="num">Owed</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.invoices.map((i) => (
-                  <tr key={i.id}>
-                    <td>
-                      {i.invoice_number}
-                      <div className="small muted">Order {i.number}</div>
-                    </td>
-                    <td>{i.po_number}</td>
-                    <td>
-                      {formatDate(i.date_due)}
-                      {i.days_late > 0 && <div className="small warn">{i.days_late} days late</div>}
-                    </td>
-                    <td className="num">{money(i.owed, i.currency)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
       <div className="two">
-        <section className="stack">
-          <SwellText type="title" level={2}>
-            Buyers
-          </SwellText>
-          <ul>
-            {data.members.map((m) => (
-              <li key={m.id}>
-                {m.name || [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email} <span className="muted small">{m.email}{m.role === "admin" ? " · company admin" : ""}</span>
-              </li>
-            ))}
-          </ul>
-          <CompanyDetails company={c} onSave={(body, done) => save(body, done)} />
-        </section>
-        <section className="stack">
-          <SwellText type="title" level={2}>
-            Tax exemption
-          </SwellText>
-          <Exemption company={c} onSave={(body, done) => save(body, done)} />
-          <SwellText type="title" level={2}>
-            Quotes
-          </SwellText>
-          {data.quotes.length ? (
-            <ul>
-              {data.quotes.map((q) => (
-                <li key={q.id}>
-                  <a href={`/quotes/${q.id}`}>{q.number}</a> · {QUOTE_STATUS[q.status]?.label ?? q.status} · {q.total === null ? "not priced" : money(q.total, q.currency)}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted">No quotes.</p>
-          )}
-          <SwellText type="title" level={2}>
-            Changes
-          </SwellText>
-          {c.log.length ? (
-            <ul className="log small">
-              {c.log.map((l, i) => (
-                <li key={i}>
-                  {formatDate(l.date)} · {l.change} <span className="muted">({l.user})</span>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted small">No changes logged yet.</p>
-          )}
-        </section>
+        <div className="stack" style={{ gap: 20 }}>
+          <Panel
+            title="Invoices on terms"
+            flush
+            actions={
+              data.invoices.length > 0 && (
+                <SwellButton size="xsmall" onClick={() => setPaying(true)}>
+                  Record payment
+                </SwellButton>
+              )
+            }
+          >
+            {!data.invoices.length ? (
+              <Empty>No open invoices.</Empty>
+            ) : (
+              <div className="table-wrap">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>Invoice</th>
+                      <th>PO</th>
+                      <th>Due</th>
+                      <th className="num">Owed</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.invoices.map((i) => (
+                      <tr key={i.id}>
+                        <td className="nowrap">
+                          <strong>{i.invoice_number}</strong>
+                          <span className="sub">Order {i.number}</span>
+                        </td>
+                        <td className="nowrap">{i.po_number || <span className="muted">–</span>}</td>
+                        <td className="nowrap">
+                          {formatDate(i.date_due)}
+                          {i.days_late > 0 && <span className="sub warn">{late(i.days_late)}</span>}
+                        </td>
+                        <td className="num">{money(i.owed, i.currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Panel>
+
+          <Panel title="Payment terms">
+            {!data.defaults.terms_method && (
+              <SwellStatus type="warning" size="small">
+                Choose the terms payment method in the app's settings before giving terms.
+              </SwellStatus>
+            )}
+            <p>
+              {t.netDays
+                ? `Orders on terms are due ${t.netDays} days after they're placed, up to ${t.limit === null ? "no set limit" : money(t.limit)} open at a time.`
+                : "This company pays at checkout. Give payment terms to let its buyers order now and pay later, up to a credit limit."}
+              {c.terms_granted_at && (
+                <span className="muted">
+                  {" "}
+                  Given {formatDate(c.terms_granted_at)} by {who(c.terms_granted_by)}.
+                </span>
+              )}
+            </p>
+            <div className="row">
+              <SwellButton size="small" variant={t.netDays ? "secondary" : undefined} appearance={t.netDays ? "outline" : undefined} disabled={!t.netDays && !data.defaults.terms_method} onClick={() => setTermsOpen(true)}>
+                {t.netDays ? "Change terms" : "Give payment terms"}
+              </SwellButton>
+              {t.netDays ? (
+                <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => save({ terms_hold: !c.terms_hold }, c.terms_hold ? "Terms resumed." : "Terms paused. Checkout refuses terms for this company.")}>
+                  {c.terms_hold ? "Resume terms" : "Pause terms"}
+                </SwellButton>
+              ) : null}
+              {t.netDays ? (
+                <SwellButton size="small" variant="destructive" appearance="plain" onClick={() => save({ net_days: null }, "Terms removed.")}>
+                  Remove terms
+                </SwellButton>
+              ) : null}
+            </div>
+            {t.netDays ? (
+              <SwellSwitch
+                size="small"
+                label="Pause payment reminders"
+                hint="For example, while an invoice is disputed."
+                checked={Boolean(c.reminders_paused)}
+                onChange={() => save({ reminders_paused: !c.reminders_paused }, c.reminders_paused ? "Reminders on." : "Reminders paused for this company.")}
+              />
+            ) : null}
+          </Panel>
+
+          <Panel title={`Buyers (${data.members.length})`} flush>
+            {data.members.length ? (
+              <ul className="rows">
+                {data.members.map((m) => (
+                  <li key={m.id}>
+                    <span>
+                      <strong>{m.name || [m.first_name, m.last_name].filter(Boolean).join(" ") || m.email}</strong>
+                      {m.role === "admin" && <span className="muted small"> · Company admin</span>}
+                    </span>
+                    <span className="muted small">{m.email}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>No buyers.</Empty>
+            )}
+          </Panel>
+
+          <Panel title="Quotes" flush>
+            {data.quotes.length ? (
+              <ul className="rows">
+                {data.quotes.map((q) => (
+                  <li key={q.id}>
+                    <span>
+                      <a className="rowlink" href={`/quotes/${q.id}`}>
+                        {q.number}
+                      </a>
+                      <span className="muted small"> · {formatDate(q.date_created)}</span>
+                    </span>
+                    <span className="row">
+                      <span className="num">{q.total === null ? <span className="muted">Not priced</span> : money(q.total, q.currency)}</span>
+                      <Badge type={QUOTE_STATUS[q.status]?.type}>{QUOTE_STATUS[q.status]?.label ?? q.status}</Badge>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>No quotes.</Empty>
+            )}
+          </Panel>
+        </div>
+
+        <div className="stack" style={{ gap: 20 }}>
+          <Panel title="Details">
+            <CompanyDetails company={c} onSave={(body, done) => save(body, done)} />
+          </Panel>
+          <Panel title="Tax exemption" actions={c.tax_exempt ? <Badge type="success">Exempt</Badge> : undefined}>
+            <Exemption company={c} onSave={(body, done) => save(body, done)} />
+          </Panel>
+          <Panel title="Changes" flush>
+            {c.log.length ? (
+              <ul className="rows small">
+                {c.log.map((l, i) => (
+                  <li key={i}>
+                    <span>{l.change}</span>
+                    <span className="muted" title={l.user}>
+                      {formatDate(l.date)} · {who(l.user)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>No changes yet.</Empty>
+            )}
+          </Panel>
+        </div>
       </div>
 
       <TermsDialog open={termsOpen} onClose={() => setTermsOpen(false)} data={data} onSave={(body) => save(body, "Terms saved. The company's contact gets an email the first time terms are given.").then((ok) => ok && setTermsOpen(false))} />
@@ -183,19 +240,15 @@ function TermsDialog({ open, onClose, data, onSave }: { open: boolean; onClose: 
   return (
     <Dialog open={open} title="Payment terms" onClose={onClose}>
       <p>Each order on terms is due this many days after it's placed. Checkout refuses terms orders over the credit limit.</p>
-      <div className="field-grid">
-        <Field label="Net days">
-          <input type="number" min="1" max="365" value={days} onChange={(e) => setDays(e.currentTarget.value)} />
-        </Field>
-        <Field label="Credit limit" hint="Required. 0 means no credit.">
-          <input type="number" min="0" step="0.01" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.currentTarget.value)} />
-        </Field>
+      <div className="fields">
+        <TextField type="number" label="Net days" min="1" max="365" inputmode="numeric" value={days} onChange={setDays} />
+        <TextField type="number" label="Credit limit" hint="Required. 0 means no credit." min="0" step="0.01" inputmode="decimal" value={limit} onChange={setLimit} />
       </div>
       <div className="row">
-        <SwellButton disabled={!days || limit === ""} onClick={() => onSave({ net_days: Number(days), credit_limit: Number(limit) })}>
+        <SwellButton size="small" disabled={!days || limit === ""} onClick={() => onSave({ net_days: Number(days), credit_limit: Number(limit) })}>
           Save terms
         </SwellButton>
-        <SwellButton appearance="plain" onClick={onClose}>
+        <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
           Cancel
         </SwellButton>
       </div>
@@ -213,7 +266,7 @@ function PaymentDialog({ open, onClose, invoices, onDone }: { open: boolean; onC
   return (
     <Dialog open={open} title="Record payment" onClose={onClose}>
       {notice.el}
-      <p className="small">Split one payment across invoices. A partial amount leaves the rest open.</p>
+      <p className="muted">Split one payment across invoices. A partial amount leaves the rest open. Select an amount owed to pay it in full.</p>
       <div className="table-wrap">
         <table className="data">
           <thead>
@@ -226,29 +279,31 @@ function PaymentDialog({ open, onClose, invoices, onDone }: { open: boolean; onC
           <tbody>
             {invoices.map((i) => (
               <tr key={i.id}>
-                <td>{i.invoice_number}</td>
+                <td className="nowrap">
+                  <strong>{i.invoice_number}</strong>
+                  {i.days_late > 0 && <span className="sub warn">{late(i.days_late)}</span>}
+                </td>
                 <td className="num">
                   <button type="button" className="link" onClick={() => setAmounts({ ...amounts, [i.id]: String(i.owed) })} aria-label={`Pay all of ${i.invoice_number}`}>
                     {money(i.owed, i.currency)}
                   </button>
                 </td>
                 <td className="num">
-                  <input type="number" min="0" step="0.01" inputMode="decimal" aria-label={`Amount for ${i.invoice_number}`} value={amounts[i.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [i.id]: e.currentTarget.value })} style={{ width: 110, textAlign: "right" }} />
+                  <input className="cell-input" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" aria-label={`Amount for ${i.invoice_number}`} value={amounts[i.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [i.id]: e.currentTarget.value })} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <div className="field-grid">
-        <Field label="Received">
-          <input type="date" value={date} onChange={(e) => setDate(e.currentTarget.value)} />
-        </Field>
-        <SwellInput label="Method" value={method} onInput={(e) => setMethod((e.currentTarget as unknown as { value: string }).value)} />
-        <SwellInput label="Reference" placeholder="Check number, transfer ID" value={reference} onInput={(e) => setReference((e.currentTarget as unknown as { value: string }).value)} />
+      <div className="fields">
+        <DateField label="Received" value={date} onChange={setDate} />
+        <TextField label="Method" value={method} onChange={setMethod} />
       </div>
+      <TextField label="Reference (optional)" placeholder="Check number, transfer ID" value={reference} onChange={setReference} />
       <div className="row">
         <SwellButton
+          size="small"
           disabled={total <= 0}
           onClick={() =>
             notice.run(async () => {
@@ -261,9 +316,9 @@ function PaymentDialog({ open, onClose, invoices, onDone }: { open: boolean; onC
             })
           }
         >
-          Record {money(total)}
+          {total > 0 ? `Record ${money(total)}` : "Record payment"}
         </SwellButton>
-        <SwellButton appearance="plain" onClick={onClose}>
+        <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
           Cancel
         </SwellButton>
       </div>
@@ -276,16 +331,16 @@ function CompanyDetails({ company, onSave }: { company: Record<string, any>; onS
   const [notes, setNotes] = useState(company.notes || "");
   const [email, setEmail] = useState(company.contact_email || "");
   return (
-    <div className="stack">
-      <SwellInput label="Customer group" hint="Its buyers move to this group and get its prices." value={group} onInput={(e) => setGroup((e.currentTarget as unknown as { value: string }).value)} />
-      <SwellInput label="Contact email" type="email" value={email} onInput={(e) => setEmail((e.currentTarget as unknown as { value: string }).value)} />
-      <SwellTextarea label="Internal notes" value={notes} onInput={(e) => setNotes((e.currentTarget as unknown as { value: string }).value)} />
+    <>
+      <TextField label="Customer group" hint="Its buyers move to this group and get its prices." value={group} onChange={setGroup} />
+      <TextField label="Contact email" type="email" hint="Terms and reminder emails go here." value={email} onChange={setEmail} />
+      <TextArea label="Internal notes" value={notes} onChange={setNotes} />
       <div>
-        <SwellButton variant="secondary" appearance="outline" onClick={() => onSave({ group, notes, contact_email: email }, "Saved.")}>
+        <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => onSave({ group, notes, contact_email: email }, "Saved.")}>
           Save details
         </SwellButton>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -296,28 +351,33 @@ function Exemption({ company, onSave }: { company: Record<string, any>; onSave: 
   const [expires, setExpires] = useState(cert.expires ? String(cert.expires).slice(0, 10) : "");
   const expired = cert.expires && Date.parse(cert.expires) < Date.now();
   return (
-    <div className="stack">
-      <div className="field-grid">
-        <SwellInput label="Certificate or permit number" value={permit} onInput={(e) => setPermit((e.currentTarget as unknown as { value: string }).value)} />
-        <SwellInput label="States or regions" value={states} onInput={(e) => setStates((e.currentTarget as unknown as { value: string }).value)} />
-        <Field label="Expires">
-          <input type="date" value={expires} onChange={(e) => setExpires(e.currentTarget.value)} />
-        </Field>
+    <>
+      <p className="muted">{company.tax_exempt ? "Orders from this company aren't taxed." : "Orders are taxed as usual. Exemption needs a certificate on file."}</p>
+      <TextField label="Certificate or permit number" value={permit} onChange={setPermit} />
+      <div className="fields">
+        <TextField label="States or regions" placeholder="CA, NV" value={states} onChange={setStates} />
+        <DateField label="Expires" value={expires} onChange={setExpires} />
       </div>
-      {expired && <p className="warn small">This certificate has expired.</p>}
+      {expired && (
+        <SwellStatus type="danger" size="small" appearance="plain">
+          This certificate has expired.
+        </SwellStatus>
+      )}
       <div className="row">
-        <SwellButton variant="secondary" appearance="outline" onClick={() => onSave({ certificate: { permit, states, expires } }, "Certificate saved.")}>
+        <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => onSave({ certificate: { permit, states, expires } }, "Certificate saved.")}>
           Save certificate
         </SwellButton>
         <SwellButton
-          variant={company.tax_exempt ? "secondary" : "primary"}
-          appearance={company.tax_exempt ? "outline" : "filled"}
+          size="small"
+          variant={company.tax_exempt ? "secondary" : undefined}
+          appearance={company.tax_exempt ? "plain" : "filled"}
+          disabled={!company.tax_exempt && !cert.permit}
           onClick={() => onSave({ tax_exempt: !company.tax_exempt }, company.tax_exempt ? "Tax exemption turned off." : "Tax exempt: orders aren't taxed.")}
         >
           {company.tax_exempt ? "Turn off exemption" : "Mark tax exempt"}
         </SwellButton>
       </div>
-      <p className="small muted">Exemption needs a certificate on file. Upload the certificate's file on the company's record in the dashboard.</p>
-    </div>
+      <p className="small muted">Upload the certificate's file on the company's record in the dashboard.</p>
+    </>
   );
 }

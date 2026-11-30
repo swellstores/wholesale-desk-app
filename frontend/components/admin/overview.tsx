@@ -1,7 +1,7 @@
 "use client";
 
-import { SwellText } from "@swell/swell-ui/react";
-import { formatDate, Loading, money, Shell, useApi } from "./shared";
+import { SwellStatus } from "@swell/swell-ui/react";
+import { Empty, formatDate, Loading, money, Panel, Shell, Stat, useApi } from "./shared";
 
 interface Overview {
   applications: { waiting: number; oldest: { company: string; date: string } | null };
@@ -12,75 +12,98 @@ interface Overview {
 }
 
 const daysAgo = (iso: string) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 86_400_000));
+const days = (n: number) => (n === 1 ? "1 day" : `${n} days`);
+
+// The four aging buckets as amounts, and as one bar split by share (the amounts carry the meaning; the bar is extra)
+export function Aging({ aging }: { aging: { current: number; d1_30: number; d31_60: number; d60: number } }) {
+  const parts = [
+    { label: "Not yet due", amount: aging.current, color: "var(--wd-accent)" },
+    { label: "1–30 days late", amount: aging.d1_30, color: "var(--swell-color-warning, #c98a00)" },
+    { label: "31–60 days late", amount: aging.d31_60, color: "color-mix(in srgb, var(--wd-danger) 65%, var(--swell-color-warning, #c98a00))" },
+    { label: "61+ days late", amount: aging.d60, color: "var(--wd-danger)" },
+  ];
+  const total = parts.reduce((s, p) => s + Math.max(0, p.amount), 0);
+  return (
+    <>
+      <div className="strip">
+        {parts.map((p) => (
+          <div key={p.label}>
+            <span className="small muted">
+              <i className="dot" style={{ background: p.color }} aria-hidden="true" />
+              {p.label}
+            </span>
+            <span className="value">{money(p.amount)}</span>
+          </div>
+        ))}
+      </div>
+      {total > 0 && (
+        <div className="bar" aria-hidden="true">
+          {parts.map((p) => (p.amount > 0 ? <span key={p.label} style={{ width: `${(p.amount / total) * 100}%`, background: p.color }} /> : null))}
+        </div>
+      )}
+    </>
+  );
+}
 
 export default function OverviewPage() {
   const { data, error } = useApi<Overview>("/overview");
+  const change = data && data.revenue.last_month > 0 ? Math.round(((data.revenue.this_month - data.revenue.last_month) / data.revenue.last_month) * 100) : null;
   return (
     <Shell title="Wholesale" current="/">
       {!data ? (
-        <Loading error={error} />
+        <Loading error={error} lines={6} />
       ) : (
         <>
-          <div className="grid4">
-            <a className="stat" href="/applications">
-              <span className="muted small">Applications waiting</span>
-              <span className="value">{data.applications.waiting}</span>
-              {data.applications.oldest && (
-                <span className="small muted">
-                  Oldest: {data.applications.oldest.company}, {daysAgo(data.applications.oldest.date)} days
-                </span>
-              )}
-            </a>
-            <a className="stat" href="/quotes">
-              <span className="muted small">Quotes to price</span>
-              <span className="value">{data.quotes.to_price}</span>
-            </a>
-            <a className="stat" href="/invoices">
-              <span className="muted small">Owed on terms</span>
-              <span className="value">{money(data.aging.total)}</span>
-            </a>
-            <a className="stat" href="/invoices?overdue=1">
-              <span className="muted small">Overdue</span>
-              <span className={`value ${data.aging.overdue > 0 ? "warn" : ""}`}>{money(data.aging.overdue)}</span>
-              <span className="small muted">{data.aging.overdue_count} {data.aging.overdue_count === 1 ? "invoice" : "invoices"}</span>
-            </a>
+          {!data.top.length && !data.applications.waiting && (
+            <SwellStatus appearance="quiet">
+              No wholesale customers yet. Buyers apply with the wholesale application form on your storefront, and their applications appear under Applications.
+            </SwellStatus>
+          )}
+          <div className="stats">
+            <Stat
+              href="/applications"
+              label="Applications waiting"
+              value={data.applications.waiting}
+              note={data.applications.oldest ? `Oldest: ${data.applications.oldest.company}, ${days(daysAgo(data.applications.oldest.date))}` : "None waiting"}
+            />
+            <Stat href="/quotes" label="Quotes to price" value={data.quotes.to_price} note={data.quotes.to_price ? "Buyers are waiting for prices" : "None waiting"} />
+            <Stat href="/invoices" label="Owed on terms" value={money(data.aging.total)} note="Open invoices" />
+            <Stat
+              href="/invoices?overdue=1"
+              label="Overdue"
+              value={money(data.aging.overdue)}
+              warn={data.aging.overdue > 0}
+              note={data.aging.overdue_count ? `${data.aging.overdue_count} ${data.aging.overdue_count === 1 ? "invoice" : "invoices"}` : "Nothing late"}
+            />
           </div>
           <div className="two">
-            <section className="stack">
-              <SwellText type="title" level={2}>
-                Aging
-              </SwellText>
-              <div className="table-wrap">
-                <table className="data">
-                  <thead>
-                    <tr>
-                      <th>Not yet due</th>
-                      <th>1–30 days late</th>
-                      <th>31–60 days late</th>
-                      <th>Over 60 days late</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td className="num">{money(data.aging.current)}</td>
-                      <td className="num">{money(data.aging.d1_30)}</td>
-                      <td className="num">{money(data.aging.d31_60)}</td>
-                      <td className="num">{money(data.aging.d60)}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-              <SwellText type="title" level={2}>
-                Wholesale orders
-              </SwellText>
-              <p>
-                This month <strong>{money(data.revenue.this_month)}</strong> · last month {money(data.revenue.last_month)}
-              </p>
-            </section>
-            <section className="stack">
-              <SwellText type="title" level={2}>
-                Most credit used
-              </SwellText>
+            <div className="stack" style={{ gap: 20 }}>
+              <Panel title="Owed on terms, by age" flush>
+                <Aging aging={data.aging} />
+              </Panel>
+              <Panel title="Wholesale orders">
+                <div className="facts">
+                  <div>
+                    <dt>This month</dt>
+                    <dd className="num" style={{ fontSize: 17, fontWeight: 600 }}>
+                      {money(data.revenue.this_month)}
+                    </dd>
+                    {change !== null && (
+                      <dd className="small muted">
+                        {change >= 0 ? "Up" : "Down"} {Math.abs(change)}% on last month
+                      </dd>
+                    )}
+                  </div>
+                  <div>
+                    <dt>Last month</dt>
+                    <dd className="num" style={{ fontSize: 17, fontWeight: 600 }}>
+                      {money(data.revenue.last_month)}
+                    </dd>
+                  </div>
+                </div>
+              </Panel>
+            </div>
+            <Panel title="Most credit used" flush>
               {data.top.length ? (
                 <div className="table-wrap">
                   <table className="data">
@@ -100,18 +123,18 @@ export default function OverviewPage() {
                             </a>
                           </td>
                           <td className="num">{money(c.credit_used)}</td>
-                          <td className="num">{c.credit_limit === null ? "No terms" : money(c.credit_limit)}</td>
+                          <td className="num">{c.credit_limit === null ? <span className="muted">No terms</span> : money(c.credit_limit)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                <p className="muted">No companies yet. They appear here when you approve applications.</p>
+                <Empty>No companies yet. They appear here when you approve applications.</Empty>
               )}
-              <p className="small muted">Updated {formatDate(new Date().toISOString())}. Credit used refreshes daily.</p>
-            </section>
+            </Panel>
           </div>
+          <p className="small muted">Updated {formatDate(new Date().toISOString())}. Credit used refreshes daily.</p>
         </>
       )}
     </Shell>

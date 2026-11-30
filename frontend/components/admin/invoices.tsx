@@ -1,7 +1,7 @@
 "use client";
 
 import { SwellButton } from "@swell/swell-ui/react";
-import { api, formatDate, Loading, money, Shell, Tabs, useApi, useNotice, useQueryState } from "./shared";
+import { api, Empty, formatDate, Loading, money, Shell, Stat, Tabs, useApi, useNotice, useQueryState } from "./shared";
 
 interface Row {
   id: string; number: string; invoice_number: string; company_id: string | null; company: string; owed: number; currency: string;
@@ -21,7 +21,7 @@ export default function InvoicesPage() {
       title="Invoices on terms"
       current="/invoices"
       actions={
-        <SwellButton variant="secondary" appearance="outline" onClick={() => (window.location.href = `/app-api/admin/invoices/export?${params}`)}>
+        <SwellButton size="small" variant="secondary" appearance="outline" href={`/app-api/admin/invoices/export?${params}`}>
           Export CSV
         </SwellButton>
       }
@@ -32,15 +32,20 @@ export default function InvoicesPage() {
         <Loading error={error} />
       ) : (
         <>
-          <p className="small">
-            Open {money(data.aging.total)} · not yet due {money(data.aging.current)} · 1–30 days late {money(data.aging.d1_30)} · 31–60 {money(data.aging.d31_60)} · over 60{" "}
-            {money(data.aging.d60)}
-          </p>
+          <div className="stats">
+            <Stat label="Open" value={money(data.aging.total)} />
+            <Stat label="Not yet due" value={money(data.aging.current)} />
+            <Stat label="1–30 days late" value={money(data.aging.d1_30)} warn={data.aging.d1_30 > 0} />
+            <Stat label="31–60 days late" value={money(data.aging.d31_60)} warn={data.aging.d31_60 > 0} />
+            <Stat label="61+ days late" value={money(data.aging.d60)} warn={data.aging.d60 > 0} />
+          </div>
           {!data.results.length ? (
-            <p className="muted">{overdue ? "Nothing overdue." : "No open invoices on terms."}</p>
+            <div className="table-wrap">
+              <Empty>{overdue ? "Nothing overdue." : "No open invoices on terms. Orders paid on terms appear here until they're paid."}</Empty>
+            </div>
           ) : (
             <div className="table-wrap">
-              <table className="data">
+              <table className="data wide">
                 <thead>
                   <tr>
                     <th>Invoice</th>
@@ -48,34 +53,47 @@ export default function InvoicesPage() {
                     <th>PO</th>
                     <th>Due</th>
                     <th className="num">Owed</th>
-                    <th>Reminded</th>
-                    <th />
+                    <th>Last reminder</th>
+                    <th>
+                      <span className="sr">Actions</span>
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
                   {data.results.map((r) => (
                     <tr key={r.id}>
-                      <td>
-                        {r.invoice_number}
-                        <div className="small muted">Order {r.number} · {formatDate(r.date_created)}</div>
+                      <td className="nowrap">
+                        <strong>{r.invoice_number}</strong>
+                        <span className="sub">
+                          Order {r.number} · {formatDate(r.date_created)}
+                        </span>
                       </td>
-                      <td>{r.company_id ? <a href={`/companies/${r.company_id}`}>{r.company}</a> : r.company}</td>
-                      <td>{r.po_number}</td>
                       <td>
+                        {r.company_id ? (
+                          <a className="rowlink" href={`/companies/${r.company_id}`}>
+                            {r.company}
+                          </a>
+                        ) : (
+                          r.company
+                        )}
+                      </td>
+                      <td className="nowrap">{r.po_number || <span className="muted">–</span>}</td>
+                      <td className="nowrap">
                         {formatDate(r.date_due)}
-                        {r.days_late > 0 && <div className="small warn">{r.days_late} days late</div>}
+                        {r.days_late > 0 && <span className="sub warn">{r.days_late === 1 ? "1 day late" : `${r.days_late} days late`}</span>}
                       </td>
                       <td className="num">{money(r.owed, r.currency)}</td>
-                      <td className="small">{r.reminder_sent ? REMINDED[r.reminder_sent] ?? r.reminder_sent : "–"}</td>
+                      <td className="nowrap">{r.reminder_sent ? REMINDED[r.reminder_sent] ?? r.reminder_sent : <span className="muted">–</span>}</td>
                       <td>
-                        <div className="row">
+                        <div className="row" style={{ flexWrap: "nowrap", justifyContent: "flex-end" }}>
                           {r.company_id && (
-                            <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => (window.location.href = `/companies/${r.company_id}`)}>
+                            <SwellButton size="xsmall" variant="secondary" appearance="outline" href={`/companies/${r.company_id}#pay`}>
                               Record payment
                             </SwellButton>
                           )}
                           <SwellButton
-                            size="small"
+                            size="xsmall"
+                            variant="secondary"
                             appearance="plain"
                             onClick={() =>
                               notice.run(async () => {

@@ -2,10 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { configure } from "@swell/swell-ui";
-import { SwellBadge, SwellButton, SwellSkeleton, SwellStatus, SwellText } from "@swell/swell-ui/react";
+import { SwellBadge, SwellButton, SwellInput, SwellSkeleton, SwellStatus, SwellTextarea } from "@swell/swell-ui/react";
 
-// The dashboard passes app pages no theme, so follow the system's light or dark mode
-configure({ theme: "system" });
+// The dashboard passes app pages no theme, so follow the system's light or dark mode. Labels sit above their fields,
+// so the kit's fields and the app's own date fields line up in one form.
+configure({ theme: "system", field: { label: { position: "above" } } });
 
 export async function api<T>(path: string, body?: unknown): Promise<T> {
   const res = await fetch(`/app-api/admin${path}`, {
@@ -49,7 +50,7 @@ const NAV = [
   { href: "/prices", label: "Group prices" },
 ];
 
-export function Shell({ title, current, actions, children }: { title: string; current: string; actions?: ReactNode; children: ReactNode }) {
+export function Shell({ title, current, actions, back, children }: { title: string; current: string; actions?: ReactNode; back?: { href: string; label: string }; children: ReactNode }) {
   return (
     <main className="page">
       <nav className="nav" aria-label="Wholesale Desk">
@@ -60,9 +61,14 @@ export function Shell({ title, current, actions, children }: { title: string; cu
         ))}
       </nav>
       <div className="page-head">
-        <SwellText type="title" level={1}>
-          {title}
-        </SwellText>
+        <div>
+          {back && (
+            <a className="crumb" href={back.href}>
+              ← {back.label}
+            </a>
+          )}
+          <h1>{title}</h1>
+        </div>
         {actions && <div className="row">{actions}</div>}
       </div>
       {children}
@@ -70,9 +76,50 @@ export function Shell({ title, current, actions, children }: { title: string; cu
   );
 }
 
-export function Loading({ error }: { error?: string }) {
+// Shown at once while a page or a panel loads
+export function Loading({ error, lines = 4 }: { error?: string; lines?: number }) {
   if (error) return <SwellStatus type="danger">{error}</SwellStatus>;
-  return <SwellSkeleton />;
+  return (
+    <div className="stack" aria-busy="true" aria-label="Loading">
+      {Array.from({ length: lines }, (_, i) => (
+        <SwellSkeleton key={i} style={{ width: `${[100, 92, 96, 70][i % 4]}%` }} />
+      ))}
+    </div>
+  );
+}
+
+// A titled box. `flush` drops the padding, for a table or a list of rows that runs edge to edge.
+export function Panel({ title, actions, flush, children }: { title: string; actions?: ReactNode; flush?: boolean; children: ReactNode }) {
+  return (
+    <section className="panel">
+      <div className="panel-head">
+        <h2>{title}</h2>
+        {actions && <div className="row">{actions}</div>}
+      </div>
+      <div className={flush ? "panel-body flush" : "panel-body"}>{children}</div>
+    </section>
+  );
+}
+
+export function Stat({ label, value, note, href, warn }: { label: string; value: ReactNode; note?: ReactNode; href?: string; warn?: boolean }) {
+  const inner = (
+    <>
+      <span className="label">{label}</span>
+      <span className={warn ? "value warn" : "value"}>{value}</span>
+      {note ? <span className="note">{note}</span> : null}
+    </>
+  );
+  return href ? (
+    <a className="stat" href={href}>
+      {inner}
+    </a>
+  ) : (
+    <div className="stat">{inner}</div>
+  );
+}
+
+export function Empty({ children }: { children: ReactNode }) {
+  return <p className="empty">{children}</p>;
 }
 
 export function money(amount: number | null | undefined, currency = "USD") {
@@ -133,13 +180,13 @@ export function Pager({ page, pages, onPage }: { page: number; pages: number; on
   if (pages <= 1) return null;
   return (
     <div className="row" role="navigation" aria-label="Pages">
-      <SwellButton size="small" appearance="outline" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+      <SwellButton size="xsmall" appearance="outline" variant="secondary" disabled={page <= 1} onClick={() => onPage(page - 1)}>
         Previous
       </SwellButton>
-      <span className="muted">
+      <span className="muted small">
         Page {page} of {pages}
       </span>
-      <SwellButton size="small" appearance="outline" variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>
+      <SwellButton size="xsmall" appearance="outline" variant="secondary" disabled={page >= pages} onClick={() => onPage(page + 1)}>
         Next
       </SwellButton>
     </div>
@@ -162,7 +209,7 @@ export function Tabs({ value, options, onChange, label }: { value: string; optio
           }}
         >
           {o.label}
-          {o.count !== undefined ? ` (${o.count})` : ""}
+          {o.count !== undefined ? <span className="count">{o.count}</span> : null}
         </a>
       ))}
     </div>
@@ -180,10 +227,8 @@ export function Dialog({ open, title, onClose, children }: { open: boolean; titl
   }, [open]);
   return (
     <dialog ref={ref} className="sheet" aria-label={title} onClose={onClose} onCancel={onClose}>
-      <div className="stack">
-        <SwellText type="title" level={2}>
-          {title}
-        </SwellText>
+      <div className="stack" style={{ gap: 16 }}>
+        <h2>{title}</h2>
         {children}
       </div>
     </dialog>
@@ -205,15 +250,25 @@ export function useQueryState() {
   return [params, update] as const;
 }
 
-// A labeled native input, for forms Swell UI's inputs don't cover (dates, numbers with steps)
-export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+type FieldProps = { label: string; value: string; onChange: (value: string) => void; hint?: string; placeholder?: string };
+const valueOf = (e: { currentTarget: unknown }) => (e.currentTarget as { value: string }).value;
+
+// The kit's text field at the size the admin pages use
+export function TextField({ label, value, onChange, hint, placeholder, type, min, max, step, inputmode }: FieldProps & { type?: "text" | "email" | "number" | "search"; min?: string; max?: string; step?: string; inputmode?: string }) {
+  return <SwellInput size="small" label={label} hint={hint} placeholder={placeholder} type={type} min={min} max={max} step={step} inputmode={inputmode} value={value} onInput={(e) => onChange(valueOf(e))} />;
+}
+
+export function TextArea({ label, value, onChange, hint, placeholder, rows = 3 }: FieldProps & { rows?: number }) {
+  return <SwellTextarea size="small" label={label} hint={hint} placeholder={placeholder} rows={rows} value={value} onInput={(e) => onChange(valueOf(e))} />;
+}
+
+// A date: the browser's own date field under the kit's label (Swell UI has no date field yet)
+export function DateField({ label, value, onChange, hint }: FieldProps) {
   return (
-    <label className="stack" style={{ gap: 4 }}>
-      <span className="small" style={{ fontWeight: 600 }}>
-        {label}
-      </span>
-      {children}
-      {hint && <span className="small muted">{hint}</span>}
+    <label className="field">
+      <span>{label}</span>
+      <input type="date" value={value} onChange={(e) => onChange(e.currentTarget.value)} />
+      {hint && <small>{hint}</small>}
     </label>
   );
 }

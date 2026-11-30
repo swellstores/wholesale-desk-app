@@ -1,0 +1,190 @@
+// Screenshots of the admin pages with stand-in data, for reviewing the UI without a store.
+//
+//   node scripts/admin-shots.mjs [--out /path/to/folder] [--only overview,company-pay] [--widths 1280] [--schemes light]
+//
+// Starts the frontend's dev server (frontend/, vite), opens each page in headless Chrome (playwright-core, found in
+// WAVE_NODE_MODULES or ../wave/node_modules) and answers every /app-api/admin/* call in the browser from the fixtures
+// below, so nothing reaches a store. Writes <shot>-<width>-<scheme>.png at 1280 and 390 wide, light and dark: every page,
+// its empty state, its dialogs, and the loading and error states. Exits 1 when a page throws or scrolls sideways.
+import { spawn } from 'node:child_process';
+import { existsSync, mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
+const arg = (name, dflt) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i > 0 ? process.argv[i + 1] : dflt;
+};
+const OUT = resolve(arg('out', join(ROOT, 'frontend/.shots')));
+const only = arg('only', '').split(',').filter(Boolean);
+const PORT = Number(arg('port', 4317));
+const mods = process.env.WAVE_NODE_MODULES || resolve(ROOT, '../wave/node_modules');
+const { chromium } = createRequire(join(mods, 'x.js'))('playwright-core');
+
+const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
+const COMPANY = {
+  id: 'd00000000000000000000001', name: 'Harbor Street Café', contact_email: 'maya@harborstreetcafe.com', group: 'trade', approved_at: day(-40), net_days: 30, credit_limit: 5000,
+  credit_used: 1240, terms_hold: false, reminders_paused: false, tax_exempt: true, terms_granted_at: day(-38), terms_granted_by: 'user:6735c0a1e1b2c3d4e5f60a01', notes: 'Two sites. Ships Tuesdays.',
+  certificate: { permit: 'SR-229104', states: 'OR, WA', expires: day(210) }, member_ids: ['a1', 'a2'],
+  log: [
+    { date: day(-3), user: 'user:6735c0a1e1b2c3d4e5f60a01', change: 'Credit limit: 2500 → 5000' },
+    { date: day(-38), user: 'user:6735c0a1e1b2c3d4e5f60a01', change: 'Net days: none → 30' },
+    { date: day(-38), user: 'user:6735c0a1e1b2c3d4e5f60a01', change: 'Credit limit: none → 2500' },
+  ],
+};
+const INVOICES = [
+  { id: 'o1', number: '1037', invoice_number: 'INV-1037', owed: 420, total: 420, currency: 'USD', date_due: day(-9), days_late: 9, po_number: 'PO-7702' },
+  { id: 'o2', number: '1042', invoice_number: 'INV-1042', owed: 820, total: 820, currency: 'USD', date_due: day(14), days_late: 0, po_number: 'PO-7781' },
+];
+const QUOTE = {
+  id: 'b1', number: 'Q-1006', status: 'requested', currency: 'USD', po_number: 'PO-7781', notes: 'Monthly order for two sites. Can you do better on the beans at 24+?', date_created: day(-1), total_requested: 900, total: null,
+  customer: { name: 'Maya Okafor', email: 'maya@harborstreetcafe.com' }, company_id: COMPANY.id,
+  items: [
+    { product_name: 'House espresso beans, 1 kg', sku: 'ESP-HOUSE-1K', quantity: 24, price: 21.5, price_quoted: null },
+    { product_name: 'Compostable cups, 12 oz', variant_name: 'Case of 1,000', sku: 'CUP-12-1000', quantity: 4, price: 96, price_quoted: null },
+  ],
+};
+const app = (i, company, status, extra = {}) => ({ id: `e${i}`, company, first_name: ['Maya', 'Jon', 'Priya', 'Sam'][i % 4], last_name: ['Okafor', 'Reyes', 'Shah', 'Lind'][i % 4], email: `buyer${i}@example.com`, business_type: ['Café', 'Grocer', 'Restaurant', 'Hotel'][i % 4], city: ['Portland', 'Seattle', 'Boise', 'Eugene'][i % 4], country: 'United States', status, date_created: day(-i - 1), ...extra });
+const API = {
+  '/overview': {
+    applications: { waiting: 3, oldest: { company: 'Pine & Rye Bakery', date: day(-4) } }, quotes: { to_price: 2 },
+    aging: { current: 3180, d1_30: 420, d31_60: 0, d60: 0, total: 3600, overdue: 420, overdue_count: 1 },
+    revenue: { this_month: 18420, last_month: 15310 },
+    top: [{ id: COMPANY.id, name: 'Harbor Street Café', credit_used: 1240, credit_limit: 5000 }, { id: 'd2', name: 'Pike Grocers', credit_used: 980, credit_limit: 2500 }, { id: 'd3', name: 'North Fork Hotel', credit_used: 0, credit_limit: null }],
+  },
+  '/applications': { results: [app(1, 'Pine & Rye Bakery', 'new', { permit: 'SR-1' }), app(2, 'Tidewater Grocers', 'new'), app(3, 'Alder Kitchen', 'new')], count: 3, page: 1, pages: 1, counts: { new: 3, approved: 12, declined: 2 } },
+  '/applications/e1': { application: { ...app(1, 'Pine & Rye Bakery', 'new', { permit: 'SR-1', permit_states: 'OR', permit_expires: day(300) }), phone: '+1 503 555 0142', website: 'pineandrye.example', tax_id: '93-1234567', message: 'We run two bakeries in Portland and want to carry your beans and cups.\nHappy to send references.' }, account: { date_created: day(-400), order_count: 3 }, orders: [] },
+  '/quotes': {
+    results: [
+      { id: 'b1', number: 'Q-1006', status: 'requested', customer: 'Maya Okafor', item_count: 2, total_requested: 900, total: null, currency: 'USD', po_number: 'PO-7781', date_created: day(-1) },
+      { id: 'b2', number: 'Q-1005', status: 'requested', customer: 'Jon Reyes', item_count: 6, total_requested: 2140, total: null, currency: 'USD', date_created: day(-2) },
+    ], count: 2, page: 1, pages: 1, counts: { requested: 2, quoted: 1, accepted: 1, ordered: 9, closed: 3 },
+  },
+  '/quotes/b1': { quote: QUOTE, company: { id: COMPANY.id, name: COMPANY.name, group: 'trade' } },
+  '/companies': {
+    results: [
+      { ...COMPANY, buyers: 2, overdue: 420, terms: { eligible: true } },
+      { id: 'd2', name: 'Pike Grocers', group: 'trade', net_days: 15, credit_limit: 2500, credit_used: 980, buyers: 1, overdue: 0, terms: { eligible: true } },
+      { id: 'd3', name: 'North Fork Hotel', group: 'trade', net_days: null, credit_limit: null, credit_used: 0, buyers: 3, overdue: 0, terms: { eligible: false } },
+      { id: 'd4', name: 'Alder Kitchen', group: 'distributor', net_days: 30, credit_limit: 10000, credit_used: 0, terms_hold: true, buyers: 1, overdue: 0, terms: { eligible: false } },
+    ], count: 4, page: 1, pages: 1,
+  },
+  [`/companies/${COMPANY.id}`]: {
+    company: COMPANY, terms: { eligible: true, netDays: 30, limit: 5000, hold: false, used: 1240, available: 3760 },
+    members: [{ id: 'a1', first_name: 'Maya', last_name: 'Okafor', email: 'maya@harborstreetcafe.com', role: 'admin' }, { id: 'a2', first_name: 'Theo', last_name: 'Blake', email: 'theo@harborstreetcafe.com', role: 'buyer' }],
+    invoices: INVOICES, quotes: [{ id: 'b1', number: 'Q-1006', status: 'requested', total: null, currency: 'USD', date_created: day(-1) }, { id: 'b9', number: 'Q-1001', status: 'ordered', total: 1190, currency: 'USD', date_created: day(-28) }],
+    defaults: { net_days: 30, terms_method: 'net_terms' },
+  },
+  '/invoices': {
+    results: [
+      { ...INVOICES[0], company_id: COMPANY.id, company: 'Harbor Street Café', date_created: day(-39), reminder_sent: 'overdue' },
+      { ...INVOICES[1], company_id: COMPANY.id, company: 'Harbor Street Café', date_created: day(-16), reminder_sent: null },
+      { id: 'o3', number: '1044', invoice_number: 'INV-1044', company_id: 'd2', company: 'Pike Grocers', owed: 980, currency: 'USD', date_created: day(-6), date_due: day(9), days_late: 0, po_number: null, reminder_sent: null },
+      { id: 'o4', number: '1045', invoice_number: 'INV-1045', company_id: 'd5', company: 'Tidewater Grocers', owed: 1380, currency: 'USD', date_created: day(-3), date_due: day(27), days_late: 0, po_number: 'TG-88', reminder_sent: null },
+    ],
+    aging: { current: 3180, d1_30: 420, d31_60: 0, d60: 0, total: 3600, overdue: 420 },
+  },
+  '/prices': {
+    results: [
+      { id: 'p1', name: 'Trade', group: 'trade', discount_percent: 20, status: 'applied', applied_count: 148, date_applied: day(-6) },
+      { id: 'p2', name: 'Distributor', group: 'distributor', discount_percent: 32, status: 'not_applied' },
+    ],
+  },
+};
+// A shot: a page, optionally with other stand-in data (`api`), a failing or slow API, and steps to run before the
+// picture (`act`), such as opening a dialog.
+const empty = { results: [], count: 0, page: 1, pages: 1 };
+const PAGES = [
+  { name: 'overview', path: '/' },
+  { name: 'overview-empty', path: '/', api: { '/overview': { applications: { waiting: 0, oldest: null }, quotes: { to_price: 0 }, aging: { current: 0, d1_30: 0, d31_60: 0, d60: 0, total: 0, overdue: 0, overdue_count: 0 }, revenue: { this_month: 0, last_month: 0 }, top: [] } } },
+  { name: 'overview-loading', path: '/', slow: true },
+  { name: 'overview-error', path: '/', fail: true },
+  { name: 'applications', path: '/applications' },
+  { name: 'applications-empty', path: '/applications', api: { '/applications': { ...empty, counts: { new: 0, approved: 0, declined: 0 } } } },
+  { name: 'applications-selected', path: '/applications', act: async (page) => { await page.locator('table.data tbody input[type=checkbox]').nth(0).check(); await page.locator('table.data tbody input[type=checkbox]').nth(1).check(); } },
+  { name: 'application-dialog', path: '/applications', act: async (page) => { await page.locator('table.data a.rowlink').first().click(); await page.waitForSelector('dialog[open] dl.facts'); } },
+  { name: 'application-decline', path: '/applications', act: async (page) => { await page.locator('table.data a.rowlink').first().click(); await page.waitForSelector('dialog[open] dl.facts'); await page.locator('dialog[open] swell-button', { hasText: 'Decline' }).click(); await page.waitForSelector('dialog[open] swell-textarea'); } },
+  { name: 'quotes', path: '/quotes' },
+  { name: 'quotes-empty', path: '/quotes', api: { '/quotes': { ...empty, counts: { requested: 0, quoted: 0, accepted: 0, ordered: 0, closed: 0 } } } },
+  { name: 'quote-new', path: '/quotes', act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-lookup'); await page.locator('dialog[open] swell-lookup input').pressSequentially('gro', { delay: 60 }); await page.waitForTimeout(500); } },
+  { name: 'quote-new-chosen', path: '/quotes', act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-lookup'); await page.locator('dialog[open] swell-lookup input').pressSequentially('gro', { delay: 60 }); await page.waitForTimeout(500); await page.locator('dialog[open] swell-lookup-option').first().click(); await page.locator('dialog[open] swell-textarea textarea').fill('ESP-HOUSE-1K 24\nCUP-12-1000 4'); } },
+  { name: 'quote', path: '/quotes/b1' },
+  { name: 'quote-sent', path: '/quotes/b1', api: { '/quotes/b1': { quote: { ...QUOTE, status: 'accepted', total: 852, reply: 'Happy to do $19.50 on the beans at 24 and up.', date_quoted: day(-1), date_expires: day(13), items: QUOTE.items.map((it, i) => ({ ...it, price_quoted: i ? 96 : 19.5 })) }, company: { id: COMPANY.id, name: COMPANY.name, group: 'trade' } } } },
+  { name: 'companies', path: '/companies' },
+  { name: 'companies-empty', path: '/companies', api: { '/companies': empty } },
+  { name: 'company', path: `/companies/${COMPANY.id}` },
+  { name: 'company-no-terms', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { company: { ...COMPANY, net_days: null, credit_limit: null, credit_used: 0, tax_exempt: false, certificate: null, terms_granted_at: null, notes: '', log: [] }, terms: { eligible: false, netDays: null, limit: null, hold: false, used: 0, available: null }, members: [{ id: 'a1', first_name: 'Maya', last_name: 'Okafor', email: 'maya@harborstreetcafe.com', role: 'admin' }], invoices: [], quotes: [], defaults: { net_days: 30, terms_method: null } } } },
+  { name: 'company-terms', path: `/companies/${COMPANY.id}`, act: async (page) => { await page.locator('swell-button', { hasText: 'Change terms' }).click(); await page.waitForSelector('dialog[open] swell-input'); } },
+  { name: 'company-pay', path: `/companies/${COMPANY.id}#pay`, act: async (page) => { await page.waitForSelector('dialog[open] .cell-input'); await page.locator('dialog[open] button.link').first().click(); } },
+  { name: 'invoices', path: '/invoices' },
+  { name: 'invoices-empty', path: '/invoices', api: { '/invoices': { results: [], aging: { current: 0, d1_30: 0, d31_60: 0, d60: 0, total: 0, overdue: 0 } } } },
+  { name: 'prices', path: '/prices' },
+  { name: 'prices-empty', path: '/prices', api: { '/prices': { results: [] } } },
+].filter((p) => !only.length || only.includes(p.name) || only.includes(p.name.split('-')[0]));
+const widths = arg('widths', '1280,390').split(',').map(Number);
+const schemes = arg('schemes', 'light,dark').split(',');
+
+mkdirSync(OUT, { recursive: true });
+const server = spawn('npx', ['vite', 'dev', '--port', String(PORT), '--strictPort'], { cwd: join(ROOT, 'frontend'), stdio: 'ignore', detached: true });
+const stop = () => { try { process.kill(-server.pid, 'SIGTERM'); } catch {} };
+process.on('exit', stop);
+const base = `http://localhost:${PORT}`;
+for (let i = 0; i < 120; i++) {
+  try { if ((await fetch(base)).ok) break; } catch {}
+  await new Promise((r) => setTimeout(r, 500));
+}
+const exe = process.env.CHROME_PATH || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'].find(existsSync);
+const browser = await chromium.launch({ headless: true, executablePath: exe });
+let failed = false;
+try {
+  for (const shot of PAGES) {
+    const { name, path } = shot;
+    for (const width of widths) {
+      for (const scheme of schemes) {
+        const context = await browser.newContext({ viewport: { width, height: width > 600 ? 900 : 844 }, colorScheme: scheme, deviceScaleFactor: width > 600 ? 1 : 2 });
+        await context.route('**/app-api/admin/**', async (route) => {
+          const url = new URL(route.request().url());
+          const key = url.pathname.replace('/app-api/admin', '');
+          if (shot.slow) return; // never answered: the page stays in its loading state
+          if (shot.fail) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: "Couldn't reach the store. Please try again." }) });
+          let body = shot.api?.[key] ?? API[key];
+          const search = url.searchParams.get('search')?.toLowerCase();
+          if (body?.results && search) body = { ...body, results: body.results.filter((r) => JSON.stringify(r).toLowerCase().includes(search)) };
+          return route.fulfill(body ? { status: 200, contentType: 'application/json', body: JSON.stringify(body) } : { status: 404, contentType: 'application/json', body: JSON.stringify({ error: `No stand-in data for ${key}` }) });
+        });
+        const page = await context.newPage();
+        const problems = [];
+        page.on('pageerror', (e) => problems.push(String(e).split('\n')[0]));
+        try {
+          await page.goto(`${base}${path}`, { waitUntil: shot.slow ? 'load' : 'networkidle', timeout: 60_000 });
+          await page.waitForSelector(shot.slow ? 'main.page swell-skeleton' : shot.fail ? 'main.page swell-status' : 'main.page table.data, main.page .stat, main.page .empty', { timeout: 30_000 });
+          await page.waitForTimeout(600);
+          if (shot.act) {
+            await shot.act(page);
+            await page.waitForTimeout(400);
+          }
+          // a page wider than its window scrolls sideways: a layout bug on a phone
+          const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+          if (overflow > 1) problems.push(`page is ${overflow}px wider than the window`);
+          await page.screenshot({ path: join(OUT, `${name}-${width}-${scheme}.png`), fullPage: !shot.act });
+          if (problems.length) {
+            failed = true;
+            console.error(`${name} ${width} ${scheme}: ${problems.join('; ')}`);
+          }
+        } catch (e) {
+          failed = true;
+          console.error(`${name} ${width} ${scheme}: ${String(e).split('\n')[0]}`);
+          await page.screenshot({ path: join(OUT, `FAILED-${name}-${width}-${scheme}.png`), fullPage: true }).catch(() => {});
+        }
+        await context.close();
+      }
+    }
+  }
+  console.log(`screenshots in ${OUT}`);
+} finally {
+  await browser.close();
+  stop();
+}
+process.exit(failed ? 1 : 0);
