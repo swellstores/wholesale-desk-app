@@ -33,7 +33,8 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
 
   const lines = await quoteItemsOf(req.swell, items);
   const notes = multiLine(call.input.notes, 2000);
-  const po = oneLine(call.input.po_number, 60);
+  // the PO typed with the request, else the one saved on the cart (its PO number box)
+  const po = oneLine(call.input.po_number, 60) || oneLine(isObj(cart.metadata) ? cart.metadata.po_number : '', 60);
   const quote = await swellPost(req.swell, QUOTES, {
     account_id: accountId,
     company_id: String(company.id),

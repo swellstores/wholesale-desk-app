@@ -96,6 +96,15 @@ describe('storefront-request-quote', () => {
   const call = (input: Rec = {}, extra: Rec = {}) => bridgeBody('action', 'request_quote', input, extra);
   const db = (carts: Rec[]) => ({ ...catalog(), ...buyerDb(), carts });
 
+  it('uses the PO number saved on the cart when the request has none', async () => {
+    const fake = fakeSwell({ settings: settingsWith(), db: db([cart({ metadata: { po_number: 'PO-CART-9' } })]) });
+    await requestQuote(requestFor(fake, call({ notes: '' }), { ...session, cart_id: ids.cart }));
+    expect(fake.db[QUOTES]![0]).toMatchObject({ po_number: 'PO-CART-9' });
+    const typed = fakeSwell({ settings: settingsWith(), db: db([cart({ metadata: { po_number: 'PO-CART-9' } })]) });
+    await requestQuote(requestFor(typed, call({ po_number: 'PO-TYPED-1' }), { ...session, cart_id: ids.cart }));
+    expect(typed.db[QUOTES]![0]).toMatchObject({ po_number: 'PO-TYPED-1' });
+  });
+
   it('copies the session\'s cart into a requested quote (names, SKUs, prices), and never changes the cart', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: db([cart()]) });
     const answer = await requestQuote(requestFor(fake, call({ notes: 'Monthly order\nfor two sites', po_number: ' PO-7781 ' }), { ...session, cart_id: ids.cart }));
