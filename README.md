@@ -31,6 +31,5 @@ cd frontend && npx vite build
 - `functions/` — hooks, the daily job and the storefront data and form routes. `functions/lib/` holds the shared logic.
 - `frontend/` — the managed frontend (Vinext, Swell UI): the admin pages, their API (`app/app-api/admin/*`) and the printable invoice (`app/invoice/[id]`, through the storefront's app proxy).
 - `components/` — the dashboard's component fields (Preact): the customer, order and product tabs.
-- `docs/plan-2.0.md` — the 2.0 plan.
 
 Every write from a function goes through `functions/lib/write.ts`: the functions runtime's Swell client sets `Content-Length` to the JSON's character count, which cuts any body with non-ASCII text short, so such bodies are sent with fetch, escaped to ASCII. The declaration test reads Wave's bridge reader from a Wave checkout beside this repo (`../wave`) when there is one.
