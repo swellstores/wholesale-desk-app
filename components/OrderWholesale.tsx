@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentProps } from '@swell/apps-sdk/components';
-import { Badge, Btn, call, date, Input, late, Loading, money, Root } from './shared';
+import { Badge, Btn, call, date, Input, late, Loading, money, Root } from './shared/wholesale';
 
 // The Wholesale card in an order's sidebar: its company, PO, quote, invoice and terms, what's owed and when it's
 // due, with Record payment and Send reminder.

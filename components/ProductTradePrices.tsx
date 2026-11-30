@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentProps } from '@swell/apps-sdk/components';
-import { Badge, call, Loading, money, Root, Stat } from './shared';
+import { Badge, call, Loading, money, Root, Stat } from './shared/wholesale';
 
 // The Trade prices tab on a product's page: its price for each customer group and quantity tier (from its own price
 // rules, as checkout prices it), its minimum and case size, and who can buy it.

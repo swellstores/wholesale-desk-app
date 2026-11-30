@@ -12,7 +12,7 @@
       "id": "company",
       "label": "Company",
       "type": "lookup",
-      "collection": "apps/wholesale_desk/companies",
+      "collection": "companies",
       "key": "company_id",
       "hint": "The company this customer orders for: its terms, credit and prices."
     },

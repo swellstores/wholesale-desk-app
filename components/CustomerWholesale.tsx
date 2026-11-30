@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentProps } from '@swell/apps-sdk/components';
-import { Badge, Btn, call, date, late, Loading, money, Root, Stat } from './shared';
+import { Badge, Btn, call, date, late, Loading, money, Root, Stat } from './shared/wholesale';
 
 // The Wholesale tab on a customer's page: their company, terms and credit, open invoices and quotes, with the main
 // actions; or their latest application. Full details are in Customers › Wholesale.

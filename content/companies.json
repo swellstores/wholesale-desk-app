@@ -68,7 +68,7 @@
     {
       "id": "certificate.file",
       "label": "Certificate",
-      "type": "file"
+      "type": "document"
     },
     {
       "id": "certificate.permit",
