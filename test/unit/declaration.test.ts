@@ -71,6 +71,9 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
     const [entry] = embeds.readAppEmbeds([{ app: 'wholesale_desk', name: swellJson.name, script: 'https://example.com/embed.js', ...rest }]);
     expect(warnings).toEqual([]);
     expect(entry.blocks.map((b: Rec) => b.id)).toEqual(['wholesale_application', 'payment_terms', 'wholesale_quotes']);
+    // one-click placement: terms, then quotes, after the account page's own section; the application has no place yet
+    const account = { page: 'account', after: 'account_view' };
+    expect(entry.blocks.map((b: Rec) => b.position)).toEqual([undefined, account, account]);
   });
 
   it('collection sources read fields their models have (plus id, date_created, date_updated)', () => {

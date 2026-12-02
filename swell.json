@@ -625,6 +625,10 @@
 						"account",
 						"content"
 					],
+					"position": {
+						"page": "account",
+						"after": "account_view"
+					},
 					"props": [
 						{
 							"id": "heading",
@@ -643,6 +647,10 @@
 						"account",
 						"content"
 					],
+					"position": {
+						"page": "account",
+						"after": "account_view"
+					},
 					"props": [
 						{
 							"id": "heading",
