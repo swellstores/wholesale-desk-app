@@ -349,6 +349,11 @@ tbody th{font-weight:600}
     root.adoptedStyleSheets = [sheet];
     const box = h('section', { class: 'wd', 'aria-label': label });
     root.replaceChildren(box);
+    // With nothing to show (a guest, a buyer who isn't approved, an empty cart) the block's element is hidden, so the
+    // storefront can drop the room around it.
+    const fit = () => { element.hidden = !box.firstChild; };
+    new MutationObserver(fit).observe(box, { childList: true });
+    fit();
     let on = true;
     return { root, box, alive: () => on, stop: () => { on = false; root.replaceChildren(); } };
   }
