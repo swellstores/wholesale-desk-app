@@ -63,7 +63,41 @@ const fill = async (page) => {
 };
 const submit = (page) => page.locator('#b button[type=submit]').first().click();
 
-// [name, block, page type, props, answers {'GET /path' | 'POST /path': body | [status, body] | 'never'}, width, act]
+const buyer = { ...customer, approved: true, company: 'Harbor Street Café' };
+const checked = {
+  entries: [
+    { field: 'sku_1', sku: 'ESP-HOUSE-1K', quantity: 4, name: 'House espresso beans, 1 kg', to: 6 },
+    { field: 'sku_2', sku: 'CUP-12-1000', quantity: 3, name: 'Compostable cups, 12 oz – Case of 1,000' },
+    { field: 'sku_3', sku: 'OAT-B-12', quantity: 10, problem: 'OAT-B-12 is out of stock' },
+  ],
+  errors: { sku_3: 'OAT-B-12 is out of stock.' },
+  lines: [{ product_id: 'p1', quantity: 6 }, { product_id: 'p2', quantity: 3 }],
+  preview: [{ name: 'House espresso beans, 1 kg', quantity: 6 }, { name: 'Compostable cups, 12 oz – Case of 1,000', quantity: 3 }],
+  rounded: ['ESP-HOUSE-1K 4 → 6 (minimum 6)'],
+};
+const allGood = { ...checked, entries: checked.entries.slice(0, 2), errors: {} };
+const pasted = {
+  entries: [
+    { field: 'lines', sku: 'ESP-HOUSE-1K', quantity: 24, name: 'House espresso beans, 1 kg' },
+    { field: 'lines', sku: 'CUP-12-1000', quantity: 4, name: 'Compostable cups, 12 oz – Case of 1,000' },
+    { field: 'lines', sku: 'LID-12', quantity: 4, name: 'Lids, 12 oz' },
+  ],
+  errors: { lines: 'Line 4: "TEA 9 boxes" use a SKU and a quantity.' },
+  lines: [{ product_id: 'p1', quantity: 24 }, { product_id: 'p2', quantity: 4 }, { product_id: 'p3', quantity: 4 }],
+  preview: [], rounded: [],
+};
+const fillRows = async (page, rows) => {
+  for (const [i, [sku, qty]] of rows.entries()) {
+    await page.locator(`#b input[name=sku_${i + 1}]`).fill(sku);
+    if (qty) await page.locator(`#b input[name=qty_${i + 1}]`).fill(qty);
+  }
+  await page.locator(`#b input[name=sku_${rows.length}]`).dispatchEvent('change');
+};
+const THREE = [['ESP-HOUSE-1K', '4'], ['CUP-12-1000', '3'], ['OAT-B-12', '10']];
+const cartState = { signed_in: true, approved: true, quotes: true, po_required: false, po_number: 'PO-7781' };
+
+// [name, block, page type, props, answers {'GET /path' | 'POST /path': body | [status, body] | 'never'}, width, act,
+//  context (merged into the mount context; cart: 'ok' gives the block a storefront cart that adds everything)]
 const SHOTS = [
   ['apply-guest', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 1100],
   ['apply-guest-phone', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 358],
@@ -105,6 +139,33 @@ const SHOTS = [
     'POST /quotes/accept': [422, { errors: { _form: 'Q-1004 expired on Nov 20. Ask us for a new quote.' } }],
   }, 900, async (page) => { await page.locator('#b button[aria-label="Accept quote Q-1004"]').click(); }],
   ['quotes-empty', 'wholesale_quotes', 'account', {}, { 'GET /quotes': { signed_in: true, results: [] } }, 900],
+  ['quotes-order-view', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 900, null, { page: { type: 'account', view: 'order' } }],
+  ['qo-guest', 'quick_order', 'content', {}, { 'GET /wholesale': guest }, 760],
+  ['qo-review', 'quick_order', 'content', {}, { 'GET /wholesale': { ...customer, application: { status: 'new' } } }, 760],
+  ['qo-not-buyer-account', 'quick_order', 'account', {}, { 'GET /wholesale': customer }, 760],
+  ['qo-form', 'quick_order', 'content', {}, { 'GET /wholesale': buyer }, 900],
+  ['qo-loading', 'quick_order', 'content', {}, { 'GET /wholesale': 'never' }, 900],
+  ['qo-checked', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 900, async (page) => { await fillRows(page, THREE); }],
+  ['qo-some', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 900, async (page) => { await fillRows(page, THREE); await submit(page); }],
+  ['qo-phone', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 358, async (page) => { await fillRows(page, THREE); await submit(page); }],
+  ['qo-paste', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': pasted }, 900, async (page) => {
+    await page.locator('#b summary').click();
+    await page.locator('#b textarea[name=lines]').fill('ESP-HOUSE-1K\t24\nCUP-12-1000\t4\nLID-12\t4\nTEA 9 boxes');
+    await page.locator('#b textarea[name=lines]').dispatchEvent('change');
+  }],
+  ['qo-empty', 'quick_order', 'content', {}, { 'GET /wholesale': buyer }, 900, async (page) => { await submit(page); }],
+  ['qo-added', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { cart: 'ok' }],
+  ['qo-page-body', 'quick_order', 'content', { text: '' }, { 'GET /wholesale': buyer }, 900, null, { page: { type: 'app', body: true } }],
+  ['pq', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 640],
+  ['pq-required', 'po_and_quote', 'cart', {}, { 'GET /cart': { ...cartState, po_required: true, po_number: '' } }, 640],
+  ['pq-open', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 640, async (page) => { await page.locator('#b button[aria-expanded]').click(); }],
+  ['pq-invalid', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 640, async (page) => {
+    await page.locator('#b input[name=po_number]').fill('PO@7781!');
+    await page.locator('#b form button[type=submit]').first().click();
+  }],
+  ['pq-no-quotes', 'po_and_quote', 'cart', {}, { 'GET /cart': { ...cartState, quotes: false, po_number: '' } }, 640],
+  ['pq-phone', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 358, async (page) => { await page.locator('#b button[aria-expanded]').click(); }],
+  ['pq-not-buyer', 'po_and_quote', 'cart', {}, { 'GET /cart': { signed_in: true, approved: false } }, 640],
 ];
 
 mkdirSync(OUT, { recursive: true });
@@ -112,7 +173,7 @@ const exe = process.env.CHROME_PATH || ['/Applications/Google Chrome.app/Content
 const browser = await chromium.launch({ headless: true, executablePath: exe });
 let failed = false;
 try {
-  for (const [name, block, pageType, props, answers, width, act] of SHOTS) {
+  for (const [name, block, pageType, props, answers, width, act, extra] of SHOTS) {
     if (ONLY && !name.startsWith(ONLY)) continue;
     for (const scheme of ['light', 'dark']) {
       const context = await browser.newContext({ viewport: { width: width + 48, height: 700 }, colorScheme: scheme, deviceScaleFactor: 2 });
@@ -135,14 +196,17 @@ try {
         });
       });
       await page.goto('http://shop.test/', { waitUntil: 'load' });
-      await page.evaluate(([block, props, pageType]) => {
+      await page.evaluate(([block, props, pageType, extra]) => {
         const entry = window.SwellAppBlocks.find((e) => e.app === 'wholesale_desk');
+        const { cart, ...more } = extra || {};
         entry.blocks[block].mount(document.getElementById('b'), {
           props, app: 'wholesale_desk', block,
           storefront: { storeId: 'store', storefrontId: 'sf', mode: 'live' },
           page: { type: pageType }, proxy: '/.swell/apps/wholesale_desk', publicKey: 'pk',
+          ...(cart === 'ok' ? { cart: { add: async () => ({ status: 'ok', count: 3, notice: null }), setPoNumber: async () => ({ status: 'ok', count: 3, notice: 'po_saved' }), open() {}, count: () => 3 } } : {}),
+          ...more,
         });
-      }, [block, props, pageType]);
+      }, [block, props, pageType, extra]);
       await page.waitForTimeout(400);
       if (act) {
         await act(page);

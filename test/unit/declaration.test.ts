@@ -70,10 +70,11 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
     expect(integrity).toBe('auto');
     const [entry] = embeds.readAppEmbeds([{ app: 'wholesale_desk', name: swellJson.name, script: 'https://example.com/embed.js', ...rest }]);
     expect(warnings).toEqual([]);
-    expect(entry.blocks.map((b: Rec) => b.id)).toEqual(['wholesale_application', 'payment_terms', 'wholesale_quotes']);
-    // one-click placement: terms, then quotes, after the account page's own section; the application has no place yet
+    expect(entry.blocks.map((b: Rec) => b.id)).toEqual(['wholesale_application', 'payment_terms', 'wholesale_quotes', 'quick_order', 'po_and_quote']);
+    // one-click placement: terms, quotes and quick order after the account page's own section, the PO number and quote
+    // request after the cart's summary; the application has no place yet
     const account = { page: 'account', after: 'account_view' };
-    expect(entry.blocks.map((b: Rec) => b.position)).toEqual([undefined, account, account]);
+    expect(entry.blocks.map((b: Rec) => b.position)).toEqual([undefined, account, account, account, { page: 'cart', after: 'cart_summary' }]);
   });
 
   it('collection sources read fields their models have (plus id, date_created, date_updated)', () => {
@@ -138,10 +139,10 @@ describe.skipIf(!loadHost)('end to end through the host\'s checks', () => {
     expect((await roundTrip('quick_order', { sku_2: 'NOPE', lines: 'NADA 2' }, quickOrder))?.errors).toEqual({ sku_2: 'NOPE isn\'t in the catalog.', lines: 'NADA isn\'t in the catalog.' });
   });
 
-  it('request_quote: a message and a redirect to /account', async () => {
+  it('request_quote: a message and a redirect to the buyer\'s quotes', async () => {
     const fake = store();
     const result = await roundTrip('request_quote', { notes: 'Monthly', po_number: 'PO-1' }, requestQuote, fake);
-    expect(result).toEqual({ cartAdd: [], message: { text: 'Quote Q-1002 requested. We\'ll email you when it\'s priced.', tone: 'success' }, redirect: null, reload: false, errors: null });
+    expect(result).toEqual({ cartAdd: [], message: { text: 'Quote Q-1002 requested. We\'ll email you when it\'s priced.', tone: 'success' }, redirect: '/wholesale/quotes', reload: false, errors: null });
   });
 
   it('accept_quote and decline_quote: a message and a reload', async () => {

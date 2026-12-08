@@ -4,6 +4,8 @@ import { formError, message, NOT_AVAILABLE, readCall, type ActionAnswer } from '
 import { isRefusal, signedInBuyer } from './lib/companies';
 import { cartItems, findShopperCart, quoteItemsOf, quoteTotals } from './lib/quotes';
 import { QUOTES, isObj, multiLine, oneLine } from './lib/util';
+
+const QUOTES_PAGE = '/wholesale/quotes'; // swell.json storefront.pages quotes
 import { swellPost } from './lib/write';
 
 export const config: SwellConfig = {
@@ -47,6 +49,6 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
   });
 
   const number = isObj(quote) && quote.number ? `Quote ${quote.number}` : 'Your quote';
-  // back to the cart, where the theme's quote request shows this in place of the form
-  return { message: message(`${number} requested. We'll email you when it's priced.`) };
+  // to the buyer's quotes (this app's account page), where the new quote shows as requested
+  return { message: message(`${number} requested. We'll email you when it's priced.`), redirect: QUOTES_PAGE };
 }

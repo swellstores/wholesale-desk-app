@@ -8,8 +8,10 @@
 import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
 import { submitApplication } from "../../functions/lib/apply";
 import type { ActionAnswer } from "../../functions/lib/bridge";
+import { cartState } from "../../functions/lib/cart-state";
 import { buyerFor, companyOfAccount, isRefusal, openTermsOrders, readAccount, termsData } from "../../functions/lib/companies";
 import { storeLocaleOf } from "../../functions/lib/money";
+import { checkQuickOrder } from "../../functions/lib/quick-order";
 import { acceptQuote, declineQuote } from "../../functions/lib/quote-actions";
 import { loadSettings } from "../../functions/lib/settings";
 import { fail } from "./swell";
@@ -93,4 +95,19 @@ export async function quoteAction(backend: SwellBackendAPI, context: SwellReques
   if (action === "accept") return acceptQuote(backend, buyer, input.quote);
   if (action === "decline") return declineQuote(backend, buyer, input.quote, input.reason);
   fail("Unknown action", 404);
+}
+
+// The quick order block's rows and pasted list, checked against the catalog for an approved buyer: each SKU's product
+// name or problem, and the lines that can be added. Nothing is added here: the storefront's cart does that.
+export async function quickOrderCheck(backend: SwellBackendAPI, context: SwellRequestContext, body: unknown) {
+  const buyer = await buyerFor(backend, context.accountId ?? null);
+  if (isRefusal(buyer)) return buyer;
+  return checkQuickOrder(backend, isObj(body) ? body : {});
+}
+
+// The cart block's state: whether the buyer may request quotes, whether terms orders need a PO, and the cart's PO.
+// The cart comes from the context's cart claim once the platform sends one (Swell-Context cart_id), never from the browser.
+export function cartOf(backend: SwellBackendAPI, context: SwellRequestContext) {
+  const cartId = (context as SwellRequestContext & { cartId?: string }).cartId ?? null;
+  return cartState(backend, context.accountId ?? null, cartId);
 }

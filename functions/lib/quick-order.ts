@@ -252,3 +252,37 @@ export function roundingText(r: Rounding): string {
   const why = r.inc > 0 && r.to % r.inc === 0 && (r.min <= 0 || r.to > r.min) ? `sold in cases of ${r.inc}` : `minimum ${r.min || r.inc}`;
   return `${r.sku} ${r.from} → ${r.to} (${why})`;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// The quick order block's check, before anything goes to the cart
+
+export interface CheckedEntry { field: string; sku: string; quantity: number; name?: string; to?: number; problem?: string }
+export interface QuickOrderCheck {
+  entries: CheckedEntry[]; // every SKU that could be read, with its product's name, or why it can't be added
+  errors: ActionErrors; // per field (`sku_N` or `lines`), as the quick_order action would refuse them
+  lines: CartLine[]; // what can be added, quantities rounded up
+  preview: { name: string; quantity: number }[]; // the same lines, named, for the cart's own display
+  rounded: string[];
+}
+
+// The rows and pasted lines checked against the catalog, without adding anything: the block shows each product's name
+// or problem as the buyer types, then sends only the lines that can be added
+export async function checkQuickOrder(swell: Pick<SwellAPI, 'get'>, input: Obj): Promise<QuickOrderCheck> {
+  const { entries, problems } = parseQuickOrder(input);
+  const resolved = await resolveSkus(swell, entries.map((e) => e.sku));
+  const found = cartLinesOf(entries, resolved);
+  const checked = entries.map((e): CheckedEntry => {
+    const r = resolved.get(e.key);
+    if (!r || 'problem' in r) return { field: e.field, sku: e.sku, quantity: e.quantity, problem: r && 'problem' in r ? r.problem : `${e.sku} isn't in the catalog` };
+    const to = roundQuantity(e.quantity, r.ok.min, r.ok.inc);
+    if (to > MAX_QTY) return { field: e.field, sku: e.sku, quantity: e.quantity, problem: `${e.sku}: its case size takes it over 9999` };
+    return { field: e.field, sku: e.sku, quantity: e.quantity, name: r.ok.name, ...(to !== e.quantity ? { to } : {}) };
+  });
+  return {
+    entries: checked,
+    errors: errorsOf([...problems, ...found.problems]),
+    lines: found.lines,
+    preview: checked.filter((e) => !e.problem).map((e) => ({ name: e.name as string, quantity: e.to ?? e.quantity })),
+    rounded: found.rounded.map(roundingText),
+  };
+}

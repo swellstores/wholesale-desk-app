@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { quoteTotals, quotedDates, becomesQuoted, isExpired } from '../../functions/lib/quotes';
 import quoteTotalsHook, { config as totalsConfig } from '../../functions/quote-totals';
 import { post as requestQuote } from '../../functions/storefront-request-quote';
+import { cartState } from '../../functions/lib/cart-state';
 import { post as acceptQuote } from '../../functions/storefront-accept-quote';
 import { post as declineQuote } from '../../functions/storefront-decline-quote';
 import orderCreated, { config as orderCreatedConfig } from '../../functions/order-created';
@@ -108,7 +109,7 @@ describe('storefront-request-quote', () => {
   it('copies the session\'s cart into a requested quote (names, SKUs, prices), and never changes the cart', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: db([cart()]) });
     const answer = await requestQuote(requestFor(fake, call({ notes: 'Monthly order\nfor two sites', po_number: ' PO-7781 ' }), { ...session, cart_id: ids.cart }));
-    expect(answer).toEqual({ message: { text: 'Quote Q-1001 requested. We\'ll email you when it\'s priced.', tone: 'success' } });
+    expect(answer).toEqual({ message: { text: 'Quote Q-1001 requested. We\'ll email you when it\'s priced.', tone: 'success' }, redirect: '/wholesale/quotes' });
     expect(fake.db[QUOTES]![0]).toMatchObject({
       number: 'Q-1001', account_id: ids.account, company_id: ids.company, status: 'requested', currency: 'USD', notes: 'Monthly order\nfor two sites', po_number: 'PO-7781',
       item_count: 2, total_requested: 900, total: null,
@@ -265,5 +266,40 @@ describe('order-created', () => {
     const fake = fakeSwell({ db: { [QUOTES]: [quote({ status: 'accepted', account_id: ids.other })] } });
     await orderCreated(requestFor(fake, order()));
     expect(fake.writes()).toEqual([]);
+  });
+});
+
+describe('the cart block\'s state', () => {
+  const db = (carts: Rec[], company: Rec = {}) => ({ ...catalog(), ...buyerDb({ company }), carts });
+
+  it('an approved buyer: quotes on, the PO the checkout asks for on terms, and the cart\'s PO number', async () => {
+    const fake = fakeSwell({ settings: settingsWith({ terms: { po_required: true } }), db: db([cart({ metadata: { po_number: 'PO-CART-9' } })]) });
+    expect(await cartState(fake.swell, ids.account, ids.cart)).toEqual({ signed_in: true, approved: true, quotes: true, po_required: true, po_number: 'PO-CART-9' });
+    expect(fake.writes()).toEqual([]);
+  });
+
+  it('without the platform\'s cart: the account\'s latest open cart with items; none gives an empty PO', async () => {
+    const fake = fakeSwell({ settings: settingsWith(), db: db([
+      cart({ id: 'c0000000000000000000000d', metadata: { po_number: 'OLDER' }, date_updated: '2026-11-11T00:00:00.000Z' }),
+      cart({ id: 'c0000000000000000000000e', metadata: { po_number: 'NEWER' }, date_updated: '2026-11-12T00:00:00.000Z' }),
+      cart({ id: 'c0000000000000000000000f', account_id: ids.other, metadata: { po_number: 'THEIRS' }, date_updated: '2026-11-13T00:00:00.000Z' }),
+    ]) });
+    expect(await cartState(fake.swell, ids.account, null)).toMatchObject({ po_number: 'NEWER', po_required: false });
+    // another account's cart named by the platform is never used for this buyer
+    expect(await cartState(fake.swell, ids.account, 'c0000000000000000000000f')).toMatchObject({ po_number: 'NEWER' });
+    expect(await cartState(fakeSwell({ settings: settingsWith(), db: db([]) }).swell, ids.account, null)).toMatchObject({ po_number: '' });
+  });
+
+  it('a PO is asked for only with payment terms; quotes follow the setting', async () => {
+    const fake = fakeSwell({ settings: settingsWith({ terms: { po_required: true }, quotes: { quotes_enabled: false } }), db: db([], { net_days: 0 }) });
+    expect(await cartState(fake.swell, ids.account, null)).toMatchObject({ quotes: false, po_required: false });
+  });
+
+  it('a guest and a customer who isn\'t an approved buyer get nothing else', async () => {
+    const fake = fakeSwell({ settings: settingsWith(), db: db([cart()]) });
+    expect(await cartState(fake.swell, null, null)).toEqual({ signed_in: false, approved: false });
+    fake.db.accounts![0]!.$app = {};
+    expect(await cartState(fake.swell, ids.account, ids.cart)).toEqual({ signed_in: true, approved: false });
+    expect(fake.reads('/carts')).toHaveLength(0);
   });
 });

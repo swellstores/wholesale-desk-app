@@ -4,10 +4,19 @@
 //   "You're approved" for an approved buyer.
 // - payment_terms: the signed-in buyer's terms, credit, open invoices (signed links) and How to pay.
 // - wholesale_quotes: the signed-in customer's quotes, with Accept and Decline.
+// - quick_order: rows of SKU and quantity and a pasted list, checked against the catalog as the buyer types, then added
+//   to the cart.
+// - po_and_quote: on the cart, the PO number for the order and a quote request for the cart.
 // Everything renders into the block's own shadow root in the theme's colors and fonts (--swell-* properties), and talks
 // only to this app through the storefront's app proxy (context.proxy), which tells the app who is signed in. Blocks for
 // buyers render nothing for anyone else. The words are in WORDS, in English: app blocks don't get the storefront's
 // Store text yet.
+//
+// What goes to the shopper's cart goes through the storefront itself, never the app: context.cart where the storefront
+// offers it, else a plain form post to the app's action (quick_order, request_quote) or to the storefront's /cart/po,
+// which loads the next page with the storefront's own message. Newer storefronts also say which account view a block
+// is on (context.page.view: the buyer blocks show on the overview only) and when a block is a page's body
+// (context.page.body: its heading is the page's h1). Each is used only when present.
 (() => {
   'use strict';
 
@@ -114,6 +123,51 @@
     terms_view_invoice: 'View invoice {number}',
     terms_none_open: 'No open invoices.',
     terms_how_to_pay: 'How to pay',
+
+    qo_title: 'Quick order',
+    qo_text: 'Enter SKUs and quantities, or paste a list from a spreadsheet.',
+    qo_sku: 'SKU',
+    qo_qty: 'Quantity',
+    qo_sku_row: 'SKU, row {n}',
+    qo_qty_row: 'Quantity, row {n}',
+    qo_add_row: 'Add a row',
+    qo_paste: 'Paste a list',
+    qo_paste_label: 'SKUs and quantities',
+    qo_paste_hint: 'One SKU and quantity a line, like CUP-12 24. Columns copied from a spreadsheet work too.',
+    qo_found: '{count} found',
+    qo_rounded: 'rounded up to {to}',
+    qo_rounded_list: 'Rounded up: {list}.',
+    qo_looking: 'Looking up…',
+    qo_submit: 'Add to cart',
+    qo_checking: 'Checking…',
+    qo_adding: 'Adding…',
+    qo_empty: 'Enter at least one SKU.',
+    qo_none: "None of these can be added. Each line says why.",
+    qo_some: "Some lines can't be added. Each one says why.",
+    qo_add_rest: 'Add the other {count}',
+    qo_line: '{count} line',
+    qo_lines: '{count} lines',
+    qo_added: 'Added {lines} to your cart.',
+    qo_added_some: "Some items couldn't be added to your cart.",
+    qo_added_none: "The items couldn't be added to your cart.",
+    qo_guest: 'Sign in to your wholesale account to order by SKU.',
+    qo_review: "Your wholesale application is under review. Quick order opens once you're approved.",
+    qo_not_buyer: 'Quick order is for approved wholesale buyers.',
+
+    po_label: 'PO number',
+    po_hint: 'Shows on your order and invoice.',
+    po_required_hint: 'Required to pay on terms. Shows on your order and invoice.',
+    po_save: 'Save',
+    po_saving: 'Saving…',
+    po_saved: 'Saved',
+    po_invalid: 'Use letters, digits, spaces and - _ / # . only.',
+    rq_text: 'Need a price for a large order?',
+    rq_open: 'Request a quote',
+    rq_notes: 'Notes for us (optional)',
+    rq_note: "We'll price your cart and email you. Your cart stays as it is.",
+    rq_send: 'Send quote request',
+    rq_sending: 'Sending…',
+    rq_cancel: 'Cancel',
   };
 
   const t = (key, vars) => {
@@ -227,6 +281,25 @@ tbody th{font-weight:600}
 .decline{display:grid;gap:10px;padding:14px;border:1px solid var(--wd-line);border-radius:var(--wd-radius);background:var(--wd-surface)}
 .sku{display:block;font-size:.8125em;font-weight:400;color:var(--wd-muted)}
 .status:empty{display:none}
+.btn.small{min-height:36px;padding:6px 12px;font-size:.9375em}
+/* quick order */
+.qo-head,.qo-row{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:6px 12px;align-items:start}
+.qo-head span{font-size:.8125em;font-weight:600;color:var(--wd-muted)}
+.qo-rows{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.qo-row .found{grid-column:1/-1}
+@container (max-width:420px){.qo-head,.qo-row{grid-template-columns:minmax(0,1fr) 5.5em}}
+.found{display:flex;gap:6px;align-items:flex-start;font-size:.8125em;color:var(--wd-muted);overflow-wrap:anywhere}
+.found .icon{width:16px;height:16px;margin-top:2px;color:var(--wd-green)}
+.found.bad{color:var(--wd-red);font-weight:600}
+.found:empty{display:none}
+/* PO number and quote */
+.tools{display:grid;gap:var(--wd-gap);max-width:640px}
+.inline{display:flex;gap:8px;align-items:stretch}
+.inline input{flex:1;min-width:0}
+.label-row{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.saved{display:inline-flex;align-items:center;gap:4px;font-size:.8125em;font-weight:600;color:var(--wd-green)}
+.saved .icon{width:16px;height:16px}
+.rq{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding-top:var(--wd-gap);border-top:1px solid var(--wd-line)}
 `;
 
   let sheet = null;
@@ -281,9 +354,12 @@ tbody th{font-weight:600}
   }
 
   // Calls the app. Resolves with its JSON answer; a refusal (422 with errors) resolves too. Anything else rejects with
-  // words a shopper can read.
-  async function call(proxy, path, body) {
+  // words a shopper can read. The page's language goes as Accept-Language once the storefront says it.
+  async function call(context, path, body) {
+    const proxy = context.proxy;
     const init = { headers: { accept: 'application/json' }, credentials: 'same-origin' };
+    const lang = context.storefront && context.storefront.locale;
+    if (typeof lang === 'string' && /^[A-Za-z0-9-]{2,35}$/.test(lang)) init.headers['accept-language'] = lang;
     if (body !== undefined) {
       init.method = 'POST';
       init.headers['content-type'] = 'application/json';
@@ -336,16 +412,39 @@ tbody th{font-weight:600}
   const on = (props, key) => props[key] !== false;
   let uid = 0;
 
+  // A path on this storefront, under the page's language once the storefront offers context.href
+  const hrefOf = (context, path) => (typeof context.href === 'function' ? context.href(path) : path);
+  const signInHref = (context) => `${hrefOf(context, '/account/login')}?return=${encodeURIComponent(location.pathname)}`;
+  // The page's h1 when the block is the page's body, else the block's h2
+  const headingTag = (context) => (context.page && context.page.body === true ? 'h1' : 'h2');
+  const inAccount = (context) => Boolean(context.page && context.page.type === 'account');
+  // Buyer blocks on account pages: the overview only, once the storefront says which view this is
+  const accountOverview = (context) => !inAccount(context) || !context.page.view || context.page.view === 'overview';
+  // The storefront's own cart for this block, when it offers one (not in editor frames)
+  const cartOf = (context) => (context.cart && typeof context.cart === 'object' ? context.cart : null);
+  const ACTIONS = '/__site/actions/wholesale_desk';
+  const invalid = (el, on) => (on ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid'));
+  // A form that posts to this app's action (or the storefront's own route) and loads the next page with its message
+  function postForm(box, action, fields) {
+    const f = h('form', { method: 'post', action, hidden: true });
+    for (const [name, value] of Object.entries(fields)) {
+      const field = h('textarea', { name }); // a textarea keeps a list's line breaks
+      field.value = value;
+      f.append(field);
+    }
+    box.append(f);
+    HTMLFormElement.prototype.submit.call(f);
+  }
+
   // ---------- Account application ----------
 
   function mountApplication(element, context) {
     const { box, alive, stop } = setup(element, t('apply_title'));
     const props = context.props || {};
-    const inAccount = context.page && context.page.type === 'account';
 
     function load() {
       loading(box);
-      call(context.proxy, '/wholesale').then(
+      call(context, '/wholesale').then(
         (state) => alive() && render(state),
         (err) => alive() && failed(box, err, load),
       );
@@ -358,7 +457,7 @@ tbody th{font-weight:600}
           h('ol', { class: 'steps-list' }, WORDS.apply_steps.map(([title, line], i) => h('li', null, h('div', null, h('strong', null, title), h('span', null, signedIn && i === 1 ? t('apply_step_email_signed_in') : line))))))
         : null;
       box.replaceChildren(h('div', { class: steps ? 'apply steps' : 'apply' },
-        h('div', { class: 'card' }, h('h2', null, text(props, 'heading', t('apply_title'))), body), steps));
+        h('div', { class: 'card' }, h(headingTag(context), null, text(props, 'heading', t('apply_title'))), body), steps));
     }
 
     const stateBox = (name, title, line, extra) => h('div', { class: 'state', role: 'status' }, h('h3', null, icon(name), title), line ? h('p', null, line) : null, extra);
@@ -367,8 +466,8 @@ tbody th{font-weight:600}
       if (state.approved) {
         card(stateBox('check', t('apply_approved_title'), t('apply_approved_text'),
           h('div', { class: 'btns' },
-            h('a', { class: 'btn', href: '/' }, t('apply_shop')),
-            inAccount ? null : h('a', { class: 'btn secondary', href: '/account' }, t('apply_account')))));
+            h('a', { class: 'btn', href: hrefOf(context, '/') }, t('apply_shop')),
+            inAccount(context) ? null : h('a', { class: 'btn secondary', href: hrefOf(context, '/account') }, t('apply_account')))));
       } else if (state.application && state.application.status === 'new') {
         card(stateBox('clock', t('apply_review_title'), t('apply_review_text', { time: state.review_time || 'soon' })));
       } else {
@@ -433,7 +532,7 @@ tbody th{font-weight:600}
         h('label', { class: 'trap', 'aria-hidden': 'true' }, t('apply_trap'), h('input', { type: 'text', name: 'nickname', tabindex: '-1', autocomplete: 'off' })),
         h('div', { class: 'btns' },
           button,
-          state.signed_in ? null : h('p', { class: 'small muted' }, `${t('apply_signin')} `, h('a', { href: '/account/login' }, t('sign_in')))),
+          state.signed_in ? null : h('p', { class: 'small muted' }, `${t('apply_signin')} `, h('a', { href: signInHref(context) }, t('sign_in')))),
         h('p', { class: 'small muted' }, t('apply_privacy')));
 
       function clear() {
@@ -474,7 +573,7 @@ tbody th{font-weight:600}
         button.disabled = true;
         button.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('apply_sending'));
         try {
-          const answer = await call(context.proxy, '/apply', Object.fromEntries(new FormData(f)));
+          const answer = await call(context, '/apply', Object.fromEntries(new FormData(f)));
           if (!alive()) return;
           if (answer.errors) refused(answer.errors);
           else {
@@ -502,12 +601,13 @@ tbody th{font-weight:600}
 
   function mountTerms(element, context) {
     const { box, alive, stop } = setup(element, t('terms_title'));
+    if (!accountOverview(context)) return stop;
     const props = context.props || {};
     const locale = localeOf(context);
 
     function load() {
       loading(box);
-      call(context.proxy, '/terms').then(
+      call(context, '/terms').then(
         (v) => alive() && render(v),
         (err) => alive() && failed(box, err, load),
       );
@@ -553,7 +653,7 @@ tbody th{font-weight:600}
                   h('th', { scope: 'col' }, t('terms_invoice')), h('th', { scope: 'col' }, t('terms_due')), h('th', { scope: 'col', class: 'num' }, t('terms_amount')))),
                 h('tbody', null, invoices.map((o) => {
                   const name = o.invoice_number || o.number;
-                  const href = safeUrl(o.invoice_url) || (o.number ? `/account/orders/${encodeURIComponent(o.number)}` : null);
+                  const href = safeUrl(o.invoice_url) || (o.number ? hrefOf(context, `/account/orders/${encodeURIComponent(o.number)}`) : null);
                   return h('tr', null,
                     h('th', { scope: 'row', class: 'inv' }, href ? h('a', { href, target: o.invoice_url ? '_blank' : null, rel: 'noopener', 'aria-label': t('terms_view_invoice', { number: name }) }, name) : name),
                     h('td', null, h('span', { class: 'due' }, date(o.date_due, locale, true), o.overdue ? h('span', { class: 'late' }, t('terms_overdue')) : null)),
@@ -575,13 +675,14 @@ tbody th{font-weight:600}
 
   function mountQuotes(element, context) {
     const { box, alive, stop } = setup(element, t('quotes_title'));
+    if (!accountOverview(context)) return stop;
     const props = context.props || {};
     const locale = localeOf(context);
     let flash = null; // the app's last answer, kept above the list after it reloads
 
     function load(quiet) {
       if (!quiet) loading(box);
-      return call(context.proxy, '/quotes').then(
+      return call(context, '/quotes').then(
         (v) => alive() && render(v),
         (err) => alive() && failed(box, err, () => load()),
       );
@@ -592,7 +693,7 @@ tbody th{font-weight:600}
       button.disabled = true;
       button.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), busyText);
       try {
-        const answer = await call(context.proxy, path, body);
+        const answer = await call(context, path, body);
         if (!alive()) return;
         flash = answer.errors
           ? { tone: 'error', text: answer.errors._form || Object.values(answer.errors)[0] || t('failed') }
@@ -653,7 +754,7 @@ tbody th{font-weight:600}
       } else if (checkout) {
         acts = [h('div', { class: 'btns' }, h('a', { class: 'btn', href: checkout }, t('quote_checkout'))), h('p', { class: 'small muted' }, t('quote_checkout_note'))];
       } else if (q.status === 'ordered' && q.order_number) {
-        acts = h('a', { href: `/account/orders/${encodeURIComponent(q.order_number)}` }, t('quote_order', { number: q.order_number }));
+        acts = h('a', { href: hrefOf(context, `/account/orders/${encodeURIComponent(q.order_number)}`) }, t('quote_order', { number: q.order_number }));
       }
 
       return h('li', { class: 'quote' },
@@ -699,12 +800,364 @@ tbody th{font-weight:600}
     return stop;
   }
 
+  // ---------- Quick order ----------
+
+  const ROWS = 5; // rows shown at first; up to MAX_ROWS (swell.json quick_order fields sku_1 … sku_10)
+  const MAX_ROWS = 10;
+  const SKU_RE = /^[A-Za-z0-9][A-Za-z0-9._\-/#+]{0,63}$/;
+
+  function mountQuickOrder(element, context) {
+    const { box, alive, stop } = setup(element, t('qo_title'));
+    if (!accountOverview(context)) return stop;
+    const props = context.props || {};
+
+    function load() {
+      loading(box);
+      call(context, '/wholesale').then(
+        (state) => alive() && render(state),
+        (err) => alive() && failed(box, err, load),
+      );
+    }
+
+    const card = (...body) => box.replaceChildren(h('div', { class: 'card' },
+      h(headingTag(context), null, text(props, 'heading', t('qo_title'))), ...body));
+
+    function render(state) {
+      if (state.approved) return form();
+      // on account pages the block is for buyers only; elsewhere it says why there is no form
+      if (inAccount(context)) return box.replaceChildren();
+      if (!state.signed_in) {
+        return card(h('p', { class: 'lead' }, t('qo_guest')), h('div', { class: 'btns' }, h('a', { class: 'btn', href: signInHref(context) }, t('sign_in'))));
+      }
+      const pending = state.application && state.application.status === 'new';
+      card(h('p', { class: 'lead' }, t(pending ? 'qo_review' : 'qo_not_buyer')));
+    }
+
+    function form() {
+      const rows = [];
+      const list = h('ol', { class: 'qo-rows' });
+      const note = h('div', { class: 'note', role: 'alert', tabindex: '-1', hidden: true });
+      const linesId = `wd${++uid}-lines`;
+      const lines = h('textarea', { id: linesId, name: 'lines', rows: 6, maxlength: 20000, spellcheck: 'false', 'aria-describedby': `${linesId}-hint` });
+      const linesFound = h('p', { class: 'found', id: `${linesId}-found`, 'aria-live': 'polite' });
+      const linesErr = h('p', { class: 'found bad', id: `${linesId}-err`, 'aria-live': 'polite' });
+      const paste = h('details', { class: 'more' },
+        h('summary', null, t('qo_paste'), icon('chevron')),
+        h('div', { class: 'field', style: 'margin-top:12px' },
+          h('label', { for: linesId }, t('qo_paste_label')),
+          lines,
+          h('span', { id: `${linesId}-hint`, class: 'hint' }, t('qo_paste_hint')),
+          linesFound, linesErr));
+      const more = h('button', { type: 'button', class: 'btn secondary small' }, t('qo_add_row'));
+      const submit = h('button', { type: 'submit', class: 'btn' }, t('qo_submit'));
+      const f = h('form', { novalidate: true },
+        note,
+        h('div', { class: 'qo-head', 'aria-hidden': 'true' }, h('span', null, t('qo_sku')), h('span', null, t('qo_qty'))),
+        list,
+        h('div', { class: 'btns' }, more),
+        paste,
+        h('div', { class: 'btns' }, submit));
+
+      function addRow() {
+        const n = rows.length + 1;
+        const id = `wd${++uid}-r${n}`;
+        const sku = h('input', { id: `${id}-sku`, name: `sku_${n}`, maxlength: 64, autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false', 'aria-label': t('qo_sku_row', { n }), 'aria-describedby': `${id}-found` });
+        const qty = h('input', { id: `${id}-qty`, name: `qty_${n}`, type: 'number', min: 1, max: 9999, step: 1, inputmode: 'numeric', placeholder: '1', 'aria-label': t('qo_qty_row', { n }) });
+        const found = h('p', { class: 'found', id: `${id}-found`, 'aria-live': 'polite' });
+        // a spreadsheet pasted into a SKU box goes to the pasted list, which reads every line
+        sku.addEventListener('paste', (event) => {
+          const pasted = event.clipboardData && event.clipboardData.getData('text');
+          if (!pasted || !/[\n\t]/.test(pasted.trim())) return;
+          event.preventDefault();
+          paste.open = true;
+          lines.value = `${lines.value.trim() ? `${lines.value.trimEnd()}\n` : ''}${pasted.trim()}`;
+          lines.focus();
+          changed([]);
+        });
+        sku.addEventListener('change', () => changed([rows.indexOf(row)]));
+        qty.addEventListener('change', () => sku.value.trim() && changed([rows.indexOf(row)]));
+        const row = { sku, qty, found };
+        rows.push(row);
+        list.append(h('li', { class: 'qo-row' }, sku, qty, found));
+        more.hidden = rows.length >= MAX_ROWS;
+        return row;
+      }
+      for (let i = 0; i < ROWS; i++) addRow();
+      more.addEventListener('click', () => addRow().sku.focus());
+      lines.addEventListener('change', () => changed([]));
+
+      const input = () => {
+        const out = { lines: lines.value };
+        rows.forEach((r, i) => {
+          out[`sku_${i + 1}`] = r.sku.value.trim();
+          out[`qty_${i + 1}`] = r.qty.value.trim();
+        });
+        return out;
+      };
+      const hasAny = () => rows.some((r) => r.sku.value.trim()) || lines.value.trim() !== '';
+
+      // Shows the app's check: each row's product (and any rounding up to a case size) or why it can't be added
+      function show(check) {
+        const errors = check.errors || {};
+        const entries = Array.isArray(check.entries) ? check.entries : [];
+        rows.forEach((r, i) => {
+          const field = `sku_${i + 1}`;
+          const entry = entries.find((e) => e && e.field === field);
+          const error = errors[field];
+          invalid(r.sku, Boolean(error));
+          if (error) r.found.replaceChildren(error);
+          else if (entry && entry.name) {
+            r.found.replaceChildren(icon('check'), h('span', null, [entry.name, entry.to ? t('qo_rounded', { to: entry.to }) : ''].filter(Boolean).join(' · ')));
+          } else r.found.replaceChildren();
+          r.found.classList.toggle('bad', Boolean(error));
+        });
+        const fromList = entries.filter((e) => e && e.field === 'lines' && !e.problem).length;
+        invalid(lines, Boolean(errors.lines));
+        linesFound.replaceChildren(...(fromList ? [icon('check'), h('span', null, t('qo_found', { count: fromList }))] : []));
+        linesErr.replaceChildren(errors.lines || '');
+        lines.setAttribute('aria-describedby', `${linesId}-hint ${linesId}-found ${linesId}-err`);
+      }
+
+      // Looks up what changed a moment after the buyer leaves a box; a later lookup replaces an earlier one
+      let seq = 0;
+      let timer = null;
+      function changed(indexes) {
+        for (const i of indexes) {
+          const r = rows[i];
+          if (!r) continue;
+          const sku = r.sku.value.trim();
+          r.found.classList.remove('bad');
+          r.sku.removeAttribute('aria-invalid');
+          r.found.replaceChildren(sku && SKU_RE.test(sku) ? t('qo_looking') : '');
+        }
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          if (!hasAny()) return show({});
+          const mine = ++seq;
+          call(context, '/quick-order', input()).then((check) => {
+            if (alive() && mine === seq && Array.isArray(check.entries)) show(check);
+          }, () => {
+            // a failed lookup leaves the rows as typed: Add to cart checks again
+            if (alive() && mine === seq) rows.forEach((r) => r.found.textContent === t('qo_looking') && r.found.replaceChildren());
+          });
+        }, 250);
+      }
+
+      function say(tone, message, extra) {
+        note.className = `note ${tone}`;
+        note.replaceChildren(h('p', null, message), extra || '');
+        note.hidden = false;
+        note.focus();
+      }
+      function busy(on, label) {
+        submit.disabled = on;
+        submit.replaceChildren(...(on ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), label] : [t('qo_submit')]));
+      }
+      const count = (n) => t(n === 1 ? 'qo_line' : 'qo_lines', { count: n });
+
+      // Adds what can be added: through the storefront's cart when it offers one, else the app's action
+      async function add(check) {
+        const good = check.entries.filter((e) => !e.problem);
+        const cart = cartOf(context);
+        if (cart && typeof cart.add === 'function') {
+          busy(true, t('qo_adding'));
+          let result = null;
+          try {
+            result = await cart.add(check.lines, { preview: check.preview });
+          } catch {
+            result = null;
+          }
+          if (!alive()) return;
+          busy(false);
+          const status = result && result.status;
+          if (status === 'ok') {
+            rows.forEach((r) => { r.sku.value = ''; r.qty.value = ''; r.found.replaceChildren(); });
+            lines.value = '';
+            show({});
+            const rounded = Array.isArray(check.rounded) && check.rounded.length ? ` ${t('qo_rounded_list', { list: check.rounded.join('; ') })}` : '';
+            say('success', `${t('qo_added', { lines: count(check.lines.length) })}${rounded}`);
+          } else say('error', t(status === 'partial' ? 'qo_added_some' : 'qo_added_none'));
+          return;
+        }
+        // the action adds the lines and the next page shows its message; only the lines that can be added are sent
+        busy(true, t('qo_adding'));
+        postForm(box, `${ACTIONS}/quick_order`, { lines: good.map((e) => `${e.sku}\t${e.quantity}`).join('\n'), _return: location.pathname });
+      }
+
+      let working = false;
+      f.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (working) return;
+        note.hidden = true;
+        if (!hasAny()) {
+          say('error', t('qo_empty'));
+          rows[0].sku.focus();
+          return;
+        }
+        working = true;
+        clearTimeout(timer);
+        seq++;
+        busy(true, t('qo_checking'));
+        let check;
+        try {
+          check = await call(context, '/quick-order', input());
+        } catch (err) {
+          if (alive()) {
+            busy(false);
+            say('error', err.message);
+          }
+          working = false;
+          return;
+        }
+        if (!alive()) return;
+        busy(false);
+        working = false;
+        if (!Array.isArray(check.entries)) return say('error', (check.errors && check.errors._form) || t('failed'));
+        show(check);
+        const bad = Object.keys(check.errors || {}).length;
+        if (!check.lines.length) return say('error', t('qo_none'));
+        if (bad) {
+          const rest = h('button', { type: 'button', class: 'btn secondary small' }, t('qo_add_rest', { count: count(check.lines.length) }));
+          rest.addEventListener('click', () => {
+            if (working) return;
+            working = true;
+            note.hidden = true;
+            add(check).finally(() => { working = false; });
+          });
+          return say('info', t('qo_some'), h('div', { class: 'btns' }, rest));
+        }
+        working = true;
+        await add(check);
+        working = false;
+      });
+
+      const intro = typeof props.text === 'string' ? props.text.trim() : t('qo_text');
+      card(intro ? h('p', { class: 'lead' }, intro) : null, f);
+    }
+
+    load();
+    return stop;
+  }
+
+  // ---------- PO number and quote (cart) ----------
+
+  const PO_RE = /^[A-Za-z0-9 \-_/#.]*$/; // the storefront's /cart/po rule
+
+  function mountPoQuote(element, context) {
+    const { box, alive, stop } = setup(element, `${t('po_label')}, ${t('rq_open')}`);
+    const props = context.props || {};
+    const cart = cartOf(context);
+    // an empty cart has nothing to number or price, once the storefront says how many lines it has
+    if (cart && typeof cart.count === 'function' && cart.count() === 0) return stop;
+
+    function load() {
+      loading(box);
+      call(context, '/cart').then(
+        (state) => alive() && render(state),
+        (err) => alive() && failed(box, err, load),
+      );
+    }
+
+    function render(state) {
+      // for approved buyers only: nothing for anyone else
+      if (!state || state.approved !== true) return box.replaceChildren();
+      let saved = typeof state.po_number === 'string' ? state.po_number : '';
+
+      // PO number: saved on the cart by the storefront (its /cart/po), so checkout and a quote request both find it
+      const poId = `wd${++uid}-po`;
+      const po = h('input', { id: poId, name: 'po_number', maxlength: 60, autocomplete: 'off', spellcheck: 'false', 'aria-describedby': `${poId}-hint` });
+      po.value = saved;
+      const poErr = h('span', { id: `${poId}-err`, class: 'err', hidden: true });
+      const savedMark = h('span', { class: 'saved', hidden: true }, icon('check'), t('po_saved'));
+      const save = h('button', { type: 'submit', class: 'btn secondary' }, t('po_save'));
+      const mark = () => { savedMark.hidden = !saved || po.value.trim() !== saved; };
+      po.addEventListener('input', () => { mark(); poError(null); });
+      mark();
+      function poError(message) {
+        poErr.textContent = message || '';
+        poErr.hidden = !message;
+        invalid(po, Boolean(message));
+        po.setAttribute('aria-describedby', message ? `${poId}-hint ${poId}-err` : `${poId}-hint`);
+        if (message) po.focus();
+      }
+      const poValid = () => {
+        const ok = PO_RE.test(po.value.trim());
+        poError(ok ? null : t('po_invalid'));
+        return ok;
+      };
+      const poForm = h('form', { class: 'field', method: 'post', action: '/cart/po', novalidate: true },
+        h('div', { class: 'label-row' }, h('label', { for: poId }, t('po_label')), savedMark),
+        h('div', { class: 'inline' }, po, save),
+        h('span', { id: `${poId}-hint`, class: 'hint' }, t(state.po_required ? 'po_required_hint' : 'po_hint')),
+        poErr);
+      poForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (!poValid()) return;
+        save.disabled = true;
+        save.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('po_saving'));
+        if (cart && typeof cart.setPoNumber === 'function') {
+          let result = null;
+          try {
+            result = await cart.setPoNumber(po.value.trim());
+          } catch {
+            result = null;
+          }
+          if (!alive()) return;
+          save.disabled = false;
+          save.replaceChildren(t('po_save'));
+          if (result && result.status === 'ok') {
+            saved = po.value.trim();
+            mark();
+          } else poError(result && result.notice === 'po_invalid' ? t('po_invalid') : t('failed'));
+          return;
+        }
+        po.value = po.value.trim();
+        HTMLFormElement.prototype.submit.call(poForm); // the storefront saves it and shows the cart again
+      });
+
+      // Request a quote: the cart goes to the store to price; the buyer lands on their quotes
+      let quote = null;
+      if (state.quotes === true) {
+        const notesId = `wd${++uid}-notes`;
+        const notes = h('textarea', { id: notesId, name: 'notes', rows: 3, maxlength: 2000, style: 'min-height:80px' });
+        const send = h('button', { type: 'submit', class: 'btn' }, t('rq_send'));
+        const open = h('button', { type: 'button', class: 'btn secondary', 'aria-expanded': 'false' }, t('rq_open'));
+        const qForm = h('form', { class: 'decline', hidden: true, novalidate: true },
+          h('div', { class: 'field' }, h('label', { for: notesId }, t('rq_notes')), notes),
+          h('p', { class: 'small muted' }, t('rq_note')),
+          h('div', { class: 'btns' }, send, h('button', { type: 'button', class: 'btn secondary', onclick: () => toggle(false) }, t('rq_cancel'))));
+        open.setAttribute('aria-controls', (qForm.id = `wd${++uid}-quote`));
+        function toggle(show) {
+          qForm.hidden = !show;
+          open.setAttribute('aria-expanded', String(show));
+          (show ? notes : open).focus();
+        }
+        open.addEventListener('click', () => toggle(qForm.hidden));
+        qForm.addEventListener('submit', (event) => {
+          event.preventDefault();
+          if (!poValid()) return; // the PO typed above goes with the request, saved or not
+          send.disabled = true;
+          send.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('rq_sending'));
+          postForm(box, `${ACTIONS}/request_quote`, { notes: notes.value, po_number: po.value.trim(), _return: location.pathname });
+        });
+        quote = [h('div', { class: 'rq' }, h('p', null, text(props, 'quote_text', t('rq_text'))), open), qForm];
+      }
+
+      box.replaceChildren(h('div', { class: 'tools' }, poForm, quote));
+    }
+
+    load();
+    return stop;
+  }
+
   (window.SwellAppBlocks = window.SwellAppBlocks || []).push({
     app: 'wholesale_desk',
     blocks: {
       wholesale_application: { mount: mountApplication },
       payment_terms: { mount: mountTerms },
       wholesale_quotes: { mount: mountQuotes },
+      quick_order: { mount: mountQuickOrder },
+      po_and_quote: { mount: mountPoQuote },
     },
   });
 })();

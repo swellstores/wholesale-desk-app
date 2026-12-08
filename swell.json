@@ -659,6 +659,56 @@
 							"description": "Leave empty for “Your quotes”."
 						}
 					]
+				},
+				{
+					"id": "quick_order",
+					"label": "Quick order",
+					"description": "Approved buyers add products to the cart by SKU: rows of SKU and quantity, or a list pasted from a spreadsheet. Each product's name shows as they type. Guests are asked to sign in.",
+					"icon": "list",
+					"pages": [
+						"account",
+						"content",
+						"home"
+					],
+					"position": {
+						"page": "account",
+						"after": "account_view"
+					},
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Quick order”."
+						},
+						{
+							"id": "text",
+							"type": "textarea",
+							"label": "Text under the heading",
+							"default": "Enter SKUs and quantities, or paste a list from a spreadsheet."
+						}
+					]
+				},
+				{
+					"id": "po_and_quote",
+					"label": "PO number and quote",
+					"description": "On the cart, for approved buyers: a PO number for their order, and a button to request a quote for the cart instead of checking out. Hidden for everyone else.",
+					"icon": "file-text",
+					"pages": [
+						"cart"
+					],
+					"position": {
+						"page": "cart",
+						"after": "cart_summary"
+					},
+					"props": [
+						{
+							"id": "quote_text",
+							"type": "text",
+							"label": "Text beside Request a quote",
+							"description": "Leave empty for “Need a price for a large order?”"
+						}
+					]
 				}
 			]
 		},

@@ -1,6 +1,6 @@
 # Wholesale Desk
 
-A Swell app for selling to businesses: applications and approval, companies, group prices, quick order by SKU, quotes, net payment terms with credit control and receivables, and tax exemption. It works with any Wave theme: its storefront blocks (Wholesale application, Payment terms, Your quotes) go on any page from the storefront editor, its account pages (`/wholesale/quotes`, `/wholesale/invoices`) show in every theme, and its storefront data and forms (`swell.json` → `storefront`) let themes build their own sections. App id `wholesale_desk`.
+A Swell app for selling to businesses: applications and approval, companies, group prices, quick order by SKU, quotes, net payment terms with credit control and receivables, and tax exemption. It works with any Wave theme: its storefront blocks (Wholesale application, Payment terms, Your quotes, Quick order, PO number and quote) go on any page from the storefront editor, its account pages (`/wholesale/quotes`, `/wholesale/invoices`) show in every theme, and its storefront data and forms (`swell.json` → `storefront`) let themes build their own sections. App id `wholesale_desk`.
 
 ## What it does
 
@@ -8,7 +8,7 @@ A Swell app for selling to businesses: applications and approval, companies, gro
 - **Companies.** Terms, credit, tax exemption and invoices belong to the company; every buyer in it shares them. A buyer's account names its company, and the company lists the account; both must agree.
 - **Payment terms.** Net days and a required credit limit per company, given as a separate step and logged. Checkout (the `order-guard` hook) refuses terms for guests, companies without terms or paused, orders over the credit limit, and new terms orders while an invoice is past the overdue hold; it can require a PO number. Reminders go out before, on and seven days after the due date, then a hold notice.
 - **Quotes.** A buyer turns their cart into a quote request; staff price it in the admin and send it; the buyer accepts it into a separate checkout cart at the quoted prices. The checkout guard refuses that checkout if its lines, quantities or prices changed, it expired, or it's someone else's.
-- **Quick order.** SKUs and quantities, typed or pasted, go to the cart at Swell's own prices, rounded up to minimums and case sizes; lines that can't be added are listed.
+- **Quick order.** SKUs and quantities, typed or pasted, go to the cart at Swell's own prices, rounded up to minimums and case sizes. The block names each product as the buyer types and says why a line can't be added before anything goes to the cart.
 - **Group prices.** A percent off retail per customer group, with rounding, per-SKU overrides and quantity tiers (also by CSV), written into products' own price rules.
 - **Receivables.** Open invoices with aging; record a payment across several invoices (each part is a Swell payment on its order); printable invoices with signed links; CSV export.
 - **Tax exemption.** A company marked exempt (only with a certificate on file) gets carts with Swell's `taxes_fixed` and no taxes.
@@ -17,7 +17,7 @@ A Swell app for selling to businesses: applications and approval, companies, gro
 
 1. **Customer group.** In Settings → Customers, create the group for wholesale customers (the default group ID is `trade`). Give it its prices with a price list in Products › Group prices, then apply it.
 2. **Payment terms.** In Settings → Payments → Manual methods, add a method such as "Net terms" (ID `net_terms`). In the app's **Payment terms** settings, enter its ID, your How to pay text and remit-to address.
-3. **Storefront.** In the storefront editor, under **Add section › Apps**, add the **Wholesale application** block to a page, and **Your quotes** and **Payment terms** where buyers will find them. The editor offers to add those two to the account page in one click. Signed-in buyers can also open `/wholesale/quotes` and `/wholesale/invoices`. To make the store private, set **Store access** in the storefront editor.
+3. **Storefront.** In the storefront editor, under **Add section › Apps**, add the **Wholesale application** block to a page, and **Your quotes**, **Payment terms** and **Quick order** where buyers will find them. The editor offers to add those three to the account page, and **PO number and quote** to the cart, in one click. Signed-in buyers can also open `/wholesale/quotes` and `/wholesale/invoices`. To make the store private, set **Store access** in the storefront editor.
 4. Optional: minimum order per group, quote validity, auto-approval, "Only approved customers can order".
 
 ## Development
