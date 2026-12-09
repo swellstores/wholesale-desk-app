@@ -1,3 +1,11 @@
+## Unreleased
+
+- **Application page.** Businesses apply at /wholesale/apply, which shows in your theme's layout with no setup. Choose it in Store access as the page private stores link to for applying.
+- **Blocks inside your account and cart sections.** Payment terms, Your quotes and Quick order go in the account page's own column, and PO number and quote in the cart summary above Checkout, in one click from the storefront editor.
+- **Your words, in every language.** Every word the blocks show shoppers is in your storefront editor's Store text, under Wholesale Desk, to change and translate.
+- **Quick order adds like a product page.** The cart drawer or notification shows the lines as they're added, and the buyer is told why the cart refused any. Guests and customers who aren't buyers get a link to apply.
+- **A realistic preview in the editor.** Each block shows sample terms, quotes and quick order lines while you place it.
+
 Sell to approved businesses with trade prices, quick orders, quotes and payment terms.
 
 - **Applications and approval.** Businesses apply from your storefront and you approve them, or approve them automatically by email domain.

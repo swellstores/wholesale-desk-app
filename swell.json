@@ -614,7 +614,18 @@
 							"label": "Show a message box",
 							"default": true
 						}
-					]
+					],
+					"sample": {
+						"data": {
+							"signed_in": false,
+							"approved": false,
+							"company": null,
+							"account": null,
+							"application": null,
+							"review_time": "within two business days"
+						},
+						"height": 900
+					}
 				},
 				{
 					"id": "payment_terms",
@@ -625,9 +636,13 @@
 						"account",
 						"content"
 					],
+					"placements": [
+						"section",
+						"inline"
+					],
 					"position": {
 						"page": "account",
-						"after": "account_view"
+						"section": "account_view"
 					},
 					"props": [
 						{
@@ -636,7 +651,11 @@
 							"label": "Heading",
 							"description": "Leave empty for “Payment terms”."
 						}
-					]
+					],
+					"sample": {
+						"source": "terms",
+						"height": 380
+					}
 				},
 				{
 					"id": "wholesale_quotes",
@@ -647,9 +666,13 @@
 						"account",
 						"content"
 					],
+					"placements": [
+						"section",
+						"inline"
+					],
 					"position": {
 						"page": "account",
-						"after": "account_view"
+						"section": "account_view"
 					},
 					"props": [
 						{
@@ -658,7 +681,11 @@
 							"label": "Heading",
 							"description": "Leave empty for “Your quotes”."
 						}
-					]
+					],
+					"sample": {
+						"source": "quotes",
+						"height": 360
+					}
 				},
 				{
 					"id": "quick_order",
@@ -670,9 +697,13 @@
 						"content",
 						"home"
 					],
+					"placements": [
+						"section",
+						"inline"
+					],
 					"position": {
 						"page": "account",
-						"after": "account_view"
+						"section": "account_view"
 					},
 					"props": [
 						{
@@ -686,8 +717,38 @@
 							"type": "textarea",
 							"label": "Text under the heading",
 							"default": "Enter SKUs and quantities, or paste a list from a spreadsheet."
+						},
+						{
+							"id": "apply_page",
+							"type": "page",
+							"label": "Application page",
+							"description": "Where guests and customers who aren't buyers apply. Leave empty for Wholesale Desk's own page.",
+							"from": "app"
 						}
-					]
+					],
+					"sample": {
+						"data": {
+							"entries": [
+								{
+									"sku": "ESP-HOUSE-1K",
+									"quantity": 24,
+									"name": "House espresso beans, 1 kg"
+								},
+								{
+									"sku": "CUP-12-1000",
+									"quantity": 3,
+									"name": "Compostable cups, 12 oz – Case of 1,000",
+									"to": 4
+								},
+								{
+									"sku": "OAT-B-12",
+									"quantity": 10,
+									"name": "Oat milk, barista edition – Case of 12"
+								}
+							]
+						},
+						"height": 560
+					}
 				},
 				{
 					"id": "po_and_quote",
@@ -697,9 +758,13 @@
 					"pages": [
 						"cart"
 					],
+					"placements": [
+						"section",
+						"inline"
+					],
 					"position": {
 						"page": "cart",
-						"after": "cart_summary"
+						"section": "cart_summary"
 					},
 					"props": [
 						{
@@ -708,7 +773,17 @@
 							"label": "Text beside Request a quote",
 							"description": "Leave empty for “Need a price for a large order?”"
 						}
-					]
+					],
+					"sample": {
+						"data": {
+							"signed_in": true,
+							"approved": true,
+							"quotes": true,
+							"po_required": false,
+							"po_number": "PO-7781"
+						},
+						"height": 200
+					}
 				}
 			]
 		},
@@ -734,7 +809,321 @@
 				],
 				"primary": "invoices_page",
 				"index": false
+			},
+			{
+				"id": "apply",
+				"label": "Apply for a wholesale account",
+				"path": "/wholesale/apply",
+				"block": "wholesale_application",
+				"role": "apply"
 			}
-		]
+		],
+		"text": {
+			"label": "Wholesale Desk",
+			"default": "en",
+			"words": {
+				"loading": "Loading…",
+				"failed": "Something went wrong. Please try again.",
+				"offline": "Couldn't reach the store. Check your connection and try again.",
+				"retry": "Try again",
+				"rate_limited": "Too many changes at once. Wait a minute and try again.",
+				"form_errors": "Some fields need another look. Each one says why.",
+				"sign_in": "Sign in",
+				"apply_title": "Apply for a wholesale account",
+				"apply_text": "Tell us about your business. We review every application and reply by email.",
+				"apply_business": "Your business",
+				"apply_company": "Company name",
+				"apply_business_type": "Type of business",
+				"apply_tax_id": "EIN or resale permit number",
+				"apply_tax_id_hint": "A business number only. Never enter a Social Security number.",
+				"apply_website": "Website",
+				"apply_city": "City",
+				"apply_country": "Country",
+				"apply_contact": "Contact",
+				"apply_first_name": "First name",
+				"apply_last_name": "Last name",
+				"apply_email": "Email",
+				"apply_email_hint": "Your account's email. We'll reply there.",
+				"apply_phone": "Phone",
+				"apply_certificate": "Have a resale or tax exemption certificate?",
+				"apply_certificate_text": "Add its details so we can set up tax-exempt ordering once you're approved.",
+				"apply_permit": "Certificate or permit number",
+				"apply_permit_states": "States or regions it covers",
+				"apply_permit_expires": "Expiry date",
+				"apply_message": "Anything we should know?",
+				"apply_required": "required",
+				"apply_required_note": "Fields marked * are required.",
+				"apply_trap": "Leave this empty",
+				"apply_submit": "Send application",
+				"apply_sending": "Sending…",
+				"apply_signin": "Already approved?",
+				"apply_privacy": "We use these details to review your application.",
+				"apply_sent_title": "Application sent",
+				"apply_review_title": "Your application is under review",
+				"apply_review_text": "We'll review it {time} and email you with the answer.",
+				"apply_review_soon": "We'll review it soon and email you with the answer.",
+				"apply_approved_title": "You're approved",
+				"apply_approved_text": "Your wholesale prices show across the store when you're signed in.",
+				"apply_shop": "Start shopping",
+				"apply_account": "Your account",
+				"apply_next": "What happens next",
+				"apply_step_1": "We review your application",
+				"apply_step_1_text": "We check the details you send us.",
+				"apply_step_2": "You get an email",
+				"apply_step_2_text": "With how to sign in and set your password.",
+				"apply_step_2_signed_in": "With the answer, at your account's email.",
+				"apply_step_3": "Order at your prices",
+				"apply_step_3_text": "Your prices show across the store once you sign in.",
+				"quotes_title": "Your quotes",
+				"quote": "Quote {number}",
+				"quote_lines": {
+					"one": "{count} line",
+					"other": "{count} lines"
+				},
+				"quote_po": "PO number: {po}",
+				"quote_requested": "Requested",
+				"quote_quoted": "Ready to accept",
+				"quote_accepted": "Accepted",
+				"quote_ordered": "Ordered",
+				"quote_declined": "Declined",
+				"quote_expired": "Expired",
+				"quote_valid_until": "Valid until {date}",
+				"quote_awaiting": "We're pricing it and will email you.",
+				"quote_accept": "Accept",
+				"quote_accepting": "Accepting…",
+				"quote_accept_named": "Accept quote {number}",
+				"quote_decline": "Decline",
+				"quote_decline_named": "Decline quote {number}",
+				"quote_reason": "Reason (optional)",
+				"quote_decline_send": "Decline quote",
+				"quote_declining": "Declining…",
+				"quote_keep": "Keep it",
+				"quote_checkout": "Check out this quote",
+				"quote_checkout_note": "Opens a separate checkout at your quoted prices. Your cart stays as it is.",
+				"quote_order": "Order {number}",
+				"quote_show_lines": "Show lines",
+				"quote_product": "Product",
+				"quote_quantity": "Qty",
+				"quote_asked": "Asked at",
+				"quote_quoted_price": "Quoted",
+				"quote_reply": "Note from us",
+				"quotes_none": "No quotes yet. Request one from your cart: we'll price it and email you.",
+				"terms_title": "Payment terms",
+				"terms_terms": "Terms",
+				"terms_net": "Net {days}",
+				"terms_none": "No payment terms yet",
+				"terms_none_text": "You pay at checkout. Ask us about paying on terms.",
+				"terms_limit": "Credit limit",
+				"terms_available": "Available",
+				"terms_minimum": "Minimum order",
+				"terms_used_of": "{used} used of {limit}",
+				"terms_hold": "New orders on terms are on hold until overdue invoices are paid.",
+				"terms_open": "Open invoices",
+				"terms_invoice": "Invoice",
+				"terms_due": "Due",
+				"terms_amount": "Amount",
+				"terms_overdue": "Overdue",
+				"terms_view_invoice": "View invoice {number}",
+				"terms_none_open": "No open invoices.",
+				"terms_how_to_pay": "How to pay",
+				"qo_title": "Quick order",
+				"qo_text": "Enter SKUs and quantities, or paste a list from a spreadsheet.",
+				"qo_sku": "SKU",
+				"qo_qty": "Quantity",
+				"qo_sku_row": "SKU, row {n}",
+				"qo_qty_row": "Quantity, row {n}",
+				"qo_add_row": "Add a row",
+				"qo_paste": "Paste a list",
+				"qo_paste_label": "SKUs and quantities",
+				"qo_paste_hint": "One SKU and quantity a line, like CUP-12 24. Columns copied from a spreadsheet work too.",
+				"qo_found": "{count} found",
+				"qo_rounded": "rounded up to {to}",
+				"qo_rounded_list": "Rounded up: {list}.",
+				"qo_looking": "Looking up…",
+				"qo_submit": "Add to cart",
+				"qo_checking": "Checking…",
+				"qo_adding": "Adding…",
+				"qo_empty": "Enter at least one SKU.",
+				"qo_none": "None of these can be added. Each line says why.",
+				"qo_some": "Some lines can't be added. Each one says why.",
+				"qo_add_rest": {
+					"one": "Add the other line",
+					"other": "Add the other {count} lines"
+				},
+				"qo_added": {
+					"one": "Added {count} line to your cart.",
+					"other": "Added {count} lines to your cart."
+				},
+				"qo_added_some": "Some items couldn't be added to your cart.",
+				"qo_added_none": "The items couldn't be added to your cart.",
+				"qo_item_unavailable": "A product isn't available right now, so nothing was added.",
+				"qo_quantity_unavailable": "There isn't enough stock for these quantities, so nothing was added.",
+				"qo_guest": "Sign in to your wholesale account to order by SKU.",
+				"qo_review": "Your wholesale application is under review. Quick order opens once you're approved.",
+				"qo_not_buyer": "Quick order is for approved wholesale buyers.",
+				"qo_apply": "Apply for a wholesale account",
+				"po_label": "PO number",
+				"po_hint": "Shows on your order and invoice.",
+				"po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
+				"po_save": "Save",
+				"po_saving": "Saving…",
+				"po_saved": "Saved",
+				"po_invalid": "Use letters, digits, spaces and - _ / # . only.",
+				"rq_text": "Need a price for a large order?",
+				"rq_open": "Request a quote",
+				"rq_notes": "Notes for us (optional)",
+				"rq_note": "We'll price your cart and email you. Your cart stays as it is.",
+				"rq_send": "Send quote request",
+				"rq_sending": "Sending…",
+				"rq_cancel": "Cancel"
+			},
+			"notes": {
+				"loading": "Line while a block loads",
+				"failed": "Error when a block can’t load or save",
+				"offline": "Error when the shopper is offline",
+				"retry": "Button under a block’s error",
+				"rate_limited": "Error when the cart was changed too often",
+				"form_errors": "Error above a form with fields to fix",
+				"sign_in": "Sign in link and button",
+				"apply_title": "Application heading (a block’s Heading setting replaces it)",
+				"apply_text": "Line under the application heading",
+				"apply_business": "Application: heading of the business fields",
+				"apply_company": "Application: company name field",
+				"apply_business_type": "Application: type of business field",
+				"apply_tax_id": "Application: tax number field",
+				"apply_tax_id_hint": "Under the tax number field. Never ask for a Social Security number",
+				"apply_website": "Application: website field",
+				"apply_city": "Application: city field",
+				"apply_country": "Application: country field",
+				"apply_contact": "Application: heading of the contact fields",
+				"apply_first_name": "Application: first name field",
+				"apply_last_name": "Application: last name field",
+				"apply_email": "Application: email field",
+				"apply_email_hint": "Under the email field for a signed-in customer",
+				"apply_phone": "Application: phone field",
+				"apply_certificate": "Application: the certificate section’s toggle",
+				"apply_certificate_text": "Line in the certificate section",
+				"apply_permit": "Application: certificate number field",
+				"apply_permit_states": "Application: certificate states field",
+				"apply_permit_expires": "Application: certificate expiry field",
+				"apply_message": "Application: message box",
+				"apply_required": "After a required field’s label (screen readers)",
+				"apply_required_note": "Line at the top of the application form",
+				"apply_trap": "A hidden field that catches spam bots (shoppers never see it)",
+				"apply_submit": "Application send button",
+				"apply_sending": "Application send button while it sends",
+				"apply_signin": "Words before the Sign in link under the application",
+				"apply_privacy": "Line at the bottom of the application form",
+				"apply_sent_title": "Heading after the application is sent",
+				"apply_review_title": "Heading for a customer whose application is being reviewed",
+				"apply_review_text": "Line under it ({time} is the app’s How long review takes setting)",
+				"apply_review_soon": "The same line when How long review takes is empty",
+				"apply_approved_title": "Heading for an approved buyer",
+				"apply_approved_text": "Line for an approved buyer",
+				"apply_shop": "Button for an approved buyer",
+				"apply_account": "Account link for an approved buyer",
+				"apply_next": "Heading of the steps beside the application",
+				"apply_step_1": "Step 1 beside the application",
+				"apply_step_1_text": "Line under step 1",
+				"apply_step_2": "Step 2 beside the application",
+				"apply_step_2_text": "Line under step 2 for a guest",
+				"apply_step_2_signed_in": "Line under step 2 for a signed-in customer",
+				"apply_step_3": "Step 3 beside the application",
+				"apply_step_3_text": "Line under step 3",
+				"quotes_title": "Quotes heading (a block’s Heading setting replaces it)",
+				"quote": "A quote’s name ({number} is filled in)",
+				"quote_lines": "How many lines a quote has",
+				"quote_po": "A quote’s PO number ({po} is filled in)",
+				"quote_requested": "Status of a quote you haven’t priced yet",
+				"quote_quoted": "Status of a quote you priced and sent",
+				"quote_accepted": "Status of an accepted quote",
+				"quote_ordered": "Status of a quote that became an order",
+				"quote_declined": "Status of a declined quote",
+				"quote_expired": "Status of an expired quote",
+				"quote_valid_until": "A priced quote’s expiry ({date} is filled in)",
+				"quote_awaiting": "Line beside a requested quote",
+				"quote_accept": "Button that accepts a quote",
+				"quote_accepting": "The same button while it works",
+				"quote_accept_named": "The Accept button for screen readers ({number} is filled in)",
+				"quote_decline": "Button that opens the decline form",
+				"quote_decline_named": "The Decline button for screen readers ({number} is filled in)",
+				"quote_reason": "Reason box in the decline form",
+				"quote_decline_send": "Button that sends the decline",
+				"quote_declining": "The same button while it works",
+				"quote_keep": "Button that closes the decline form",
+				"quote_checkout": "Checkout button on an accepted quote",
+				"quote_checkout_note": "Line under that button",
+				"quote_order": "Link to a quote’s order ({number} is filled in)",
+				"quote_show_lines": "Toggle that shows a quote’s lines",
+				"quote_product": "Column heading in a quote’s lines",
+				"quote_quantity": "Column heading in a quote’s lines",
+				"quote_asked": "Column heading: the price when the quote was requested",
+				"quote_quoted_price": "Column heading: your quoted price",
+				"quote_reply": "Before your note on a quote (screen readers)",
+				"quotes_none": "Line when a buyer has no quotes",
+				"terms_title": "Payment terms heading (a block’s Heading setting replaces it)",
+				"terms_terms": "Label of the buyer’s terms",
+				"terms_net": "The buyer’s terms ({days} is filled in)",
+				"terms_none": "Terms of a buyer without payment terms",
+				"terms_none_text": "Line for a buyer without payment terms",
+				"terms_limit": "Label of the credit limit",
+				"terms_available": "Label of the credit available",
+				"terms_minimum": "Label of the minimum order",
+				"terms_used_of": "Under the credit bar ({used} and {limit} are filled in)",
+				"terms_hold": "Line while terms orders are on hold",
+				"terms_open": "Heading of the open invoices",
+				"terms_invoice": "Column heading in the open invoices",
+				"terms_due": "Column heading in the open invoices",
+				"terms_amount": "Column heading in the open invoices",
+				"terms_overdue": "Badge on an overdue invoice",
+				"terms_view_invoice": "An invoice link for screen readers ({number} is filled in)",
+				"terms_none_open": "Line when nothing is open",
+				"terms_how_to_pay": "Heading above the app’s How to pay text",
+				"qo_title": "Quick order heading (a block’s Heading setting replaces it)",
+				"qo_text": "Line under the quick order heading",
+				"qo_sku": "Column heading of the SKU boxes",
+				"qo_qty": "Column heading of the quantity boxes",
+				"qo_sku_row": "A SKU box for screen readers ({n} is filled in)",
+				"qo_qty_row": "A quantity box for screen readers ({n} is filled in)",
+				"qo_add_row": "Button that adds a SKU row",
+				"qo_paste": "Toggle that opens the pasted list",
+				"qo_paste_label": "Label of the pasted list box",
+				"qo_paste_hint": "Line under the pasted list box",
+				"qo_found": "How many pasted SKUs were found ({count} is filled in)",
+				"qo_rounded": "After a product’s name when its quantity is rounded up ({to} is filled in)",
+				"qo_rounded_list": "After the lines are added: the quantities rounded up ({list} is filled in)",
+				"qo_looking": "Under a SKU while it’s looked up",
+				"qo_submit": "Quick order’s add button",
+				"qo_checking": "The same button while the lines are checked",
+				"qo_adding": "The same button while the lines are added",
+				"qo_empty": "Error when nothing was entered",
+				"qo_none": "Error when no line can be added",
+				"qo_some": "Message when only some lines can be added",
+				"qo_add_rest": "Button that adds the lines that can be added",
+				"qo_added": "Message after the lines are added",
+				"qo_added_some": "Error when the cart took only some lines",
+				"qo_added_none": "Error when the cart took none of the lines",
+				"qo_item_unavailable": "Error when the cart refused a product",
+				"qo_quantity_unavailable": "Error when the cart refused a quantity",
+				"qo_guest": "Line for a guest",
+				"qo_review": "Line for a customer whose application is being reviewed",
+				"qo_not_buyer": "Line for a customer who isn’t an approved buyer",
+				"qo_apply": "Link to the application page, for guests and customers who aren’t buyers",
+				"po_label": "Label of the PO number box on the cart",
+				"po_hint": "Line under the PO number box",
+				"po_required_hint": "The same line when terms orders need a PO number",
+				"po_save": "Button that saves the PO number",
+				"po_saving": "The same button while it saves",
+				"po_saved": "Mark beside a saved PO number",
+				"po_invalid": "Error when a PO number has other characters",
+				"rq_text": "Line beside Request a quote (a block’s setting replaces it)",
+				"rq_open": "Button that opens the quote request",
+				"rq_notes": "Notes box in the quote request",
+				"rq_note": "Line in the quote request",
+				"rq_send": "Button that sends the quote request",
+				"rq_sending": "The same button while it sends",
+				"rq_cancel": "Button that closes the quote request"
+			}
+		}
 	}
 }

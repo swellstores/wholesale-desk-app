@@ -240,6 +240,13 @@ describe('the quick order block\'s check', () => {
     expect(check.preview).toEqual([]);
   });
 
+  it('preview names fit the storefront cart\'s preview (at most 200 characters)', async () => {
+    const db = catalog();
+    db.products!.push({ id: 'p00000000000000000000010', sku: 'LONG-1', name: 'L'.repeat(260), active: true });
+    const check = await checkQuickOrder(fakeSwell({ db }).swell, { lines: 'LONG-1 1' });
+    expect(check.preview).toEqual([{ name: 'L'.repeat(200), quantity: 1 }]);
+  });
+
   it('nothing typed: nothing read', async () => {
     const fake = fakeSwell({ db: catalog() });
     expect(await checkQuickOrder(fake.swell, { lines: '\n' })).toEqual({ entries: [], errors: {}, lines: [], preview: [], rounded: [] });

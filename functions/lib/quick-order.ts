@@ -5,6 +5,7 @@ import { SKU_RE, isNum, isObj, oneLine, resultsOf, type Obj } from './util';
 export const ROWS = 10; // sku_1/qty_1 … sku_10/qty_10 (swell.json quick_order fields)
 export const MAX_SKUS = 100; // distinct SKUs per order (and the host's cart_add limit)
 export const MAX_QTY = 9999; // the host's cart_add limit per line
+const MAX_PREVIEW_NAME = 200; // the storefront cart's preview line name (context.cart.add)
 // "4 x SKU" (also "4x SKU", "4 × SKU"): the x needs a space after it, so "4XL-TEE 2" stays SKU 4XL-TEE
 const QTY_X_SKU = /^(\d{1,7})\s*[xX×]\s+(\S+)$/;
 
@@ -282,7 +283,7 @@ export async function checkQuickOrder(swell: Pick<SwellAPI, 'get'>, input: Obj):
     entries: checked,
     errors: errorsOf([...problems, ...found.problems]),
     lines: found.lines,
-    preview: checked.filter((e) => !e.problem).map((e) => ({ name: e.name as string, quantity: e.to ?? e.quantity })),
+    preview: checked.filter((e) => !e.problem).map((e) => ({ name: (e.name as string).slice(0, MAX_PREVIEW_NAME), quantity: e.to ?? e.quantity })),
     rounded: found.rounded.map(roundingText),
   };
 }

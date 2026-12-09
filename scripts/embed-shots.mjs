@@ -5,7 +5,9 @@
 //
 // Mounts each block through its registry the way a storefront does, in a box the width of its place on a page, with
 // a stand-in theme's --swell-* properties (light and dark), and answers the app proxy's calls from the fixtures below.
-// Headless Chrome through playwright-core.
+// Also: blocks inside a section (the account section's column, the cart summary), the editor's sample (swell.json's
+// declared samples; the block must not call the app), and the storefront's words in another language (context.text and
+// context.t, as Wave gives them). Headless Chrome through playwright-core.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -20,6 +22,32 @@ const OUT = resolve(arg('--out') ?? join(ROOT, 'frontend/.shots'));
 const ONLY = arg('--only');
 const { chromium } = createRequire(join(ROOT, 'x.js'))('playwright-core');
 const script = readFileSync(join(ROOT, 'frontend/public/embed.js'), 'utf8');
+const storefront = JSON.parse(readFileSync(join(ROOT, 'swell.json'), 'utf8')).storefront;
+// a block's editor sample as Wave gives it: its data, or its source's declared sample
+const sampleOf = (id) => {
+  const s = storefront.embeds.blocks.find((b) => b.id === id).sample;
+  return 'data' in s ? s.data : storefront.data.find((d) => d.id === s.source).sample;
+};
+// Spanish for the shots of translated blocks: the storefront's words for a Spanish page (the declared English, with the
+// merchant's translations of these)
+const SPANISH = {
+  ...storefront.text.words,
+  terms_title: 'Condiciones de pago', terms_terms: 'Condiciones', terms_net: 'Neto {days}', terms_limit: 'Límite de crédito',
+  terms_available: 'Disponible', terms_minimum: 'Pedido mínimo', terms_used_of: '{used} usados de {limit}', terms_open: 'Facturas abiertas',
+  terms_invoice: 'Factura', terms_due: 'Vence', terms_amount: 'Importe', terms_overdue: 'Vencida', terms_view_invoice: 'Ver factura {number}',
+  terms_how_to_pay: 'Cómo pagar', quotes_title: 'Tus cotizaciones', quote: 'Cotización {number}',
+  quote_lines: { one: '{count} línea', many: '{count} de líneas', other: '{count} líneas' }, quote_po: 'N.º de OC: {po}',
+  quote_requested: 'Solicitada', quote_quoted: 'Lista para aceptar', quote_accepted: 'Aceptada', quote_ordered: 'Pedida',
+  quote_valid_until: 'Válida hasta el {date}', quote_awaiting: 'La estamos cotizando y te escribiremos.', quote_accept: 'Aceptar',
+  quote_decline: 'Rechazar', quote_accept_named: 'Aceptar la cotización {number}', quote_decline_named: 'Rechazar la cotización {number}',
+  quote_checkout: 'Pagar esta cotización', quote_checkout_note: 'Abre un pago aparte a tus precios cotizados. Tu carrito no cambia.',
+  quote_order: 'Pedido {number}', quote_show_lines: 'Ver líneas', quote_reply: 'Nota nuestra',
+  po_label: 'Número de orden de compra', po_hint: 'Aparece en tu pedido y tu factura.', po_save: 'Guardar', po_saved: 'Guardado',
+  rq_text: '¿Necesitas precio para un pedido grande?', rq_open: 'Pedir una cotización',
+  qo_title: 'Pedido rápido', qo_text: 'Escribe SKU y cantidades, o pega una lista de una hoja de cálculo.', qo_sku: 'SKU', qo_qty: 'Cantidad',
+  qo_add_row: 'Agregar una fila', qo_paste: 'Pegar una lista', qo_submit: 'Agregar al carrito',
+  qo_added: { one: 'Se agregó {count} línea a tu carrito.', other: 'Se agregaron {count} líneas a tu carrito.' },
+};
 
 const THEMES = {
   light: '--swell-color-text:#1d2433;--swell-color-muted:#5b6475;--swell-color-background:#ffffff;--swell-color-surface:#f5f3ef;--swell-color-accent:#1f3a5f;--swell-color-on-accent:#ffffff;--swell-color-border:#dedad2;--swell-font-body:Inter,system-ui,sans-serif;--swell-font-heading:Georgia,serif;--swell-radius:6px;--swell-space:8px',
@@ -95,9 +123,13 @@ const fillRows = async (page, rows) => {
 };
 const THREE = [['ESP-HOUSE-1K', '4'], ['CUP-12-1000', '3'], ['OAT-B-12', '10']];
 const cartState = { signed_in: true, approved: true, quotes: true, po_required: false, po_number: 'PO-7781' };
+const editor = (block) => ({ sample: sampleOf(block), storefront: { mode: 'editor' }, page: { sample: true } });
+const spanish = { text: SPANISH, storefront: { locale: 'es' } };
 
 // [name, block, page type, props, answers {'GET /path' | 'POST /path': body | [status, body] | 'never'}, width, act,
-//  context (merged into the mount context; cart: 'ok' gives the block a storefront cart that adds everything)]
+//  context (merged into the mount context; cart: 'ok' gives the block a storefront cart that adds everything, 'refuses'
+//  one that refuses everything; in: 'account' or 'cart' places the block inside a stand-in account section's column or
+//  cart summary; sample: the block must not call the app; text: gives the block t() as Wave does)]
 const SHOTS = [
   ['apply-guest', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 1100],
   ['apply-guest-phone', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 358],
@@ -166,7 +198,56 @@ const SHOTS = [
   ['pq-no-quotes', 'po_and_quote', 'cart', {}, { 'GET /cart': { ...cartState, quotes: false, po_number: '' } }, 640],
   ['pq-phone', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 358, async (page) => { await page.locator('#b button[aria-expanded]').click(); }],
   ['pq-not-buyer', 'po_and_quote', 'cart', {}, { 'GET /cart': { signed_in: true, approved: false } }, 640],
+  ['qo-not-buyer-apply', 'quick_order', 'content', { apply_page: '/wholesale/trade' }, { 'GET /wholesale': customer }, 760],
+  ['qo-refused', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { cart: 'refuses' }],
+  ['apply-page-body', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 1100, null, { page: { type: 'app', app: 'wholesale_desk', page: 'apply', params: {}, body: true } }],
+  // inside a section: the account section's main column, the cart summary (page and drawer)
+  ['in-account-terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100, null, { in: 'account', page: { type: 'account', view: 'overview' } }],
+  ['in-account-quotes', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 1100, null, { in: 'account', page: { type: 'account', view: 'overview' } }],
+  ['in-account-quick-order', 'quick_order', 'account', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 1100, async (page) => { await fillRows(page, THREE); }, { in: 'account', page: { type: 'account', view: 'overview' } }],
+  ['in-account-phone', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 358, null, { in: 'account', page: { type: 'account', view: 'overview' } }],
+  ['in-cart', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, null, { in: 'cart', cart: 'ok' }],
+  ['in-cart-open', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, async (page) => { await page.locator('#b button[aria-expanded]').click(); }, { in: 'cart', cart: 'ok' }],
+  ['in-drawer', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 400, null, { in: 'drawer', cart: 'ok', page: { type: 'cart', drawer: true } }],
+  // the editor's samples: swell.json's own, with no app to call
+  ['sample-apply', 'wholesale_application', 'content', {}, {}, 1100, null, editor('wholesale_application')],
+  ['sample-terms', 'payment_terms', 'account', {}, {}, 1100, null, { ...editor('payment_terms'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
+  ['sample-quotes', 'wholesale_quotes', 'account', {}, {}, 1100, null, { ...editor('wholesale_quotes'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
+  ['sample-quick-order', 'quick_order', 'account', {}, {}, 1100, null, { ...editor('quick_order'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
+  ['sample-po', 'po_and_quote', 'cart', {}, {}, 1100, null, { ...editor('po_and_quote'), in: 'cart' }],
+  // the storefront's words for a Spanish page
+  ['es-terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100, null, { ...spanish, in: 'account' }],
+  ['es-quotes', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 1100, null, { ...spanish, in: 'account' }],
+  ['es-quick-order-added', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { ...spanish, cart: 'ok' }],
+  ['es-po', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, null, { ...spanish, in: 'cart', cart: 'ok' }],
 ];
+
+// The stand-in sections around an inline block (theme-core's account_view column and cart_summary, roughly): what
+// comes before the block and after it
+const SECTIONS = {
+  account: [
+    '<div class="sec acct"><nav><b>Account</b><span>Orders</span><span>Addresses</span><span>Sign out</span></nav><div class="col"><h1>Hi Maya</h1><p class="m">Harbor Street Café · maya@harborstreetcafe.com</p><div class="orders"><b>Recent orders</b><span>#1049 · Dec 2 · $3,000.00</span><span>#1042 · Nov 4 · $820.00</span></div><div class="blocks">',
+    '</div></div></div>',
+  ],
+  cart: [
+    '<div class="sec cart"><div class="sum"><h2>Order summary</h2><p class="row"><span>Subtotal</span><span>$833.60</span></p><p class="row"><span>Shipping</span><span>Calculated at checkout</span></p><p class="row tot"><span>Total</span><span>$833.60</span></p><input class="coupon" placeholder="Coupon code">',
+    '<a class="checkout">Checkout</a></div></div>',
+  ],
+  drawer: [
+    '<div class="sec drawer"><p class="row"><span>Subtotal</span><span>$833.60</span></p>',
+    '<a class="checkout">Checkout</a></div>',
+  ],
+};
+const NONE = ['', ''];
+const SECTION_CSS = `.sec{border-radius:8px}.acct{display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px}.acct nav{display:grid;gap:10px;align-content:start}
+.acct h1{font-family:var(--swell-font-heading);font-size:32px;margin:0 0 4px}.m{color:var(--swell-color-muted);margin:0 0 24px}
+.orders{display:grid;gap:6px;padding:16px 0;border-top:1px solid var(--swell-color-border);border-bottom:1px solid var(--swell-color-border)}
+.blocks{display:grid;gap:24px;margin-top:24px}.cart{display:flex;justify-content:flex-end}.sum{display:grid;gap:16px;width:420px}
+.sum h2{margin:0;font-size:20px}.row{display:flex;justify-content:space-between;margin:0}.tot{font-weight:700;font-size:18px}
+.coupon{padding:10px;border:1px solid var(--swell-color-border);border-radius:6px;background:transparent;color:inherit;font:inherit}
+.checkout{display:block;text-align:center;padding:14px;border-radius:6px;background:var(--swell-color-accent);color:var(--swell-color-on-accent);font-weight:600}
+.drawer{display:grid;gap:16px;padding:16px;border-top:1px solid var(--swell-color-border)}
+@media (max-width:700px){.acct{grid-template-columns:1fr}}`;
 
 mkdirSync(OUT, { recursive: true });
 const exe = process.env.CHROME_PATH || ['/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', '/Applications/Chromium.app/Contents/MacOS/Chromium'].find(existsSync);
@@ -175,6 +256,7 @@ let failed = false;
 try {
   for (const [name, block, pageType, props, answers, width, act, extra] of SHOTS) {
     if (ONLY && !name.startsWith(ONLY)) continue;
+    const section = (extra && SECTIONS[extra.in]) || NONE;
     for (const scheme of ['light', 'dark']) {
       const context = await browser.newContext({ viewport: { width: width + 48, height: 700 }, colorScheme: scheme, deviceScaleFactor: 2 });
       const page = await context.newPage();
@@ -184,6 +266,7 @@ try {
         const url = new URL(route.request().url());
         if (url.pathname === '/embed.js') return route.fulfill({ contentType: 'text/javascript', body: script });
         if (url.pathname.startsWith('/.swell/apps/wholesale_desk/')) {
+          if (extra && extra.sample !== undefined) problems.push(`a sample called the app: ${url.pathname}`);
           const key = `${route.request().method()} ${url.pathname.replace('/.swell/apps/wholesale_desk', '')}`;
           const answer = answers[key];
           if (answer === 'never') return; // left pending: the loading state
@@ -192,18 +275,30 @@ try {
         }
         return route.fulfill({
           contentType: 'text/html',
-          body: `<!doctype html><html><head><meta charset="utf-8"><style>:root{${THEMES[scheme]}}body{margin:0;padding:24px;background:var(--swell-color-background);color:var(--swell-color-text);font-family:var(--swell-font-body)}#root{width:${width}px}</style></head><body><div id="root"><div id="b"></div></div><script src="/embed.js"></script></body></html>`,
+          body: `<!doctype html><html><head><meta charset="utf-8"><style>:root{${THEMES[scheme]}}body{margin:0;padding:24px;background:var(--swell-color-background);color:var(--swell-color-text);font-family:var(--swell-font-body)}#root{width:${width}px}${SECTION_CSS}</style></head><body><div id="root">${section[0]}${section === NONE ? '<div id="b"></div>' : '<div data-block-type="app_block"><div id="b" class="swell-app-block"></div></div>'}${section[1]}</div><script src="/embed.js"></script></body></html>`,
         });
       });
       await page.goto('http://shop.test/', { waitUntil: 'load' });
       await page.evaluate(([block, props, pageType, extra]) => {
         const entry = window.SwellAppBlocks.find((e) => e.app === 'wholesale_desk');
-        const { cart, ...more } = extra || {};
+        const { cart, in: _in, storefront, page: where, text, ...more } = extra || {};
+        // context.t as Wave's registry gives it: {name} filled, a plural form by Intl.PluralRules for the page's locale
+        const locale = storefront && storefront.locale;
+        const rules = new Intl.PluralRules(locale);
+        const t = text && ((key, v) => {
+          let s = Object.hasOwn(text, key) ? text[key] : null;
+          v = v && typeof v === 'object' ? v : {};
+          if (s && typeof s === 'object') s = s[typeof v.count === 'number' ? rules.select(v.count) : 'other'] ?? s.other;
+          return typeof s !== 'string' ? key : s.replace(/\{([a-z_][a-z0-9_]*)\}/g, (a, n) => (Object.hasOwn(v, n) ? String(v[n]) : a));
+        });
+        const answer = (status) => async () => ({ status, count: 3, notice: status === 'ok' ? null : 'item_unavailable' });
         entry.blocks[block].mount(document.getElementById('b'), {
           props, app: 'wholesale_desk', block,
-          storefront: { storeId: 'store', storefrontId: 'sf', mode: 'live' },
-          page: { type: pageType }, proxy: '/.swell/apps/wholesale_desk', publicKey: 'pk',
-          ...(cart === 'ok' ? { cart: { add: async () => ({ status: 'ok', count: 3, notice: null }), setPoNumber: async () => ({ status: 'ok', count: 3, notice: 'po_saved' }), open() {}, count: () => 3 } } : {}),
+          storefront: { storeId: 'store', storefrontId: 'sf', mode: 'live', ...storefront },
+          page: { type: pageType, ...where }, proxy: '/.swell/apps/wholesale_desk', publicKey: 'pk',
+          href: (path) => `${locale && locale !== 'en' ? `/${locale}` : ''}${path}`,
+          ...(cart ? { cart: { add: answer(cart === 'ok' ? 'ok' : 'refused'), setPoNumber: async () => ({ status: 'ok', count: 3, notice: 'po_saved' }), open() {}, count: () => 3 } } : {}),
+          ...(text ? { text, t } : {}),
           ...more,
         });
       }, [block, props, pageType, extra]);

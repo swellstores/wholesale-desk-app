@@ -9,171 +9,208 @@
 // - po_and_quote: on the cart, the PO number for the order and a quote request for the cart.
 // Everything renders into the block's own shadow root in the theme's colors and fonts (--swell-* properties), and talks
 // only to this app through the storefront's app proxy (context.proxy), which tells the app who is signed in. Blocks for
-// buyers render nothing for anyone else. The words are in WORDS, in English: app blocks don't get the storefront's
-// Store text yet.
+// buyers render nothing for anyone else. Their words are the app's storefront.text (swell.json), which the storefront
+// gives each block in the page's language with the merchant's own changes (context.text, context.t); WORDS below is the
+// same English, for storefronts that don't.
 //
 // What goes to the shopper's cart goes through the storefront itself, never the app: context.cart where the storefront
 // offers it, else a plain form post to the app's action (quick_order, request_quote) or to the storefront's /cart/po,
 // which loads the next page with the storefront's own message. Newer storefronts also say which account view a block
-// is on (context.page.view: the buyer blocks show on the overview only) and when a block is a page's body
-// (context.page.body: its heading is the page's h1). Each is used only when present.
+// is on (context.page.view: the buyer blocks show on the overview only), when a block is a page's body
+// (context.page.body: its heading is the page's h1, as on /wholesale/apply), and, in the storefront editor, the block's
+// sample (context.sample: the block renders it and sends nothing). Each is used only when present.
 (() => {
   'use strict';
 
+  // <words> The blocks' English words: swell.json storefront.text.words, exactly (test/unit/embed-words.test.ts)
   const WORDS = {
-    loading: 'Loading…',
-    failed: 'Something went wrong. Please try again.',
-    offline: "Couldn't reach the store. Check your connection and try again.",
-    retry: 'Try again',
-    form_errors: 'Some fields need another look. Each one says why.',
-    sign_in: 'Sign in',
-
-    apply_title: 'Apply for a wholesale account',
-    apply_text: 'Tell us about your business. We review every application and reply by email.',
-    apply_business: 'Your business',
-    apply_company: 'Company name',
-    apply_business_type: 'Type of business',
-    apply_tax_id: 'EIN or resale permit number',
-    apply_tax_id_hint: 'A business number only. Never enter a Social Security number.',
-    apply_website: 'Website',
-    apply_city: 'City',
-    apply_country: 'Country',
-    apply_contact: 'Contact',
-    apply_first_name: 'First name',
-    apply_last_name: 'Last name',
-    apply_email: 'Email',
-    apply_email_hint: "Your account's email. We'll reply there.",
-    apply_phone: 'Phone',
-    apply_certificate: 'Have a resale or tax exemption certificate?',
-    apply_certificate_text: "Add its details so we can set up tax-exempt ordering once you're approved.",
-    apply_permit: 'Certificate or permit number',
-    apply_permit_states: 'States or regions it covers',
-    apply_permit_expires: 'Expiry date',
-    apply_message: 'Anything we should know?',
-    apply_required: 'required',
-    apply_required_note: 'Fields marked * are required.',
-    apply_trap: 'Leave this empty',
-    apply_submit: 'Send application',
-    apply_sending: 'Sending…',
-    apply_signin: 'Already approved?',
-    apply_privacy: 'We use these details to review your application.',
-    apply_sent_title: 'Application sent',
-    apply_review_title: 'Your application is under review',
-    apply_review_text: "We'll review it {time} and email you with the answer.",
-    apply_approved_title: "You're approved",
-    apply_approved_text: "Your wholesale prices show across the store when you're signed in.",
-    apply_shop: 'Start shopping',
-    apply_account: 'Your account',
-    apply_next: 'What happens next',
-    apply_steps: [
-      ['We review your application', 'We check the details you send us.'],
-      ['You get an email', 'With how to sign in and set your password.'],
-      ['Order at your prices', 'Your prices show across the store once you sign in.'],
-    ],
-    apply_step_email_signed_in: 'With the answer, at your account\'s email.',
-
-    quotes_title: 'Your quotes',
-    quote: 'Quote {number}',
-    quote_line: '{count} line',
-    quote_lines: '{count} lines',
-    quote_po: 'PO number: {po}',
-    quote_requested: 'Requested',
-    quote_quoted: 'Ready to accept',
-    quote_accepted: 'Accepted',
-    quote_ordered: 'Ordered',
-    quote_declined: 'Declined',
-    quote_expired: 'Expired',
-    quote_valid_until: 'Valid until {date}',
-    quote_awaiting: "We're pricing it and will email you.",
-    quote_accept: 'Accept',
-    quote_accepting: 'Accepting…',
-    quote_accept_named: 'Accept quote {number}',
-    quote_decline: 'Decline',
-    quote_decline_named: 'Decline quote {number}',
-    quote_reason: 'Reason (optional)',
-    quote_decline_send: 'Decline quote',
-    quote_declining: 'Declining…',
-    quote_keep: 'Keep it',
-    quote_checkout: 'Check out this quote',
-    quote_checkout_note: 'Opens a separate checkout at your quoted prices. Your cart stays as it is.',
-    quote_order: 'Order {number}',
-    quote_show_lines: 'Show lines',
-    quote_product: 'Product',
-    quote_quantity: 'Qty',
-    quote_asked: 'Asked at',
-    quote_quoted_price: 'Quoted',
-    quote_reply: 'Note from us',
-    quotes_none: "No quotes yet. Request one from your cart: we'll price it and email you.",
-
-    terms_title: 'Payment terms',
-    terms_terms: 'Terms',
-    terms_net: 'Net {days}',
-    terms_none: 'No payment terms yet',
-    terms_none_text: 'You pay at checkout. Ask us about paying on terms.',
-    terms_limit: 'Credit limit',
-    terms_available: 'Available',
-    terms_minimum: 'Minimum order',
-    terms_used_of: '{used} used of {limit}',
-    terms_hold: 'New orders on terms are on hold until overdue invoices are paid.',
-    terms_open: 'Open invoices',
-    terms_invoice: 'Invoice',
-    terms_due: 'Due',
-    terms_amount: 'Amount',
-    terms_overdue: 'Overdue',
-    terms_view_invoice: 'View invoice {number}',
-    terms_none_open: 'No open invoices.',
-    terms_how_to_pay: 'How to pay',
-
-    qo_title: 'Quick order',
-    qo_text: 'Enter SKUs and quantities, or paste a list from a spreadsheet.',
-    qo_sku: 'SKU',
-    qo_qty: 'Quantity',
-    qo_sku_row: 'SKU, row {n}',
-    qo_qty_row: 'Quantity, row {n}',
-    qo_add_row: 'Add a row',
-    qo_paste: 'Paste a list',
-    qo_paste_label: 'SKUs and quantities',
-    qo_paste_hint: 'One SKU and quantity a line, like CUP-12 24. Columns copied from a spreadsheet work too.',
-    qo_found: '{count} found',
-    qo_rounded: 'rounded up to {to}',
-    qo_rounded_list: 'Rounded up: {list}.',
-    qo_looking: 'Looking up…',
-    qo_submit: 'Add to cart',
-    qo_checking: 'Checking…',
-    qo_adding: 'Adding…',
-    qo_empty: 'Enter at least one SKU.',
-    qo_none: "None of these can be added. Each line says why.",
-    qo_some: "Some lines can't be added. Each one says why.",
-    qo_add_rest: 'Add the other {count}',
-    qo_line: '{count} line',
-    qo_lines: '{count} lines',
-    qo_added: 'Added {lines} to your cart.',
-    qo_added_some: "Some items couldn't be added to your cart.",
-    qo_added_none: "The items couldn't be added to your cart.",
-    qo_guest: 'Sign in to your wholesale account to order by SKU.',
-    qo_review: "Your wholesale application is under review. Quick order opens once you're approved.",
-    qo_not_buyer: 'Quick order is for approved wholesale buyers.',
-
-    po_label: 'PO number',
-    po_hint: 'Shows on your order and invoice.',
-    po_required_hint: 'Required to pay on terms. Shows on your order and invoice.',
-    po_save: 'Save',
-    po_saving: 'Saving…',
-    po_saved: 'Saved',
-    po_invalid: 'Use letters, digits, spaces and - _ / # . only.',
-    rq_text: 'Need a price for a large order?',
-    rq_open: 'Request a quote',
-    rq_notes: 'Notes for us (optional)',
-    rq_note: "We'll price your cart and email you. Your cart stays as it is.",
-    rq_send: 'Send quote request',
-    rq_sending: 'Sending…',
-    rq_cancel: 'Cancel',
+    "loading": "Loading…",
+    "failed": "Something went wrong. Please try again.",
+    "offline": "Couldn't reach the store. Check your connection and try again.",
+    "retry": "Try again",
+    "rate_limited": "Too many changes at once. Wait a minute and try again.",
+    "form_errors": "Some fields need another look. Each one says why.",
+    "sign_in": "Sign in",
+    "apply_title": "Apply for a wholesale account",
+    "apply_text": "Tell us about your business. We review every application and reply by email.",
+    "apply_business": "Your business",
+    "apply_company": "Company name",
+    "apply_business_type": "Type of business",
+    "apply_tax_id": "EIN or resale permit number",
+    "apply_tax_id_hint": "A business number only. Never enter a Social Security number.",
+    "apply_website": "Website",
+    "apply_city": "City",
+    "apply_country": "Country",
+    "apply_contact": "Contact",
+    "apply_first_name": "First name",
+    "apply_last_name": "Last name",
+    "apply_email": "Email",
+    "apply_email_hint": "Your account's email. We'll reply there.",
+    "apply_phone": "Phone",
+    "apply_certificate": "Have a resale or tax exemption certificate?",
+    "apply_certificate_text": "Add its details so we can set up tax-exempt ordering once you're approved.",
+    "apply_permit": "Certificate or permit number",
+    "apply_permit_states": "States or regions it covers",
+    "apply_permit_expires": "Expiry date",
+    "apply_message": "Anything we should know?",
+    "apply_required": "required",
+    "apply_required_note": "Fields marked * are required.",
+    "apply_trap": "Leave this empty",
+    "apply_submit": "Send application",
+    "apply_sending": "Sending…",
+    "apply_signin": "Already approved?",
+    "apply_privacy": "We use these details to review your application.",
+    "apply_sent_title": "Application sent",
+    "apply_review_title": "Your application is under review",
+    "apply_review_text": "We'll review it {time} and email you with the answer.",
+    "apply_review_soon": "We'll review it soon and email you with the answer.",
+    "apply_approved_title": "You're approved",
+    "apply_approved_text": "Your wholesale prices show across the store when you're signed in.",
+    "apply_shop": "Start shopping",
+    "apply_account": "Your account",
+    "apply_next": "What happens next",
+    "apply_step_1": "We review your application",
+    "apply_step_1_text": "We check the details you send us.",
+    "apply_step_2": "You get an email",
+    "apply_step_2_text": "With how to sign in and set your password.",
+    "apply_step_2_signed_in": "With the answer, at your account's email.",
+    "apply_step_3": "Order at your prices",
+    "apply_step_3_text": "Your prices show across the store once you sign in.",
+    "quotes_title": "Your quotes",
+    "quote": "Quote {number}",
+    "quote_lines": {
+      "one": "{count} line",
+      "other": "{count} lines"
+    },
+    "quote_po": "PO number: {po}",
+    "quote_requested": "Requested",
+    "quote_quoted": "Ready to accept",
+    "quote_accepted": "Accepted",
+    "quote_ordered": "Ordered",
+    "quote_declined": "Declined",
+    "quote_expired": "Expired",
+    "quote_valid_until": "Valid until {date}",
+    "quote_awaiting": "We're pricing it and will email you.",
+    "quote_accept": "Accept",
+    "quote_accepting": "Accepting…",
+    "quote_accept_named": "Accept quote {number}",
+    "quote_decline": "Decline",
+    "quote_decline_named": "Decline quote {number}",
+    "quote_reason": "Reason (optional)",
+    "quote_decline_send": "Decline quote",
+    "quote_declining": "Declining…",
+    "quote_keep": "Keep it",
+    "quote_checkout": "Check out this quote",
+    "quote_checkout_note": "Opens a separate checkout at your quoted prices. Your cart stays as it is.",
+    "quote_order": "Order {number}",
+    "quote_show_lines": "Show lines",
+    "quote_product": "Product",
+    "quote_quantity": "Qty",
+    "quote_asked": "Asked at",
+    "quote_quoted_price": "Quoted",
+    "quote_reply": "Note from us",
+    "quotes_none": "No quotes yet. Request one from your cart: we'll price it and email you.",
+    "terms_title": "Payment terms",
+    "terms_terms": "Terms",
+    "terms_net": "Net {days}",
+    "terms_none": "No payment terms yet",
+    "terms_none_text": "You pay at checkout. Ask us about paying on terms.",
+    "terms_limit": "Credit limit",
+    "terms_available": "Available",
+    "terms_minimum": "Minimum order",
+    "terms_used_of": "{used} used of {limit}",
+    "terms_hold": "New orders on terms are on hold until overdue invoices are paid.",
+    "terms_open": "Open invoices",
+    "terms_invoice": "Invoice",
+    "terms_due": "Due",
+    "terms_amount": "Amount",
+    "terms_overdue": "Overdue",
+    "terms_view_invoice": "View invoice {number}",
+    "terms_none_open": "No open invoices.",
+    "terms_how_to_pay": "How to pay",
+    "qo_title": "Quick order",
+    "qo_text": "Enter SKUs and quantities, or paste a list from a spreadsheet.",
+    "qo_sku": "SKU",
+    "qo_qty": "Quantity",
+    "qo_sku_row": "SKU, row {n}",
+    "qo_qty_row": "Quantity, row {n}",
+    "qo_add_row": "Add a row",
+    "qo_paste": "Paste a list",
+    "qo_paste_label": "SKUs and quantities",
+    "qo_paste_hint": "One SKU and quantity a line, like CUP-12 24. Columns copied from a spreadsheet work too.",
+    "qo_found": "{count} found",
+    "qo_rounded": "rounded up to {to}",
+    "qo_rounded_list": "Rounded up: {list}.",
+    "qo_looking": "Looking up…",
+    "qo_submit": "Add to cart",
+    "qo_checking": "Checking…",
+    "qo_adding": "Adding…",
+    "qo_empty": "Enter at least one SKU.",
+    "qo_none": "None of these can be added. Each line says why.",
+    "qo_some": "Some lines can't be added. Each one says why.",
+    "qo_add_rest": {
+      "one": "Add the other line",
+      "other": "Add the other {count} lines"
+    },
+    "qo_added": {
+      "one": "Added {count} line to your cart.",
+      "other": "Added {count} lines to your cart."
+    },
+    "qo_added_some": "Some items couldn't be added to your cart.",
+    "qo_added_none": "The items couldn't be added to your cart.",
+    "qo_item_unavailable": "A product isn't available right now, so nothing was added.",
+    "qo_quantity_unavailable": "There isn't enough stock for these quantities, so nothing was added.",
+    "qo_guest": "Sign in to your wholesale account to order by SKU.",
+    "qo_review": "Your wholesale application is under review. Quick order opens once you're approved.",
+    "qo_not_buyer": "Quick order is for approved wholesale buyers.",
+    "qo_apply": "Apply for a wholesale account",
+    "po_label": "PO number",
+    "po_hint": "Shows on your order and invoice.",
+    "po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
+    "po_save": "Save",
+    "po_saving": "Saving…",
+    "po_saved": "Saved",
+    "po_invalid": "Use letters, digits, spaces and - _ / # . only.",
+    "rq_text": "Need a price for a large order?",
+    "rq_open": "Request a quote",
+    "rq_notes": "Notes for us (optional)",
+    "rq_note": "We'll price your cart and email you. Your cart stays as it is.",
+    "rq_send": "Send quote request",
+    "rq_sending": "Sending…",
+    "rq_cancel": "Cancel"
   };
 
-  const t = (key, vars) => {
-    const text = WORDS[key] ?? key;
-    return vars ? text.replace(/\{(\w+)\}/g, (m, k) => (vars[k] ?? m)) : text;
+  const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+  // A word with its {placeholders} filled, its plural form picked from values.count
+  function fill(word, values, rules) {
+    let w = word;
+    if (w && typeof w === 'object') w = typeof values?.count === 'number' && has(w, rules.select(values.count)) ? w[rules.select(values.count)] : w.other;
+    if (typeof w !== 'string') return null;
+    return values ? w.replace(/\{([a-z][a-z0-9_]*)\}/g, (m, k) => (has(values, k) ? String(values[k]) : m)) : w;
+  }
+  const pluralRules = (locale) => {
+    try {
+      return new Intl.PluralRules(locale);
+    } catch {
+      return new Intl.PluralRules('en');
+    }
   };
+  // The block's t(key, values?): the storefront's words for the page when it gives them (context.text, filled by
+  // context.t), else WORDS; a key the storefront's words lack (an older declaration) falls back to WORDS too
+  function wordsOf(context) {
+    const given = context.text && typeof context.text === 'object' ? context.text : null;
+    const host = given && typeof context.t === 'function' ? context.t : null;
+    const rules = pluralRules(context.storefront && context.storefront.locale);
+    const english = pluralRules('en');
+    return (key, values) => {
+      if (given && has(given, key)) {
+        const word = host ? host(key, values) : fill(given[key], values, rules);
+        if (typeof word === 'string' && word !== key) return word;
+      }
+      return has(WORDS, key) ? fill(WORDS[key], values, english) : key;
+    };
+  }
+  // </words>
 
   // Tones mix a hue with the theme's own text color, so they read on light and dark themes alike
   const CSS = `
@@ -188,6 +225,7 @@
 h2,h3,p,dl,dd,ol,ul{margin:0}
 h2{font-family:var(--swell-font-heading,inherit);font-size:1.5em;line-height:1.2}
 h3{font-size:1.05em;line-height:1.3}
+.in h2{font-size:1.25em}
 a{color:inherit}
 .muted{color:var(--wd-muted)}.small{font-size:.875em}
 .wd{display:grid;gap:calc(var(--wd-gap)*1.5)}
@@ -339,15 +377,26 @@ tbody th{font-weight:600}
     return svg;
   }
 
-  // The block's shadow root, with this file's styles. alive() is false once the storefront removed the block.
-  function setup(element, label) {
+  // Each mount's words (wordsOf), made once
+  const tOfs = new WeakMap();
+  function tOf(context) {
+    if (!tOfs.has(context)) tOfs.set(context, wordsOf(context));
+    return tOfs.get(context);
+  }
+
+  // The block's shadow root, with this file's styles, and its words. alive() is false once the storefront removed the
+  // block. A block inside a section (the account section's column, the cart summary: an inline app block) gets smaller
+  // headings than a section of its own.
+  function setup(element, context, labelKeys) {
+    const t = tOf(context);
     const root = element.shadowRoot || element.attachShadow({ mode: 'open' });
     if (!sheet) {
       sheet = new CSSStyleSheet();
       sheet.replaceSync(CSS);
     }
     root.adoptedStyleSheets = [sheet];
-    const box = h('section', { class: 'wd', 'aria-label': label });
+    const inline = Boolean(element.closest && element.closest('[data-block-type]'));
+    const box = h('section', { class: inline ? 'wd in' : 'wd', 'aria-label': [].concat(labelKeys).map((k) => t(k)).join(', ') });
     root.replaceChildren(box);
     // With nothing to show (a guest, a buyer who isn't approved, an empty cart) the block's element is hidden, so the
     // storefront can drop the room around it.
@@ -355,7 +404,7 @@ tbody th{font-weight:600}
     new MutationObserver(fit).observe(box, { childList: true });
     fit();
     let on = true;
-    return { root, box, alive: () => on, stop: () => { on = false; root.replaceChildren(); } };
+    return { root, box, t, alive: () => on, stop: () => { on = false; root.replaceChildren(); } };
   }
 
   // Calls the app. Resolves with its JSON answer; a refusal (422 with errors) resolves too. Anything else rejects with
@@ -374,15 +423,15 @@ tbody th{font-weight:600}
     try {
       res = await fetch(proxy + path, init);
     } catch {
-      throw new Error(t('offline'));
+      throw new Error(tOf(context)('offline'));
     }
     const data = await res.json().catch(() => ({}));
     if (res.ok || (res.status === 422 && data && data.errors)) return data;
-    throw new Error(data && typeof data.error === 'string' && res.status < 500 ? data.error : t('failed'));
+    throw new Error(data && typeof data.error === 'string' && res.status < 500 ? data.error : tOf(context)('failed'));
   }
 
-  const loading = (box) => box.replaceChildren(h('p', { class: 'muted', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), t('loading')));
-  const failed = (box, err, retry) =>
+  const loading = (box, t) => box.replaceChildren(h('p', { class: 'muted', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), t('loading')));
+  const failed = (box, t, err, retry) =>
     box.replaceChildren(h('div', { class: 'note error', role: 'alert' }, h('p', null, err.message), h('button', { type: 'button', class: 'btn secondary', onclick: retry }, t('retry'))));
 
   const localeOf = (context) => (context.storefront && context.storefront.locale) || document.documentElement.lang || undefined;
@@ -419,6 +468,9 @@ tbody th{font-weight:600}
 
   // A path on this storefront, under the page's language once the storefront offers context.href
   const hrefOf = (context, path) => (typeof context.href === 'function' ? context.href(path) : path);
+  // A page prop's value (a root path, without the language prefix), else the app's own page
+  const PATH_RE = /^\/(?!\/)[A-Za-z0-9._~%/-]{0,199}$/;
+  const pageOf = (props, key, own) => (typeof props[key] === 'string' && PATH_RE.test(props[key]) && !/(^|\/)\.{1,2}(\/|$)/.test(props[key]) ? props[key] : own);
   const signInHref = (context) => `${hrefOf(context, '/account/login')}?return=${encodeURIComponent(location.pathname)}`;
   // The page's h1 when the block is the page's body, else the block's h2
   const headingTag = (context) => (context.page && context.page.body === true ? 'h1' : 'h2');
@@ -427,6 +479,8 @@ tbody th{font-weight:600}
   const accountOverview = (context) => !inAccount(context) || !context.page.view || context.page.view === 'overview';
   // The storefront's own cart for this block, when it offers one (not in editor frames)
   const cartOf = (context) => (context.cart && typeof context.cart === 'object' ? context.cart : null);
+  // In the storefront editor, the block's sample: render it, send nothing, read no shopper data
+  const isSample = (context) => context.sample !== undefined && context.sample !== null;
   const ACTIONS = '/__site/actions/wholesale_desk';
   const invalid = (el, on) => (on ? el.setAttribute('aria-invalid', 'true') : el.removeAttribute('aria-invalid'));
   // A form that posts to this app's action (or the storefront's own route) and loads the next page with its message
@@ -444,22 +498,26 @@ tbody th{font-weight:600}
   // ---------- Account application ----------
 
   function mountApplication(element, context) {
-    const { box, alive, stop } = setup(element, t('apply_title'));
+    const { box, t, alive, stop } = setup(element, context, 'apply_title');
     const props = context.props || {};
 
     function load() {
-      loading(box);
+      loading(box, t);
       call(context, '/wholesale').then(
         (state) => alive() && render(state),
-        (err) => alive() && failed(box, err, load),
+        (err) => alive() && failed(box, t, err, load),
       );
     }
 
+    const step = (title, line) => h('li', null, h('div', null, h('strong', null, title), h('span', null, line)));
     function card(body, withSteps, signedIn) {
       const steps = withSteps && on(props, 'show_steps')
         ? h('aside', { 'aria-label': t('apply_next') },
           h('h3', null, t('apply_next')),
-          h('ol', { class: 'steps-list' }, WORDS.apply_steps.map(([title, line], i) => h('li', null, h('div', null, h('strong', null, title), h('span', null, signedIn && i === 1 ? t('apply_step_email_signed_in') : line))))))
+          h('ol', { class: 'steps-list' },
+            step(t('apply_step_1'), t('apply_step_1_text')),
+            step(t('apply_step_2'), t(signedIn ? 'apply_step_2_signed_in' : 'apply_step_2_text')),
+            step(t('apply_step_3'), t('apply_step_3_text'))))
         : null;
       box.replaceChildren(h('div', { class: steps ? 'apply steps' : 'apply' },
         h('div', { class: 'card' }, h(headingTag(context), null, text(props, 'heading', t('apply_title'))), body), steps));
@@ -468,13 +526,15 @@ tbody th{font-weight:600}
     const stateBox = (name, title, line, extra) => h('div', { class: 'state', role: 'status' }, h('h3', null, icon(name), title), line ? h('p', null, line) : null, extra);
 
     function render(state) {
+      if (!state || typeof state !== 'object') state = {};
       if (state.approved) {
         card(stateBox('check', t('apply_approved_title'), t('apply_approved_text'),
           h('div', { class: 'btns' },
             h('a', { class: 'btn', href: hrefOf(context, '/') }, t('apply_shop')),
             inAccount(context) ? null : h('a', { class: 'btn secondary', href: hrefOf(context, '/account') }, t('apply_account')))));
       } else if (state.application && state.application.status === 'new') {
-        card(stateBox('clock', t('apply_review_title'), t('apply_review_text', { time: state.review_time || 'soon' })));
+        const time = typeof state.review_time === 'string' ? state.review_time.trim() : '';
+        card(stateBox('clock', t('apply_review_title'), time ? t('apply_review_text', { time }) : t('apply_review_soon')));
       } else {
         form(state);
       }
@@ -572,7 +632,7 @@ tbody th{font-weight:600}
       let busy = false;
       f.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (busy) return;
+        if (busy || isSample(context)) return;
         busy = true;
         clear();
         button.disabled = true;
@@ -598,23 +658,24 @@ tbody th{font-weight:600}
       card([intro ? h('p', { class: 'lead' }, intro) : null, f], true, state.signed_in);
     }
 
-    load();
+    if (isSample(context)) render(context.sample);
+    else load();
     return stop;
   }
 
   // ---------- Payment terms ----------
 
   function mountTerms(element, context) {
-    const { box, alive, stop } = setup(element, t('terms_title'));
+    const { box, t, alive, stop } = setup(element, context, 'terms_title');
     if (!accountOverview(context)) return stop;
     const props = context.props || {};
     const locale = localeOf(context);
 
     function load() {
-      loading(box);
+      loading(box, t);
       call(context, '/terms').then(
         (v) => alive() && render(v),
-        (err) => alive() && failed(box, err, load),
+        (err) => alive() && failed(box, t, err, load),
       );
     }
 
@@ -670,7 +731,8 @@ tbody th{font-weight:600}
               : null) : null)));
     }
 
-    load();
+    if (isSample(context)) render(context.sample);
+    else load();
     return stop;
   }
 
@@ -679,21 +741,22 @@ tbody th{font-weight:600}
   const STATUS = ['requested', 'quoted', 'accepted', 'ordered', 'declined', 'expired'];
 
   function mountQuotes(element, context) {
-    const { box, alive, stop } = setup(element, t('quotes_title'));
+    const { box, t, alive, stop } = setup(element, context, 'quotes_title');
     if (!accountOverview(context)) return stop;
     const props = context.props || {};
     const locale = localeOf(context);
     let flash = null; // the app's last answer, kept above the list after it reloads
 
     function load(quiet) {
-      if (!quiet) loading(box);
+      if (!quiet) loading(box, t);
       return call(context, '/quotes').then(
         (v) => alive() && render(v),
-        (err) => alive() && failed(box, err, () => load()),
+        (err) => alive() && failed(box, t, err, () => load()),
       );
     }
 
     async function act(path, body, button, busyText) {
+      if (isSample(context)) return;
       const label = Array.from(button.childNodes);
       button.disabled = true;
       button.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), busyText);
@@ -734,7 +797,7 @@ tbody th{font-weight:600}
       const count = typeof q.item_count === 'number' ? q.item_count : lines.length;
       const checkout = q.status === 'accepted' ? safeUrl(q.checkout_url) : null;
       const word = STATUS.includes(q.status) ? t(`quote_${q.status}`) : '';
-      const sub = [date(q.date_created, locale), t(count === 1 ? 'quote_line' : 'quote_lines', { count }), q.po_number ? t('quote_po', { po: q.po_number }) : ''].filter(Boolean).join(' · ');
+      const sub = [date(q.date_created, locale), t('quote_lines', { count }), q.po_number ? t('quote_po', { po: q.po_number }) : ''].filter(Boolean).join(' · ');
 
       let acts = null;
       if (q.status === 'quoted') {
@@ -801,7 +864,9 @@ tbody th{font-weight:600}
       showFlash();
     }
 
-    load();
+    // the editor's sample: the quotes data source's declared sample (a list of quotes)
+    if (isSample(context)) render(Array.isArray(context.sample) ? { signed_in: true, results: context.sample } : context.sample);
+    else load();
     return stop;
   }
 
@@ -810,35 +875,43 @@ tbody th{font-weight:600}
   const ROWS = 5; // rows shown at first; up to MAX_ROWS (swell.json quick_order fields sku_1 … sku_10)
   const MAX_ROWS = 10;
   const SKU_RE = /^[A-Za-z0-9][A-Za-z0-9._\-/#+]{0,63}$/;
+  // The storefront cart's notices (context.cart's result.notice) in the block's words; any other refusal is qo_added_none
+  const NOTICE_WORDS = { partial: 'qo_added_some', item_unavailable: 'qo_item_unavailable', quantity_unavailable: 'qo_quantity_unavailable', rate_limited: 'rate_limited', unavailable: 'failed', session_reset: 'failed' };
 
   function mountQuickOrder(element, context) {
-    const { box, alive, stop } = setup(element, t('qo_title'));
+    const { box, t, alive, stop } = setup(element, context, 'qo_title');
     if (!accountOverview(context)) return stop;
     const props = context.props || {};
 
     function load() {
-      loading(box);
+      loading(box, t);
       call(context, '/wholesale').then(
         (state) => alive() && render(state),
-        (err) => alive() && failed(box, err, load),
+        (err) => alive() && failed(box, t, err, load),
       );
     }
 
     const card = (...body) => box.replaceChildren(h('div', { class: 'card' },
       h(headingTag(context), null, text(props, 'heading', t('qo_title'))), ...body));
 
+    // the application page: the block's Application page setting, else the app's own
+    const apply = () => hrefOf(context, pageOf(props, 'apply_page', '/wholesale/apply'));
+
     function render(state) {
       if (state.approved) return form();
       // on account pages the block is for buyers only; elsewhere it says why there is no form
       if (inAccount(context)) return box.replaceChildren();
       if (!state.signed_in) {
-        return card(h('p', { class: 'lead' }, t('qo_guest')), h('div', { class: 'btns' }, h('a', { class: 'btn', href: signInHref(context) }, t('sign_in'))));
+        return card(h('p', { class: 'lead' }, t('qo_guest')), h('div', { class: 'btns' },
+          h('a', { class: 'btn', href: signInHref(context) }, t('sign_in')),
+          h('a', { class: 'btn secondary', href: apply() }, t('qo_apply'))));
       }
-      const pending = state.application && state.application.status === 'new';
-      card(h('p', { class: 'lead' }, t(pending ? 'qo_review' : 'qo_not_buyer')));
+      if (state.application && state.application.status === 'new') return card(h('p', { class: 'lead' }, t('qo_review')));
+      card(h('p', { class: 'lead' }, t('qo_not_buyer')), h('div', { class: 'btns' }, h('a', { class: 'btn', href: apply() }, t('qo_apply'))));
     }
 
-    function form() {
+    // sample: the editor's stand-in rows, {entries: [{sku, quantity, name, to?}]}
+    function form(sample) {
       const rows = [];
       const list = h('ol', { class: 'qo-rows' });
       const note = h('div', { class: 'note', role: 'alert', tabindex: '-1', hidden: true });
@@ -927,6 +1000,7 @@ tbody th{font-weight:600}
       let seq = 0;
       let timer = null;
       function changed(indexes) {
+        if (isSample(context)) return;
         for (const i of indexes) {
           const r = rows[i];
           if (!r) continue;
@@ -958,7 +1032,6 @@ tbody th{font-weight:600}
         submit.disabled = on;
         submit.replaceChildren(...(on ? [h('span', { class: 'spin', 'aria-hidden': 'true' }), label] : [t('qo_submit')]));
       }
-      const count = (n) => t(n === 1 ? 'qo_line' : 'qo_lines', { count: n });
 
       // Adds what can be added: through the storefront's cart when it offers one, else the app's action
       async function add(check) {
@@ -980,8 +1053,8 @@ tbody th{font-weight:600}
             lines.value = '';
             show({});
             const rounded = Array.isArray(check.rounded) && check.rounded.length ? ` ${t('qo_rounded_list', { list: check.rounded.join('; ') })}` : '';
-            say('success', `${t('qo_added', { lines: count(check.lines.length) })}${rounded}`);
-          } else say('error', t(status === 'partial' ? 'qo_added_some' : 'qo_added_none'));
+            say('success', `${t('qo_added', { count: check.lines.length })}${rounded}`);
+          } else say('error', t(status === 'error' || !result ? 'failed' : NOTICE_WORDS[result.notice] || (status === 'partial' ? 'qo_added_some' : 'qo_added_none')));
           return;
         }
         // the action adds the lines and the next page shows its message; only the lines that can be added are sent
@@ -992,7 +1065,7 @@ tbody th{font-weight:600}
       let working = false;
       f.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (working) return;
+        if (working || isSample(context)) return;
         note.hidden = true;
         if (!hasAny()) {
           say('error', t('qo_empty'));
@@ -1022,7 +1095,7 @@ tbody th{font-weight:600}
         const bad = Object.keys(check.errors || {}).length;
         if (!check.lines.length) return say('error', t('qo_none'));
         if (bad) {
-          const rest = h('button', { type: 'button', class: 'btn secondary small' }, t('qo_add_rest', { count: count(check.lines.length) }));
+          const rest = h('button', { type: 'button', class: 'btn secondary small' }, t('qo_add_rest', { count: check.lines.length }));
           rest.addEventListener('click', () => {
             if (working) return;
             working = true;
@@ -1036,30 +1109,58 @@ tbody th{font-weight:600}
         working = false;
       });
 
+      // the editor's sample: its rows, each with its product found
+      const given = sample && Array.isArray(sample.entries) ? sample.entries.filter((e) => e && typeof e.sku === 'string').slice(0, MAX_ROWS) : [];
+      given.forEach((e, i) => {
+        const r = rows[i] || addRow();
+        r.sku.value = e.sku;
+        if (typeof e.quantity === 'number') r.qty.value = String(e.quantity);
+      });
+      if (given.length) show({ entries: given.map((e, i) => ({ ...e, field: `sku_${i + 1}` })) });
+
       const intro = typeof props.text === 'string' ? props.text.trim() : t('qo_text');
       card(intro ? h('p', { class: 'lead' }, intro) : null, f);
     }
 
-    load();
+    if (isSample(context)) form(context.sample);
+    else load();
     return stop;
   }
 
   // ---------- PO number and quote (cart) ----------
 
   const PO_RE = /^[A-Za-z0-9 \-_/#.]*$/; // the storefront's /cart/po rule
+  // A PO number the storefront refused, kept for the block's next mount: in the cart's sections the storefront draws the
+  // block again before setPoNumber answers, so the mount that asked is gone by then
+  const PO_KEPT = 'wholesale_desk:po';
+  function keep(value) {
+    try {
+      if (value) sessionStorage.setItem(PO_KEPT, JSON.stringify(value));
+      else sessionStorage.removeItem(PO_KEPT);
+    } catch {}
+  }
+  function kept() {
+    try {
+      const v = JSON.parse(sessionStorage.getItem(PO_KEPT) || 'null');
+      sessionStorage.removeItem(PO_KEPT);
+      return v && typeof v.value === 'string' && typeof v.error === 'string' ? v : null;
+    } catch {
+      return null;
+    }
+  }
 
   function mountPoQuote(element, context) {
-    const { box, alive, stop } = setup(element, `${t('po_label')}, ${t('rq_open')}`);
+    const { box, t, alive, stop } = setup(element, context, ['po_label', 'rq_open']);
     const props = context.props || {};
     const cart = cartOf(context);
     // an empty cart has nothing to number or price, once the storefront says how many lines it has
-    if (cart && typeof cart.count === 'function' && cart.count() === 0) return stop;
+    if (!isSample(context) && cart && typeof cart.count === 'function' && cart.count() === 0) return stop;
 
     function load() {
-      loading(box);
+      loading(box, t);
       call(context, '/cart').then(
         (state) => alive() && render(state),
-        (err) => alive() && failed(box, err, load),
+        (err) => alive() && failed(box, t, err, load),
       );
     }
 
@@ -1095,9 +1196,10 @@ tbody th{font-weight:600}
         h('div', { class: 'inline' }, po, save),
         h('span', { id: `${poId}-hint`, class: 'hint' }, t(state.po_required ? 'po_required_hint' : 'po_hint')),
         poErr);
+      const refusal = (result) => t(!result || result.status === 'error' ? 'failed' : result.notice === 'po_invalid' ? 'po_invalid' : result.notice === 'rate_limited' ? 'rate_limited' : 'failed');
       poForm.addEventListener('submit', async (event) => {
         event.preventDefault();
-        if (!poValid()) return;
+        if (isSample(context) || !poValid()) return;
         save.disabled = true;
         save.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('po_saving'));
         if (cart && typeof cart.setPoNumber === 'function') {
@@ -1107,13 +1209,18 @@ tbody th{font-weight:600}
           } catch {
             result = null;
           }
-          if (!alive()) return;
+          const ok = Boolean(result && result.status === 'ok');
+          if (!alive()) {
+            // drawn again: the new mount shows the saved number, or this refusal
+            if (!ok) keep({ value: po.value.trim(), error: refusal(result) });
+            return;
+          }
           save.disabled = false;
           save.replaceChildren(t('po_save'));
-          if (result && result.status === 'ok') {
+          if (ok) {
             saved = po.value.trim();
             mark();
-          } else poError(result && result.notice === 'po_invalid' ? t('po_invalid') : t('failed'));
+          } else poError(refusal(result));
           return;
         }
         po.value = po.value.trim();
@@ -1140,7 +1247,7 @@ tbody th{font-weight:600}
         open.addEventListener('click', () => toggle(qForm.hidden));
         qForm.addEventListener('submit', (event) => {
           event.preventDefault();
-          if (!poValid()) return; // the PO typed above goes with the request, saved or not
+          if (isSample(context) || !poValid()) return; // the PO typed above goes with the request, saved or not
           send.disabled = true;
           send.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('rq_sending'));
           postForm(box, `${ACTIONS}/request_quote`, { notes: notes.value, po_number: po.value.trim(), _return: location.pathname });
@@ -1149,9 +1256,16 @@ tbody th{font-weight:600}
       }
 
       box.replaceChildren(h('div', { class: 'tools' }, poForm, quote));
+      const refused = isSample(context) ? null : kept();
+      if (refused) {
+        po.value = refused.value;
+        mark();
+        poError(refused.error);
+      }
     }
 
-    load();
+    if (isSample(context)) render(context.sample);
+    else load();
     return stop;
   }
 

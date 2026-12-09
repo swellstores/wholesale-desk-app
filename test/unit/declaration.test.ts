@@ -55,13 +55,29 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
     expect(entry.actions.map((a) => a.id)).toEqual(['apply', 'quick_order', 'request_quote', 'accept_quote', 'decline_quote']);
   });
 
-  it('reads both account pages, each answered by its own account source', () => {
-    const pages = (read() as BridgeEntry & { pages?: any[] }).pages ?? [];
+  it('reads both account pages and the application page, whose body is the application block', () => {
+    const entry = read() as BridgeEntry & { pages?: any[]; refusedPages?: any[] };
     expect(warnings).toEqual([]);
-    expect(pages.map((p) => [p.id, p.path, p.requires, p.primary])).toEqual([
-      ['quotes', '/wholesale/quotes', 'account', 'quotes_page'],
-      ['invoices', '/wholesale/invoices', 'account', 'invoices_page'],
+    expect(entry.refusedPages).toBeUndefined();
+    expect((entry.pages ?? []).map((p) => [p.id, p.path, p.requires, p.primary, p.block, p.role])).toEqual([
+      ['quotes', '/wholesale/quotes', 'account', 'quotes_page', null, null],
+      ['invoices', '/wholesale/invoices', 'account', 'invoices_page', null, null],
+      ['apply', '/wholesale/apply', 'none', null, 'wholesale_application', 'apply'],
     ]);
+  });
+
+  it('offers the application page to Store access: open to anyone, no params, suggested by its role', () => {
+    const apply = (read() as BridgeEntry & { pages?: any[] }).pages!.find((p) => p.id === 'apply');
+    expect(apply).toMatchObject({ requires: 'none', params: [], role: 'apply', block: 'wholesale_application', data: [], index: true });
+  });
+
+  it('reads the shoppers\' words: every word kept, each with a note for merchants', () => {
+    const text = (read() as BridgeEntry & { text?: any }).text;
+    expect(warnings).toEqual([]);
+    expect(text.label).toBe('Wholesale Desk');
+    expect(text.default).toBe('en');
+    expect(text.words).toEqual(swellJson.storefront.text.words);
+    expect(Object.keys(text.notes)).toEqual(Object.keys(text.words));
   });
 
   it.skipIf(!loadEmbeds)('reads every embed block (one bad block or prop would drop them all)', () => {
@@ -71,10 +87,33 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
     const [entry] = embeds.readAppEmbeds([{ app: 'wholesale_desk', name: swellJson.name, script: 'https://example.com/embed.js', ...rest }]);
     expect(warnings).toEqual([]);
     expect(entry.blocks.map((b: Rec) => b.id)).toEqual(['wholesale_application', 'payment_terms', 'wholesale_quotes', 'quick_order', 'po_and_quote']);
-    // one-click placement: terms, quotes and quick order after the account page's own section, the PO number and quote
-    // request after the cart's summary; the application has no place yet
-    const account = { page: 'account', after: 'account_view' };
-    expect(entry.blocks.map((b: Rec) => b.position)).toEqual([undefined, account, account, account, { page: 'cart', after: 'cart_summary' }]);
+    // one-click placement inside the account page's own section (terms above quotes above quick order: each goes last)
+    // and inside the cart's summary; as a section of their own where the theme's section takes no app blocks
+    const account = { page: 'account', section: 'account_view' };
+    expect(entry.blocks.map((b: Rec) => b.position)).toEqual([undefined, account, account, account, { page: 'cart', section: 'cart_summary' }]);
+    expect(entry.blocks.map((b: Rec) => b.placements)).toEqual([undefined, ...Array(4).fill(['section', 'inline'])]);
+  });
+
+  it.skipIf(!loadEmbeds)('every block has a sample for the editor: a data source\'s declared sample, or its own data', () => {
+    const { script, integrity, ...rest } = swellJson.storefront.embeds;
+    const [entry] = embeds.readAppEmbeds([{ app: 'wholesale_desk', name: swellJson.name, script: 'https://example.com/embed.js', ...rest }]);
+    expect(warnings).toEqual([]);
+    const sources = read().data.map((d) => d.id);
+    for (const b of entry.blocks) {
+      expect(b.sample, b.id).toBeTruthy();
+      if ('source' in b.sample) expect(sources, b.id).toContain(b.sample.source);
+      else expect(b.sample.data, b.id).toBeTruthy();
+    }
+    expect(entry.blocks.map((b: Rec) => b.sample.source ?? null)).toEqual([null, 'terms', 'quotes', null, null]);
+  });
+
+  it.skipIf(!loadEmbeds)('quick order\'s application link is a page prop: one of the app\'s own pages', () => {
+    const { script, integrity, ...rest } = swellJson.storefront.embeds;
+    const [entry] = embeds.readAppEmbeds([{ app: 'wholesale_desk', name: swellJson.name, script: 'https://example.com/embed.js', ...rest }]);
+    const quick = entry.blocks.find((b: Rec) => b.id === 'quick_order');
+    expect(quick.props.find((p: Rec) => p.id === 'apply_page')).toEqual({
+      id: 'apply_page', type: 'page', label: 'Application page', description: expect.any(String), from: 'app',
+    });
   });
 
   it('collection sources read fields their models have (plus id, date_created, date_updated)', () => {

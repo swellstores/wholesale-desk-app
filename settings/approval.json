@@ -1,6 +1,6 @@
 {
   "label": "Approval and ordering",
-  "description": "How business customers get approved, and who can order. What shoppers can see (the whole store, or prices) is your storefront's Store access setting in the editor; this app decides who can check out.",
+  "description": "How business customers get approved, and who can order. What shoppers can see (the whole store, or prices) is your storefront's Store access setting in the editor (Storefront settings › Store access), where you can choose this app's application page, /wholesale/apply, for its Apply link; this app decides who can check out.",
   "position": 1,
   "fields": [
     {

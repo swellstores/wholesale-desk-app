@@ -10,6 +10,6 @@ Sell to businesses from your Swell store. Wholesale Desk approves your business 
 - **Tax exemption.** Mark a company tax exempt once its certificate is on file, and its orders aren't taxed.
 - **Inside your dashboard.** A Wholesale tab on each customer, a Wholesale card on each order and a Trade prices tab on each product.
 
-Store access, in your storefront's editor, decides what shoppers can see: the whole store, or prices only for approved customers. Wholesale Desk decides who can order.
+Store access, in your storefront's editor, decides what shoppers can see: the whole store, or prices only for approved customers, with Wholesale Desk's application page open to everyone. Wholesale Desk decides who can order. Every word shoppers see can be changed and translated in your storefront's editor.
 
-Setup takes a few minutes: create your wholesale customer group, add a "Net terms" manual payment method, and add the Wholesale application block to a page in your storefront's editor.
+Setup takes a few minutes: create your wholesale customer group and add a "Net terms" manual payment method. Businesses apply at /wholesale/apply on your storefront.
