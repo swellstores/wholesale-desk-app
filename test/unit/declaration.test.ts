@@ -20,13 +20,17 @@ const HOST = '../../../wave/frontend/src/app-bridge.ts';
 const loadHost = import.meta.glob('../../../wave/frontend/src/app-bridge.ts')[HOST];
 const EMBEDS = '../../../wave/frontend/src/app-embeds.ts';
 const loadEmbeds = import.meta.glob('../../../wave/frontend/src/app-embeds.ts')[EMBEDS];
+const BLOCK = '../../../wave/frontend/src/app-block.ts';
+const loadBlock = import.meta.glob('../../../wave/frontend/src/app-block.ts')[BLOCK];
 type BridgeEntry = { data: any[]; actions: any[] };
 type BridgeAction = any;
 let host: any = null;
 let embeds: any = null;
+let blockLib: any = null;
 beforeAll(async () => {
   if (loadHost) host = await loadHost();
   if (loadEmbeds) embeds = await loadEmbeds();
+  if (loadBlock) blockLib = await loadBlock();
 });
 
 const json = import.meta.glob(['../../swell.json', '../../models/*.json', '../../settings/*.json'], { eager: true, import: 'default' }) as Record<string, any>;
@@ -114,6 +118,39 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
     expect(quick.props.find((p: Rec) => p.id === 'apply_page')).toEqual({
       id: 'apply_page', type: 'page', label: 'Application page', description: expect.any(String), from: 'app',
     });
+  });
+
+  it.skipIf(!loadBlock)('a placed block\'s line under the heading is Store text\'s word: its prop has no default', () => {
+    // Wave saves each prop's default into a new block's settings, and a saved line wins over the word
+    for (const id of ['wholesale_application', 'quick_order']) {
+      const block = swellJson.storefront.embeds.blocks.find((b: Rec) => b.id === id);
+      expect(block.props.find((p: Rec) => p.id === 'text'), id).toBeTruthy();
+      expect(blockLib.defaultSettings(block), id).not.toHaveProperty('text');
+    }
+  });
+
+  it('samples read true to life: invoices by due date, overdue ones counted, quotes in order, links off any store', () => {
+    const data = (id: string) => swellJson.storefront.data.find((d: Rec) => d.id === id).sample;
+    const terms = data('terms');
+    const due = terms.open_orders.map((o: Rec) => Date.parse(o.date_due));
+    expect(due).toEqual([...due].sort((a, b) => a - b));
+    const overdue = terms.open_orders.filter((o: Rec) => o.overdue);
+    expect(terms.overdue_count).toBe(overdue.length);
+    expect(terms.overdue_total.amount).toBe(overdue.reduce((n: number, o: Rec) => n + o.total.amount, 0));
+    // an invoice link a merchant clicks in the editor goes to a reserved example domain, never a store's host
+    for (const o of terms.open_orders) expect(new URL(o.invoice_url).hostname).toBe('example.com');
+    const created = data('quotes').map((q: Rec) => Date.parse(q.date_created));
+    expect(created).toEqual([...created].sort((a, b) => b - a)); // the source's sort: newest first
+    for (const q of data('quotes')) {
+      const times = [q.date_created, q.date_quoted, q.date_expires].filter(Boolean).map(Date.parse);
+      expect(times, q.number).toEqual([...times].sort((a, b) => a - b));
+    }
+    // the account pages' samples give the same dates, in the same order
+    const pages = JSON.stringify([data('quotes_page'), data('invoices_page')]);
+    const day = (iso: string) => new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(iso));
+    for (const iso of terms.open_orders.map((o: Rec) => o.date_due)) expect(pages).toContain(`Due ${day(iso)}`);
+    for (const q of data('quotes')) expect(pages).toContain(day(q.date_created));
+    expect(data('invoices_page').items.map((i: Rec) => i.title.split(' ')[0])).toEqual(terms.open_orders.map((o: Rec) => o.invoice_number));
   });
 
   it('collection sources read fields their models have (plus id, date_created, date_updated)', () => {

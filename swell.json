@@ -115,9 +115,9 @@
 						"notes": "Monthly order for two sites",
 						"po_number": "PO-7781",
 						"reply": "Volume pricing applied for 24+ bags.",
-						"date_created": "2026-11-10T15:00:00.000Z",
-						"date_quoted": "2026-11-11T10:00:00.000Z",
-						"date_expires": "2026-12-11T10:00:00.000Z",
+						"date_created": "2028-01-12T15:00:00.000Z",
+						"date_quoted": "2028-01-13T10:00:00.000Z",
+						"date_expires": "2028-02-12T10:00:00.000Z",
 						"checkout_url": null,
 						"order_number": null
 					},
@@ -142,7 +142,7 @@
 						"notes": "",
 						"po_number": "",
 						"reply": "",
-						"date_created": "2026-11-12T09:30:00.000Z",
+						"date_created": "2028-01-10T09:30:00.000Z",
 						"date_quoted": null,
 						"date_expires": null,
 						"checkout_url": null,
@@ -189,19 +189,6 @@
 					"how_to_pay": "ACH to Harbor Roasters, routing 000000000, account 000000000.\nOr mail a check to 12 Dock St, Portland OR.",
 					"open_orders": [
 						{
-							"order_id": "6735c0a1e1b2c3d4e5f60a42",
-							"number": "1042",
-							"invoice_number": "INV-1042",
-							"total": {
-								"amount": 820,
-								"currency": "USD",
-								"formatted": "$820.00"
-							},
-							"date_due": "2026-12-04T00:00:00.000Z",
-							"overdue": false,
-							"invoice_url": "https://example.swell.store/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a42?t=sample"
-						},
-						{
 							"order_id": "6735c0a1e1b2c3d4e5f60a37",
 							"number": "1037",
 							"invoice_number": "INV-1037",
@@ -210,9 +197,22 @@
 								"currency": "USD",
 								"formatted": "$420.00"
 							},
-							"date_due": "2026-11-20T00:00:00.000Z",
+							"date_due": "2028-01-20T00:00:00.000Z",
 							"overdue": false,
-							"invoice_url": "https://example.swell.store/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a37?t=sample"
+							"invoice_url": "https://example.com/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a37?t=sample"
+						},
+						{
+							"order_id": "6735c0a1e1b2c3d4e5f60a42",
+							"number": "1042",
+							"invoice_number": "INV-1042",
+							"total": {
+								"amount": 820,
+								"currency": "USD",
+								"formatted": "$820.00"
+							},
+							"date_due": "2028-02-04T00:00:00.000Z",
+							"overdue": false,
+							"invoice_url": "https://example.com/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a42?t=sample"
 						}
 					],
 					"overdue_count": 0,
@@ -258,11 +258,11 @@
 					"items": [
 						{
 							"title": "Quote Q-1004 · Ready to accept",
-							"text": "Nov 10, 2026 · 2 lines · $833.60 · PO number: PO-7781 · Valid until Dec 11, 2026 · Note from us: Volume pricing applied for 24+ bags."
+							"text": "Jan 12, 2028 · 2 lines · $833.60 · PO number: PO-7781 · Valid until Feb 12, 2028 · Note from us: Volume pricing applied for 24+ bags."
 						},
 						{
 							"title": "Quote Q-1003 · Requested",
-							"text": "Nov 12, 2026 · 1 line · $340.00 · We're pricing it and will email you."
+							"text": "Jan 10, 2028 · 1 line · $340.00 · We're pricing it and will email you."
 						}
 					]
 				}
@@ -281,14 +281,14 @@
 					"body": "<p>Harbor Street Café</p><p>Terms: Net 30 · Credit limit: $5,000.00 · Available: $3,760.00 · Minimum order: $150.00</p><p><strong>How to pay</strong></p><p>ACH to Harbor Roasters, routing 000000000, account 000000000.</p>",
 					"items": [
 						{
-							"title": "INV-1042 · $820.00",
-							"text": "Due Dec 4, 2026",
-							"url": "/account/orders/1042"
+							"title": "INV-1037 · $420.00",
+							"text": "Due Jan 20, 2028",
+							"url": "/account/orders/1037"
 						},
 						{
-							"title": "INV-1037 · $420.00",
-							"text": "Due Nov 20, 2026",
-							"url": "/account/orders/1037"
+							"title": "INV-1042 · $820.00",
+							"text": "Due Feb 4, 2028",
+							"url": "/account/orders/1042"
 						}
 					]
 				}
@@ -588,7 +588,7 @@
 							"id": "text",
 							"type": "textarea",
 							"label": "Text under the heading",
-							"default": "Tell us about your business. We review every application and reply by email."
+							"description": "Leave empty for the line in Store text."
 						},
 						{
 							"id": "show_steps",
@@ -716,7 +716,7 @@
 							"id": "text",
 							"type": "textarea",
 							"label": "Text under the heading",
-							"default": "Enter SKUs and quantities, or paste a list from a spreadsheet."
+							"description": "Leave empty for the line in Store text."
 						},
 						{
 							"id": "apply_page",

@@ -7,7 +7,8 @@
 // a stand-in theme's --swell-* properties (light and dark), and answers the app proxy's calls from the fixtures below.
 // Also: blocks inside a section (the account section's column, the cart summary), the editor's sample (swell.json's
 // declared samples; the block must not call the app), and the storefront's words in another language (context.text and
-// context.t, as Wave gives them). Headless Chrome through playwright-core.
+// context.t, as Wave gives them). Some shots check what they show too (check below). Headless Chrome through
+// playwright-core.
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -28,6 +29,8 @@ const sampleOf = (id) => {
   const s = storefront.embeds.blocks.find((b) => b.id === id).sample;
   return 'data' in s ? s.data : storefront.data.find((d) => d.id === s.source).sample;
 };
+// a newly placed block's settings as Wave saves them: each declared prop's default (Wave's defaultSettings)
+const placed = (id) => Object.fromEntries(storefront.embeds.blocks.find((b) => b.id === id).props.filter((p) => p.default !== undefined).map((p) => [p.id, p.default]));
 // Spanish for the shots of translated blocks: the storefront's words for a Spanish page (the declared English, with the
 // merchant's translations of these)
 const SPANISH = {
@@ -47,6 +50,7 @@ const SPANISH = {
   qo_title: 'Pedido rápido', qo_text: 'Escribe SKU y cantidades, o pega una lista de una hoja de cálculo.', qo_sku: 'SKU', qo_qty: 'Cantidad',
   qo_add_row: 'Agregar una fila', qo_paste: 'Pegar una lista', qo_submit: 'Agregar al carrito',
   qo_added: { one: 'Se agregó {count} línea a tu carrito.', other: 'Se agregaron {count} líneas a tu carrito.' },
+  apply_title: 'Solicita una cuenta mayorista', apply_text: 'Cuéntanos sobre tu negocio. Revisamos cada solicitud y respondemos por correo.',
 };
 
 const THEMES = {
@@ -126,10 +130,33 @@ const cartState = { signed_in: true, approved: true, quotes: true, po_required: 
 const editor = (block) => ({ sample: sampleOf(block), storefront: { mode: 'editor' }, page: { sample: true } });
 const spanish = { text: SPANISH, storefront: { locale: 'es' } };
 
+// Checks of a shot (context.check): each returns what's wrong, if anything
+const shown = async (page) => (await page.evaluate(() => document.getElementById('b').shadowRoot?.textContent ?? '')).replace(/[\u00a0\u202f]/g, ' ');
+const says = (...words) => async (page) => {
+  const text = await shown(page);
+  return words.filter((w) => !text.includes(w)).map((w) => `doesn't say "${w}"`);
+};
+const saysNot = (...words) => async (page) => {
+  const text = await shown(page);
+  return words.filter((w) => text.includes(w)).map((w) => `says "${w}"`);
+};
+const disabled = (selector) => async (page) => (await page.locator(`#b ${selector}`).first().isDisabled() ? [] : [`${selector} isn't disabled`]);
+const all = (...checks) => async (page) => (await Promise.all(checks.map((c) => c(page)))).flat();
+const PO_INVALID = storefront.text.words.po_invalid;
+// PO number: the buyer saves one and the storefront draws the block again before setPoNumber answers (the old mount
+// stops), then refuses it
+const poSaved = async (page) => {
+  await page.locator('#b input[name=po_number]').fill('PO 7781/B');
+  await page.locator('#b form button[type=submit]').first().click();
+  await page.evaluate(() => window.__stop());
+};
+const poRefused = (page) => page.evaluate(() => window.__po({ status: 'refused', notice: 'po_invalid' }));
+
 // [name, block, page type, props, answers {'GET /path' | 'POST /path': body | [status, body] | 'never'}, width, act,
 //  context (merged into the mount context; cart: 'ok' gives the block a storefront cart that adds everything, 'refuses'
-//  one that refuses everything; in: 'account' or 'cart' places the block inside a stand-in account section's column or
-//  cart summary; sample: the block must not call the app; text: gives the block t() as Wave does)]
+//  one that refuses everything, 'late' one whose setPoNumber answers when the shot calls window.__po(result); in:
+//  'account' or 'cart' places the block inside a stand-in account section's column or cart summary; sample: the block
+//  must not call the app; text: gives the block t() as Wave does; check(page): what's wrong with the shot, if anything)]
 const SHOTS = [
   ['apply-guest', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 1100],
   ['apply-guest-phone', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 358],
@@ -200,7 +227,10 @@ const SHOTS = [
   ['pq-not-buyer', 'po_and_quote', 'cart', {}, { 'GET /cart': { signed_in: true, approved: false } }, 640],
   ['qo-not-buyer-apply', 'quick_order', 'content', { apply_page: '/wholesale/trade' }, { 'GET /wholesale': customer }, 760],
   ['qo-refused', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { cart: 'refuses' }],
-  ['apply-page-body', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 1100, null, { page: { type: 'app', app: 'wholesale_desk', page: 'apply', params: {}, body: true } }],
+  ['apply-page-body', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest }, 1100, null, { page: { type: 'app', app: 'wholesale_desk', page: 'apply', params: {}, body: true }, check: async (page) => {
+    const font = await page.evaluate(() => getComputedStyle(document.getElementById('b').shadowRoot.querySelector('h1')).fontFamily);
+    return font.includes('Georgia') ? [] : [`the page's h1 is in ${font}, not the theme's heading font`];
+  } }],
   // inside a section: the account section's main column, the cart summary (page and drawer)
   ['in-account-terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100, null, { in: 'account', page: { type: 'account', view: 'overview' } }],
   ['in-account-quotes', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 1100, null, { in: 'account', page: { type: 'account', view: 'overview' } }],
@@ -213,13 +243,34 @@ const SHOTS = [
   ['sample-apply', 'wholesale_application', 'content', {}, {}, 1100, null, editor('wholesale_application')],
   ['sample-terms', 'payment_terms', 'account', {}, {}, 1100, null, { ...editor('payment_terms'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-quotes', 'wholesale_quotes', 'account', {}, {}, 1100, null, { ...editor('wholesale_quotes'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
-  ['sample-quick-order', 'quick_order', 'account', {}, {}, 1100, null, { ...editor('quick_order'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
-  ['sample-po', 'po_and_quote', 'cart', {}, {}, 1100, null, { ...editor('po_and_quote'), in: 'cart' }],
+  ['sample-quick-order', 'quick_order', 'account', {}, {}, 1100, null, { ...editor('quick_order'), in: 'account', page: { type: 'account', view: 'overview', sample: true }, check: disabled('button[type=submit]') }],
+  ['sample-po', 'po_and_quote', 'cart', {}, {}, 1100, null, { ...editor('po_and_quote'), in: 'cart', check: disabled('form button[type=submit]') }],
   // the storefront's words for a Spanish page
-  ['es-terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100, null, { ...spanish, in: 'account' }],
+  ['es-terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100, null, { ...spanish, in: 'account', check: says('5000,00 US$', '420,00 US$') }],
   ['es-quotes', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 1100, null, { ...spanish, in: 'account' }],
   ['es-quick-order-added', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { ...spanish, cart: 'ok' }],
   ['es-po', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, null, { ...spanish, in: 'cart', cart: 'ok' }],
+  // a newly placed block (its settings as Wave saves them): the storefront's words
+  ['es-apply', 'wholesale_application', 'content', placed('wholesale_application'), { 'GET /wholesale': guest }, 1100, null, { ...spanish, check: says(SPANISH.apply_title, SPANISH.apply_text) }],
+  ['es-quick-order', 'quick_order', 'account', placed('quick_order'), { 'GET /wholesale': buyer }, 1100, null, { ...spanish, in: 'account', check: says(SPANISH.qo_title, SPANISH.qo_text) }],
+  // a refused PO number reaches the block's mount that's there when the refusal comes, or the next one
+  ['pq-refused-redrawn', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, async (page) => {
+    await poSaved(page);
+    await page.evaluate(() => { window.__stop = window.__mount(); });
+    await page.waitForTimeout(300);
+    await poRefused(page);
+  }, { in: 'cart', cart: 'late', check: says(PO_INVALID) }],
+  ['pq-refused-next', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, async (page) => {
+    await poSaved(page);
+    await poRefused(page);
+    await page.evaluate(() => { window.__stop = window.__mount(); });
+  }, { in: 'cart', cart: 'late', check: says(PO_INVALID) }],
+  // and is dropped by any mount in between (here an emptied cart's), never shown later
+  ['pq-refused-dropped', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, async (page) => {
+    await poSaved(page);
+    await poRefused(page);
+    await page.evaluate(() => { window.__count = 0; window.__mount(); window.__count = 3; window.__stop = window.__mount(); });
+  }, { in: 'cart', cart: 'late', check: saysNot(PO_INVALID) }],
 ];
 
 // The stand-in sections around an inline block (theme-core's account_view column and cart_summary, roughly): what
@@ -254,9 +305,10 @@ const exe = process.env.CHROME_PATH || ['/Applications/Google Chrome.app/Content
 const browser = await chromium.launch({ headless: true, executablePath: exe });
 let failed = false;
 try {
-  for (const [name, block, pageType, props, answers, width, act, extra] of SHOTS) {
+  for (const [name, block, pageType, props, answers, width, act, shotExtra] of SHOTS) {
+    const { check, ...extra } = shotExtra || {};
     if (ONLY && !name.startsWith(ONLY)) continue;
-    const section = (extra && SECTIONS[extra.in]) || NONE;
+    const section = SECTIONS[extra.in] || NONE;
     for (const scheme of ['light', 'dark']) {
       const context = await browser.newContext({ viewport: { width: width + 48, height: 700 }, colorScheme: scheme, deviceScaleFactor: 2 });
       const page = await context.newPage();
@@ -266,7 +318,7 @@ try {
         const url = new URL(route.request().url());
         if (url.pathname === '/embed.js') return route.fulfill({ contentType: 'text/javascript', body: script });
         if (url.pathname.startsWith('/.swell/apps/wholesale_desk/')) {
-          if (extra && extra.sample !== undefined) problems.push(`a sample called the app: ${url.pathname}`);
+          if (extra.sample !== undefined) problems.push(`a sample called the app: ${url.pathname}`);
           const key = `${route.request().method()} ${url.pathname.replace('/.swell/apps/wholesale_desk', '')}`;
           const answer = answers[key];
           if (answer === 'never') return; // left pending: the loading state
@@ -292,21 +344,28 @@ try {
           return typeof s !== 'string' ? key : s.replace(/\{([a-z_][a-z0-9_]*)\}/g, (a, n) => (Object.hasOwn(v, n) ? String(v[n]) : a));
         });
         const answer = (status) => async () => ({ status, count: 3, notice: status === 'ok' ? null : 'item_unavailable' });
-        entry.blocks[block].mount(document.getElementById('b'), {
+        // 'late': setPoNumber answers when the shot calls window.__po(result)
+        const setPoNumber = cart === 'late' ? () => new Promise((resolve) => { window.__po = resolve; }) : async () => ({ status: 'ok', count: 3, notice: 'po_saved' });
+        window.__count = 3;
+        const context = {
           props, app: 'wholesale_desk', block,
           storefront: { storeId: 'store', storefrontId: 'sf', mode: 'live', ...storefront },
           page: { type: pageType, ...where }, proxy: '/.swell/apps/wholesale_desk', publicKey: 'pk',
           href: (path) => `${locale && locale !== 'en' ? `/${locale}` : ''}${path}`,
-          ...(cart ? { cart: { add: answer(cart === 'ok' ? 'ok' : 'refused'), setPoNumber: async () => ({ status: 'ok', count: 3, notice: 'po_saved' }), open() {}, count: () => 3 } } : {}),
+          ...(cart ? { cart: { add: answer(cart === 'refuses' ? 'refused' : 'ok'), setPoNumber, open() {}, count: () => window.__count } } : {}),
           ...(text ? { text, t } : {}),
           ...more,
-        });
+        };
+        // the storefront mounting the block again (as when it draws the block's section again), and the mount's stop
+        window.__mount = () => entry.blocks[block].mount(document.getElementById('b'), context);
+        window.__stop = window.__mount();
       }, [block, props, pageType, extra]);
       await page.waitForTimeout(400);
       if (act) {
         await act(page);
         await page.waitForTimeout(500);
       }
+      if (check) problems.push(...(await check(page)));
       const overflow = await page.evaluate(() => document.getElementById('root').scrollWidth - document.getElementById('root').clientWidth);
       if (overflow > 1) problems.push(`content is ${overflow}px wider than its box`);
       await page.screenshot({ path: join(OUT, `embed-${name}-${scheme}.png`), fullPage: true });

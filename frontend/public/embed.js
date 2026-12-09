@@ -222,10 +222,12 @@
 :host([hidden]){display:none}
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-h2,h3,p,dl,dd,ol,ul{margin:0}
-h2{font-family:var(--swell-font-heading,inherit);font-size:1.5em;line-height:1.2}
+h1,h2,h3,p,dl,dd,ol,ul{margin:0}
+h1,h2{font-family:var(--swell-font-heading,inherit);line-height:1.2}
+h1{font-size:clamp(1.75em,4cqi,2.25em)}
+h2{font-size:1.5em}
+@container (max-width:640px){h2{font-size:1.25em}}
 h3{font-size:1.05em;line-height:1.3}
-.in h2{font-size:1.25em}
 a{color:inherit}
 .muted{color:var(--wd-muted)}.small{font-size:.875em}
 .wd{display:grid;gap:calc(var(--wd-gap)*1.5)}
@@ -385,8 +387,7 @@ tbody th{font-weight:600}
   }
 
   // The block's shadow root, with this file's styles, and its words. alive() is false once the storefront removed the
-  // block. A block inside a section (the account section's column, the cart summary: an inline app block) gets smaller
-  // headings than a section of its own.
+  // block. Its heading is smaller in a narrow place (a section's column, a phone), from its own width.
   function setup(element, context, labelKeys) {
     const t = tOf(context);
     const root = element.shadowRoot || element.attachShadow({ mode: 'open' });
@@ -395,8 +396,7 @@ tbody th{font-weight:600}
       sheet.replaceSync(CSS);
     }
     root.adoptedStyleSheets = [sheet];
-    const inline = Boolean(element.closest && element.closest('[data-block-type]'));
-    const box = h('section', { class: inline ? 'wd in' : 'wd', 'aria-label': [].concat(labelKeys).map((k) => t(k)).join(', ') });
+    const box = h('section', { class: 'wd', 'aria-label': [].concat(labelKeys).map((k) => t(k)).join(', ') });
     root.replaceChildren(box);
     // With nothing to show (a guest, a buyer who isn't approved, an empty cart) the block's element is hidden, so the
     // storefront can drop the room around it.
@@ -654,8 +654,7 @@ tbody th{font-weight:600}
         }
       });
 
-      const intro = typeof props.text === 'string' ? props.text.trim() : t('apply_text');
-      card([intro ? h('p', { class: 'lead' }, intro) : null, f], true, state.signed_in);
+      card([h('p', { class: 'lead' }, text(props, 'text', t('apply_text'))), f], true, state.signed_in);
     }
 
     if (isSample(context)) render(context.sample);
@@ -690,7 +689,9 @@ tbody th{font-weight:600}
       const netDays = typeof v.net_days === 'number' && v.net_days > 0 ? v.net_days : null;
       const hasTerms = Boolean(netDays) && (v.eligible === true || v.on_hold === true);
       const howToPay = typeof v.how_to_pay === 'string' ? v.how_to_pay.trim() : '';
-      const usedOf = used && limit ? t('terms_used_of', { used: used.formatted, limit: limit.formatted }) : '';
+      // amounts in the page's language, as Your quotes shows them
+      const fmt = (m) => money(m.amount, m.currency, locale) || m.formatted;
+      const usedOf = used && limit ? t('terms_used_of', { used: fmt(used), limit: fmt(limit) }) : '';
       const fact = (label, value) => h('div', null, h('dt', null, label), h('dd', null, value));
 
       // the invoices column only when there is something for it: else the terms take the whole width
@@ -701,9 +702,9 @@ tbody th{font-weight:600}
           h('div', { class: 'wd' },
             h('dl', { class: 'facts' },
               fact(t('terms_terms'), hasTerms ? t('terms_net', { days: netDays }) : t('terms_none')),
-              hasTerms && limit ? fact(t('terms_limit'), limit.formatted) : null,
-              hasTerms && available ? fact(t('terms_available'), available.formatted) : null,
-              isMoney(v.minimum_order) ? fact(t('terms_minimum'), v.minimum_order.formatted) : null),
+              hasTerms && limit ? fact(t('terms_limit'), fmt(limit)) : null,
+              hasTerms && available ? fact(t('terms_available'), fmt(available)) : null,
+              isMoney(v.minimum_order) ? fact(t('terms_minimum'), fmt(v.minimum_order)) : null),
             hasTerms ? null : h('p', { class: 'small muted' }, t('terms_none_text')),
             hasTerms && share !== null && usedOf
               ? h('div', { class: 'wd', style: 'gap:6px' },
@@ -723,7 +724,7 @@ tbody th{font-weight:600}
                   return h('tr', null,
                     h('th', { scope: 'row', class: 'inv' }, href ? h('a', { href, target: o.invoice_url ? '_blank' : null, rel: 'noopener', 'aria-label': t('terms_view_invoice', { number: name }) }, name) : name),
                     h('td', null, h('span', { class: 'due' }, date(o.date_due, locale, true), o.overdue ? h('span', { class: 'late' }, t('terms_overdue')) : null)),
-                    h('td', { class: 'num' }, o.total.formatted));
+                    h('td', { class: 'num' }, fmt(o.total)));
                 }))))
               : hasTerms ? h('p', { class: 'muted' }, t('terms_none_open')) : null,
             howToPay && (hasTerms || invoices.length)
@@ -927,7 +928,7 @@ tbody th{font-weight:600}
           h('span', { id: `${linesId}-hint`, class: 'hint' }, t('qo_paste_hint')),
           linesFound, linesErr));
       const more = h('button', { type: 'button', class: 'btn secondary small' }, t('qo_add_row'));
-      const submit = h('button', { type: 'submit', class: 'btn' }, t('qo_submit'));
+      const submit = h('button', { type: 'submit', class: 'btn', disabled: isSample(context) }, t('qo_submit'));
       const f = h('form', { novalidate: true },
         note,
         h('div', { class: 'qo-head', 'aria-hidden': 'true' }, h('span', null, t('qo_sku')), h('span', null, t('qo_qty'))),
@@ -1118,8 +1119,7 @@ tbody th{font-weight:600}
       });
       if (given.length) show({ entries: given.map((e, i) => ({ ...e, field: `sku_${i + 1}` })) });
 
-      const intro = typeof props.text === 'string' ? props.text.trim() : t('qo_text');
-      card(intro ? h('p', { class: 'lead' }, intro) : null, f);
+      card(h('p', { class: 'lead' }, text(props, 'text', t('qo_text'))), f);
     }
 
     if (isSample(context)) form(context.sample);
@@ -1130,31 +1130,36 @@ tbody th{font-weight:600}
   // ---------- PO number and quote (cart) ----------
 
   const PO_RE = /^[A-Za-z0-9 \-_/#.]*$/; // the storefront's /cart/po rule
-  // A PO number the storefront refused, kept for the block's next mount: in the cart's sections the storefront draws the
-  // block again before setPoNumber answers, so the mount that asked is gone by then
-  const PO_KEPT = 'wholesale_desk:po';
-  function keep(value) {
-    try {
-      if (value) sessionStorage.setItem(PO_KEPT, JSON.stringify(value));
-      else sessionStorage.removeItem(PO_KEPT);
-    } catch {}
+  // A PO number the storefront refused after the mount that asked was gone (in the cart's sections the storefront draws
+  // the block again before setPoNumber answers): the block's current mount shows it, else the next one to render within
+  // a few seconds. It stays in this page only; any other mount drops it.
+  const PO_KEEP_MS = 10000;
+  let poRefused = null; // {value, error, at}
+  let poShow = null; // the current mount's way to show it
+  function refusePo(refusal) {
+    if (poShow) poShow(refusal);
+    else poRefused = { ...refusal, at: Date.now() };
   }
-  function kept() {
-    try {
-      const v = JSON.parse(sessionStorage.getItem(PO_KEPT) || 'null');
-      sessionStorage.removeItem(PO_KEPT);
-      return v && typeof v.value === 'string' && typeof v.error === 'string' ? v : null;
-    } catch {
-      return null;
-    }
+  function takePoRefused() {
+    const r = poRefused;
+    poRefused = null;
+    return r && Date.now() - r.at < PO_KEEP_MS ? r : null;
   }
 
   function mountPoQuote(element, context) {
     const { box, t, alive, stop } = setup(element, context, ['po_label', 'rq_open']);
     const props = context.props || {};
     const cart = cartOf(context);
+    let show = null; // this mount's poShow, once it has a form
+    const end = () => {
+      if (poShow && poShow === show) poShow = null;
+      stop();
+    };
     // an empty cart has nothing to number or price, once the storefront says how many lines it has
-    if (!isSample(context) && cart && typeof cart.count === 'function' && cart.count() === 0) return stop;
+    if (!isSample(context) && cart && typeof cart.count === 'function' && cart.count() === 0) {
+      takePoRefused();
+      return end;
+    }
 
     function load() {
       loading(box, t);
@@ -1166,7 +1171,10 @@ tbody th{font-weight:600}
 
     function render(state) {
       // for approved buyers only: nothing for anyone else
-      if (!state || state.approved !== true) return box.replaceChildren();
+      if (!state || state.approved !== true) {
+        takePoRefused();
+        return box.replaceChildren();
+      }
       let saved = typeof state.po_number === 'string' ? state.po_number : '';
 
       // PO number: saved on the cart by the storefront (its /cart/po), so checkout and a quote request both find it
@@ -1175,7 +1183,7 @@ tbody th{font-weight:600}
       po.value = saved;
       const poErr = h('span', { id: `${poId}-err`, class: 'err', hidden: true });
       const savedMark = h('span', { class: 'saved', hidden: true }, icon('check'), t('po_saved'));
-      const save = h('button', { type: 'submit', class: 'btn secondary' }, t('po_save'));
+      const save = h('button', { type: 'submit', class: 'btn secondary', disabled: isSample(context) }, t('po_save'));
       const mark = () => { savedMark.hidden = !saved || po.value.trim() !== saved; };
       po.addEventListener('input', () => { mark(); poError(null); });
       mark();
@@ -1212,7 +1220,7 @@ tbody th{font-weight:600}
           const ok = Boolean(result && result.status === 'ok');
           if (!alive()) {
             // drawn again: the new mount shows the saved number, or this refusal
-            if (!ok) keep({ value: po.value.trim(), error: refusal(result) });
+            if (!ok) refusePo({ value: po.value.trim(), error: refusal(result) });
             return;
           }
           save.disabled = false;
@@ -1232,7 +1240,7 @@ tbody th{font-weight:600}
       if (state.quotes === true) {
         const notesId = `wd${++uid}-notes`;
         const notes = h('textarea', { id: notesId, name: 'notes', rows: 3, maxlength: 2000, style: 'min-height:80px' });
-        const send = h('button', { type: 'submit', class: 'btn' }, t('rq_send'));
+        const send = h('button', { type: 'submit', class: 'btn', disabled: isSample(context) }, t('rq_send'));
         const open = h('button', { type: 'button', class: 'btn secondary', 'aria-expanded': 'false' }, t('rq_open'));
         const qForm = h('form', { class: 'decline', hidden: true, novalidate: true },
           h('div', { class: 'field' }, h('label', { for: notesId }, t('rq_notes')), notes),
@@ -1256,17 +1264,20 @@ tbody th{font-weight:600}
       }
 
       box.replaceChildren(h('div', { class: 'tools' }, poForm, quote));
-      const refused = isSample(context) ? null : kept();
-      if (refused) {
+      if (isSample(context)) return;
+      show = (refused) => {
         po.value = refused.value;
         mark();
         poError(refused.error);
-      }
+      };
+      poShow = show;
+      const refused = takePoRefused();
+      if (refused) show(refused);
     }
 
     if (isSample(context)) render(context.sample);
     else load();
-    return stop;
+    return end;
   }
 
   (window.SwellAppBlocks = window.SwellAppBlocks || []).push({
