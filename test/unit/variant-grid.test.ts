@@ -64,6 +64,18 @@ describe('bulk order grid data', () => {
     expect((await grid(db({}, [variant(3, ['oat', 's'], { active: false })]))).available).toBe(false);
   });
 
+  it('one option: one row per value; three options; four or more: no grid (variants would share a cell)', async () => {
+    const opt = (id: string, values: string[]) => ({ id, name: id, variant: true, values: values.map((v) => ({ id: v, name: v.toUpperCase() })) });
+    const one = await grid(db({ options: [opt('size', ['s', 'm'])] }, [variant(1, ['s']), variant(2, ['m'])]));
+    expect(one).toMatchObject({ available: true, options: [{ id: 'size' }] });
+    expect((one.variants as Rec[]).map((v) => v.values)).toEqual([['s'], ['m']]);
+    const three = [opt('color', ['navy']), opt('size', ['s', 'm']), opt('fit', ['slim', 'loose'])];
+    const threeGrid = await grid(db({ options: three }, [variant(1, ['navy', 's', 'slim']), variant(2, ['navy', 'm', 'loose'])]));
+    expect((threeGrid.variants as Rec[]).map((v) => v.values)).toEqual([['navy', 's', 'slim'], ['navy', 'm', 'loose']]);
+    const four = [...three, opt('wrap', ['yes', 'no'])];
+    expect((await grid(db({ options: four }, [variant(1, ['navy', 's', 'slim', 'yes']), variant(2, ['navy', 's', 'slim', 'no'])]))).available).toBe(false);
+  });
+
   it('an out of stock product still lists its variants (stock is each variant\'s)', async () => {
     const g = await grid(db({ stock_status: 'out_of_stock' }));
     expect(g.available).toBe(true);

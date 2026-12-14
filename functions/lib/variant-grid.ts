@@ -31,9 +31,11 @@ export async function variantGrid(api: Pick<StoreApi, 'get'>, accountId: string 
   const why = unbuyable(product, account?.group);
   if (why && why !== 'qo_out_of_stock') return none;
 
-  const options: GridOption[] = (Array.isArray(product.options) ? product.options : [])
-    .filter((o: unknown): o is Obj => isObj(o) && o.variant === true && Array.isArray(o.values) && o.values.length > 0)
-    .slice(0, MAX_OPTIONS)
+  const variantOptions = (Array.isArray(product.options) ? product.options : [])
+    .filter((o: unknown): o is Obj => isObj(o) && o.variant === true && Array.isArray(o.values) && o.values.length > 0);
+  // more options than a grid can show would put several variants in one cell: no grid
+  if (variantOptions.length > MAX_OPTIONS) return none;
+  const options: GridOption[] = variantOptions
     .map((o: Obj) => ({
       id: String(o.id ?? ''),
       name: oneLine(o.name, 60),
