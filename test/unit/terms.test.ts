@@ -66,6 +66,7 @@ describe('the terms data shape', () => {
       credit_available: { amount: 3760, currency: 'USD', formatted: '$3,760.00' },
       on_hold: false,
       minimum_order: { amount: 150, currency: 'USD', formatted: '$150.00' },
+      minimum_first_order: false,
       how_to_pay: 'ACH to Harbor',
       open_orders: [
         { order_id: orders[1]!.id, number: '1037', invoice_number: 'INV-1037', total: { amount: 420, currency: 'USD', formatted: '$420.00' }, date_due: '2026-11-20T00:00:00.000Z', overdue: false, invoice_url: 'https://x/1037' },
@@ -96,6 +97,14 @@ describe('the terms data shape', () => {
     expect(termsData(account(), company({ terms_hold: true }), settings, [], usd, undefined, NOW)).toMatchObject({ eligible: false, on_hold: true, net_days: null, credit_limit: null, credit_available: null });
     // no terms yet: approved, not eligible
     expect(termsData(account(), company({ net_days: null, credit_limit: null }), settings, [], usd, undefined, NOW)).toMatchObject({ approved: true, eligible: false, net_days: null });
+  });
+
+  it('the first order minimum, flagged, for a company\'s first order', () => {
+    const first = readSettings(settingsWith({ terms: { minimums: [{ group: 'trade', amount: 150, first_amount: 400 }] } }));
+    expect(termsData(account(), company(), first, [], usd, undefined, NOW, true)).toMatchObject({ minimum_order: { amount: 400 }, minimum_first_order: true });
+    expect(termsData(account(), company(), first, [], usd, undefined, NOW, false)).toMatchObject({ minimum_order: { amount: 150 }, minimum_first_order: false });
+    // a group without one: its minimum order, not flagged
+    expect(termsData(account(), company(), settings, [], usd, undefined, NOW, true)).toMatchObject({ minimum_order: { amount: 150 }, minimum_first_order: false });
   });
 
   it('{approved: false} for a customer who isn\'t a company\'s buyer, or none', () => {
@@ -147,6 +156,17 @@ describe('storefront-terms', () => {
     expect(fake.db['apps/wholesale_desk/keys']).toHaveLength(1); // the store's key, made on first use
   });
 
+  it('reads whether it\'s the company\'s first order only when its group has a first order minimum', async () => {
+    const settings = settingsWith({ terms: { minimums: [{ group: 'trade', amount: 150, first_amount: 400 }] } });
+    const fresh = fakeSwell({ settings, db: buyerDb() });
+    expect(await terms(requestFor(fresh, call, { account_id: ids.account }))).toMatchObject({ minimum_order: { amount: 400 }, minimum_first_order: true });
+    const ordered = fakeSwell({ settings, db: { ...buyerDb(), orders: [{ id: 'o1', $app: { wholesale_desk: { company_id: ids.company } } }] } });
+    expect(await terms(requestFor(ordered, call, { account_id: ids.account }))).toMatchObject({ minimum_order: { amount: 150 }, minimum_first_order: false });
+    // the company's orders can't be read: the minimum order
+    const unread = fakeSwell({ settings, db: buyerDb(), fail: (m, url, q) => (url === '/orders' && q?.fields === 'id' ? new Error('down') : null) });
+    expect(await terms(requestFor(unread, call, { account_id: ids.account }))).toMatchObject({ minimum_order: { amount: 150 }, minimum_first_order: false });
+  });
+
   it('a guest gets {approved: false} without a read; a customer outside a company too', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: { accounts: [account({ $app: {} })] } });
     expect(await terms(requestFor(fake, call))).toEqual({ approved: false });
@@ -162,10 +182,11 @@ describe('storefront-terms', () => {
 
 describe('storefront-options', () => {
   it('which features are on, the same for everyone', async () => {
-    const fake = fakeSwell({ settings: settingsWith({ quotes: { quotes_enabled: false }, terms: { minimums: [{ group: 'trade', amount: 150 }], po_required: true } }) });
+    const fake = fakeSwell({ settings: settingsWith({ quotes: { quotes_enabled: false }, terms: { minimums: [{ group: 'trade', amount: 150 }, { group: 'new', first_amount: 300 }], po_required: true } }) });
     expect(await options(requestFor(fake, bridgeBody('data', 'options')))).toEqual({
       quotes: false, terms: true, members_only: false, po_required: true, review_time: 'within two business days',
       minimums: [{ group: 'trade', amount: { amount: 150, currency: 'USD', formatted: '$150.00' } }],
+      first_order_minimums: [{ group: 'new', amount: { amount: 300, currency: 'USD', formatted: '$300.00' } }],
     });
     const off = fakeSwell({ settings: settingsWith({ terms: { terms_method: '' } }) });
     expect((await options(requestFor(off, bridgeBody('data', 'options')))).terms).toBe(false);

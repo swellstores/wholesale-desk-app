@@ -118,6 +118,7 @@
     "terms_limit": "Credit limit",
     "terms_available": "Available",
     "terms_minimum": "Minimum order",
+    "terms_minimum_first": "Minimum first order",
     "terms_used_of": "{used} used of {limit}",
     "terms_hold": "New orders on terms are on hold until overdue invoices are paid.",
     "terms_open": "Open invoices",
@@ -724,7 +725,7 @@ tbody th{font-weight:600}
               fact(t('terms_terms'), hasTerms ? t('terms_net', { days: netDays }) : t('terms_none')),
               hasTerms && limit ? fact(t('terms_limit'), fmt(limit)) : null,
               hasTerms && available ? fact(t('terms_available'), fmt(available)) : null,
-              isMoney(v.minimum_order) ? fact(t('terms_minimum'), fmt(v.minimum_order)) : null),
+              isMoney(v.minimum_order) ? fact(t(v.minimum_first_order === true ? 'terms_minimum_first' : 'terms_minimum'), fmt(v.minimum_order)) : null),
             hasTerms ? null : h('p', { class: 'small muted' }, t('terms_none_text')),
             hasTerms && share !== null && usedOf
               ? h('div', { class: 'wd', style: 'gap:6px' },

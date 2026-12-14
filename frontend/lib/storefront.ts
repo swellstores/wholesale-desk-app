@@ -9,7 +9,7 @@ import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
 import { submitApplication } from "../../functions/lib/apply";
 import type { ActionAnswer } from "../../functions/lib/bridge";
 import { cartState } from "../../functions/lib/cart-state";
-import { buyerFor, companyOfAccount, isRefusal, openTermsOrders, readAccount, termsData } from "../../functions/lib/companies";
+import { buyerFor, companyOfAccount, firstOrderPending, isRefusal, openTermsOrders, readAccount, termsData } from "../../functions/lib/companies";
 import { storeLocaleOf } from "../../functions/lib/money";
 import { checkQuickOrder } from "../../functions/lib/quick-order";
 import { acceptQuote, declineQuote } from "../../functions/lib/quote-actions";
@@ -69,13 +69,16 @@ export async function buyerTerms(backend: SwellBackendAPI, context: SwellRequest
   const [settings, account, store] = await Promise.all([loadSettings(backend), readAccount(backend, accountId), storeOf(backend)]);
   const company = await companyOfAccount(backend, account);
   if (!company) return { approved: false, signed_in: true };
-  const orders = await openTermsOrders(backend, String(company.id));
+  const [orders, first] = await Promise.all([
+    openTermsOrders(backend, String(company.id)),
+    firstOrderPending(backend, company, settings.terms).catch(() => false),
+  ]);
   const key = orders.length ? await invoiceKey(backend, pathsOf(context)).catch(() => null) : null;
   const links = new Map<string, string>();
   if (key) {
     for (const o of orders) links.set(String(o.id), `/.swell/apps/${context.appId}/invoice/${o.id}?t=${await invoiceToken(key, String(o.id))}`);
   }
-  return { signed_in: true, ...termsData(account, company, settings, orders, storeLocaleOf(store), (o: Obj) => links.get(String(o.id)) ?? null) };
+  return { signed_in: true, ...termsData(account, company, settings, orders, storeLocaleOf(store), (o: Obj) => links.get(String(o.id)) ?? null, undefined, first) };
 }
 
 const QUOTE_FIELDS = "id,number,status,items,item_count,total_requested,total,currency,notes,po_number,reply,date_created,date_quoted,date_expires,checkout_url,order_number";

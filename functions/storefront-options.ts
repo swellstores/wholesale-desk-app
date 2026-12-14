@@ -21,6 +21,7 @@ export interface OptionsData {
   po_required: boolean;
   review_time: string;
   minimums: { group: string; amount: Money }[];
+  first_order_minimums: { group: string; amount: Money }[]; // a company's first order, instead of its group's minimum
 }
 
 export async function post(req: SwellRequest): Promise<OptionsData> {
@@ -40,5 +41,6 @@ export async function post(req: SwellRequest): Promise<OptionsData> {
     po_required: settings.terms.po_required,
     review_time: settings.approval.review_time,
     minimums: settings.terms.minimums.map((m) => ({ group: m.group, amount: money(m.amount, locale) })),
+    first_order_minimums: settings.terms.first_order_minimums.map((m) => ({ group: m.group, amount: money(m.amount, locale) })),
   };
 }

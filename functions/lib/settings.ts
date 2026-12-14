@@ -25,6 +25,7 @@ export interface TermsSettings {
   invoice_prefix: string;
   remit_to: string;
   minimums: Minimum[];
+  first_order_minimums: Minimum[]; // a company's first order, instead of its group's minimum
 }
 export interface QuoteSettings {
   quotes_enabled: boolean;
@@ -77,10 +78,8 @@ export function readSettings(raw: unknown): AppSettings {
       how_to_pay: longText(t.how_to_pay, 2000),
       invoice_prefix: text(t.invoice_prefix).slice(0, 20) || (t.invoice_prefix === '' ? '' : 'INV-'),
       remit_to: longText(t.remit_to, 1000),
-      minimums: (Array.isArray(t.minimums) ? t.minimums : [])
-        .filter(isObj)
-        .map((m) => ({ group: text(m.group), amount: isNum(m.amount) ? round2(m.amount) : NaN }))
-        .filter((m) => m.group && m.amount > 0),
+      minimums: minimumsOf(t.minimums, 'amount'),
+      first_order_minimums: minimumsOf(t.minimums, 'first_amount'),
     },
     quotes: {
       quotes_enabled: q.quotes_enabled !== false,
@@ -94,8 +93,19 @@ export async function loadSettings(swell: Pick<SwellAPI, 'settings'>): Promise<A
   return readSettings(await swell.settings());
 }
 
-// The minimum order (store currency) for a customer group, or null
-export function minimumFor(group: unknown, terms: TermsSettings): number | null {
+// The rows of "Minimum order by customer group" that set this amount
+const minimumsOf = (rows: unknown, field: 'amount' | 'first_amount'): Minimum[] =>
+  (Array.isArray(rows) ? rows : [])
+    .filter(isObj)
+    .map((m) => ({ group: text(m.group), amount: isNum(m[field]) ? round2(m[field]) : NaN }))
+    .filter((m) => m.group && m.amount > 0);
+
+// The minimum order (store currency) for a customer group, or null: its first order minimum for a company's first
+// order when it has one, else its minimum order
+export function minimumFor(group: unknown, terms: TermsSettings, firstOrder = false): number | null {
   if (typeof group !== 'string' || !group) return null;
-  return terms.minimums.find((m) => m.group === group)?.amount ?? null;
+  const first = firstOrder ? terms.first_order_minimums.find((m) => m.group === group)?.amount : undefined;
+  return first ?? terms.minimums.find((m) => m.group === group)?.amount ?? null;
 }
+export const hasFirstOrderMinimum = (group: unknown, terms: TermsSettings): boolean =>
+  typeof group === 'string' && terms.first_order_minimums.some((m) => m.group === group);

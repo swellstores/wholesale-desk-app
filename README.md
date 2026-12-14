@@ -19,7 +19,7 @@ A Swell app for selling to businesses: applications and approval, companies, gro
 1. **Customer group.** In Settings → Customers, create the group for wholesale customers (the default group ID is `trade`). Give it its prices with a price list in Products › Group prices, then apply it.
 2. **Payment terms.** In Settings → Payments → Manual methods, add a method such as "Net terms" (ID `net_terms`). In the app's **Payment terms** settings, enter its ID, your How to pay text and remit-to address.
 3. **Storefront.** Businesses apply at `/wholesale/apply`, whose body is the **Wholesale application** block (its settings are in the storefront editor's App pages); the block can also go on any page under **Add section › Apps**. The editor offers to add **Payment terms**, **Your quotes** and **Quick order** inside the account page's section, and **PO number and quote** inside the cart summary, in one click. Signed-in buyers can also open `/wholesale/quotes` and `/wholesale/invoices`. To make the store private, set **Store access** in the storefront editor (Storefront settings › Store access), and choose Wholesale Desk's application page there for the wall's Apply link. The blocks' words (Store text › Wholesale Desk) can be changed and translated in the editor.
-4. Optional: minimum order per group, quote validity, auto-approval, "Only approved customers can order".
+4. Optional: minimum order and first order minimum per group, quote validity, auto-approval, "Only approved customers can order".
 
 ## Development
 

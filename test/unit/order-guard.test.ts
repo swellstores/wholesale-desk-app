@@ -94,6 +94,25 @@ describe('order-guard (before:order.created)', () => {
     expect(await guard(order({ sub_total: 10 }), { settings, company: null }).run()).toBeUndefined();
   });
 
+  it('the first order minimum: for a company with no orders yet; its orders can\'t be read: the minimum order', async () => {
+    const settings = settingsWith({ terms: { minimums: [{ group: 'trade', amount: 150, first_amount: 400 }] } });
+    expect(await rejection(guard(order({ sub_total: 300 }), { settings }).run())).toMatchObject({
+      code: 'wholesale_minimum_order',
+      message: 'Your first order starts at $400.00 before shipping and tax. Add $100.00 more to check out, or request a quote for a smaller order.',
+    });
+    // a canceled order doesn't count; an order of the company does
+    const canceled = { orders: [{ id: 'o1', canceled: true, $app: { wholesale_desk: { company_id: ids.company } } }] };
+    expect((await rejection(guard(order({ sub_total: 300 }), { settings, db: canceled }).run())).code).toBe('wholesale_minimum_order');
+    const ordered = { orders: [{ id: 'o1', $app: { wholesale_desk: { company_id: ids.company } } }] };
+    expect(await guard(order({ sub_total: 300 }), { settings, db: ordered }).run()).toMatchObject({ $app: { wholesale_desk: { company_id: ids.company } } });
+    const unread = guard(order({ sub_total: 300 }), { settings, fail: (m, url) => (url === '/orders' ? new Error('down') : null) });
+    expect(await unread.run()).toMatchObject({ $app: { wholesale_desk: { company_id: ids.company } } });
+    // no first order minimum for the group: the orders aren't read
+    const plain = guard(order({ sub_total: 300 }), { settings: settingsWith({ terms: { minimums: [{ group: 'trade', amount: 150 }] } }) });
+    await plain.run();
+    expect(plain.fake.reads('/orders')).toEqual([]);
+  });
+
   it('terms: refuses a company without terms, without a limit, paused, a guest, and a non-buyer', async () => {
     expect(await rejection(guard(order(onTerms), { company: { net_days: null } }).run())).toEqual({
       code: 'wholesale_terms_unavailable', status: 422, message: 'Your account doesn\'t have payment terms. Please choose another payment method, or contact us to apply for terms.',

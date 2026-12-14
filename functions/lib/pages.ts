@@ -76,7 +76,7 @@ export function invoicesPage(terms: TermsData, locale: string): AppPage | { stat
     hasTerms ? `Terms: Net ${terms.net_days}` : 'No payment terms yet. You pay at checkout.',
     hasTerms && terms.credit_limit ? `Credit limit: ${terms.credit_limit.formatted}` : '',
     hasTerms && terms.credit_available ? `Available: ${terms.credit_available.formatted}` : '',
-    terms.minimum_order ? `Minimum order: ${terms.minimum_order.formatted}` : '',
+    terms.minimum_order ? `${terms.minimum_first_order ? 'Minimum first order' : 'Minimum order'}: ${terms.minimum_order.formatted}` : '',
   ].filter(Boolean).join(' · ');
   const open = terms.open_orders ?? [];
   const howToPay = terms.how_to_pay?.trim() ?? '';

@@ -1,6 +1,6 @@
 // The signed-in buyer's payment terms and open invoices (the "terms" data source and the /wholesale/invoices page),
 // with a signed link to each open invoice built by `link` (none if the app's invoice key can't be read).
-import { companyOfAccount, openTermsOrders, readAccount, termsData, type TermsData } from './companies';
+import { companyOfAccount, firstOrderPending, openTermsOrders, readAccount, termsData, type TermsData } from './companies';
 import { invoiceKey, invoiceToken } from './invoice-links';
 import { storeLocaleOf } from './money';
 import { loadSettings } from './settings';
@@ -18,7 +18,13 @@ export async function buyerTerms(swell: SwellAPI, accountId: string, link: (orde
   ]);
   const company = await companyOfAccount(swell, account);
   if (!company) return { approved: false };
-  const orders = await openTermsOrders(swell, String(company.id));
+  const [orders, first] = await Promise.all([
+    openTermsOrders(swell, String(company.id)),
+    firstOrderPending(swell, company, settings.terms).catch((err: unknown) => {
+      console.warn(`wholesale: terms: first order not known, the minimum order shown: ${errorText(err)}`);
+      return false;
+    }),
+  ]);
 
   const key = orders.length ? await invoiceKey(swell).catch((err: unknown) => {
     console.warn(`wholesale: terms: invoice links off: ${errorText(err)}`);
@@ -30,5 +36,5 @@ export async function buyerTerms(swell: SwellAPI, accountId: string, link: (orde
     const t = tokens.get(String(o.id));
     return t ? link(String(o.id), t) : null;
   };
-  return termsData(account, company, settings, orders, storeLocaleOf(store), linkOf);
+  return termsData(account, company, settings, orders, storeLocaleOf(store), linkOf, undefined, first);
 }

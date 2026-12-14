@@ -196,6 +196,7 @@ const SHOTS = [
   ['terms-hold', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, eligible: false, on_hold: true } }, 760],
   ['terms-none', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, eligible: false, net_days: null, credit_limit: null, credit_available: null, open_orders: [], minimum_order: null } }, 760],
   ['terms-clear', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, credit_used: usd(0), credit_available: usd(5000), open_orders: [] } }, 760],
+  ['terms-first-order', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, credit_used: usd(0), credit_available: usd(5000), open_orders: [], minimum_order: usd(400), minimum_first_order: true } }, 760],
   ['terms-not-buyer', 'payment_terms', 'account', {}, { 'GET /terms': { signed_in: true, approved: false } }, 760],
   ['quotes', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 900],
   ['quotes-phone', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 358, async (page) => {

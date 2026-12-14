@@ -4,8 +4,8 @@
 //    checkout under a buyer's email is a guest: Swell sets guest when the buyer wasn't signed in);
 // 2. a quote's checkout: the cart must still be the accepted quote's own cart, with its lines, quantities and
 //    prices, for the quote's company, before the quote expires, once;
-// 3. the minimum order of the company's group (before shipping and tax); a quote's checkout is exempt (the store
-//    priced that order itself);
+// 3. the minimum order of the company's group (before shipping and tax), or its first order minimum for the
+//    company's first order; a quote's checkout is exempt (the store priced that order itself);
 // 3b. products limited to customer groups (Who can buy): Swell's catalog hides them from other shoppers, but its
 //    checkout doesn't refuse a line of one, so the app does; a quote's checkout is exempt (the store quoted it);
 // 4. payment terms, when the buyer chose the terms payment method: a signed-in buyer of a company with terms, not on
@@ -25,7 +25,7 @@
 // - the quote named in the cart's metadata: refused (a quote's prices are only honored when the quote is proven).
 // - the order's products, for Who can buy: the check is skipped (it runs for every checkout). With a limited product
 //   in the order, an account that can't be read is refused ("try again"): its group can't be proven.
-import { companyOfAccount, creditUsed, dueDate, isApprovedBuyer, openTermsOrders, overdueBeyond, readAccount, termsOf } from './lib/companies';
+import { companyOfAccount, creditUsed, dueDate, firstOrderPending, isApprovedBuyer, openTermsOrders, overdueBeyond, readAccount, termsOf } from './lib/companies';
 import { baseAmount, formatMoney } from './lib/money';
 import { buyableBy, onlyGroupsOf } from './lib/quick-order';
 import { quoteMatchesCart, isExpired } from './lib/quotes';
@@ -168,8 +168,17 @@ export default async function (req: SwellRequest) {
       return totals;
     };
 
-    // 3. the group's minimum order (after discounts, before shipping and tax); not for a quote's checkout
-    const minimum = buyer && company && !quote ? minimumFor(company.group, terms) : null;
+    // 3. the group's minimum order (after discounts, before shipping and tax), or its first order minimum for the
+    // company's first order (when its orders can't be read, the minimum order); not for a quote's checkout
+    let first = false;
+    if (buyer && company && !quote) {
+      try {
+        first = await firstOrderPending(req.swell, company, terms);
+      } catch (err) {
+        console.error(`wholesale: order-guard: orders of company ${company.id} not read, the minimum order applies: ${errorText(err)}`);
+      }
+    }
+    const minimum = buyer && company && !quote ? minimumFor(company.group, terms, first) : null;
     if (minimum !== null) {
       const { sub_total } = await totalsOf();
       if (sub_total !== null) {
@@ -178,7 +187,7 @@ export default async function (req: SwellRequest) {
         if (subTotal + 0.005 < minimum) {
           throw req.reject(
             'wholesale_minimum_order',
-            `Orders for your account start at ${fmt(minimum)} before shipping and tax. Add ${fmt(minimum - subTotal)} more to check out, or request a quote for a smaller order.`,
+            `${first ? 'Your first order starts' : 'Orders for your account start'} at ${fmt(minimum)} before shipping and tax. Add ${fmt(minimum - subTotal)} more to check out, or request a quote for a smaller order.`,
             { status: 422 },
           );
         }

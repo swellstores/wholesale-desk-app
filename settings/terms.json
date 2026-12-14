@@ -95,6 +95,13 @@
           "label": "Minimum order (before shipping and tax)",
           "type": "currency",
           "admin_span": 2
+        },
+        {
+          "id": "first_amount",
+          "label": "First order minimum (optional)",
+          "description": "For a company's first order instead of the minimum order.",
+          "type": "currency",
+          "admin_span": 2
         }
       ]
     }

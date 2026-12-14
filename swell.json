@@ -30,7 +30,7 @@
 			{
 				"id": "options",
 				"label": "Wholesale options",
-				"description": "Which Wholesale Desk features are on (quotes, payment terms, members-only ordering, PO required), how long application review takes and the minimum order per customer group. The same for every shopper.",
+				"description": "Which Wholesale Desk features are on (quotes, payment terms, members-only ordering, PO required), how long application review takes, and the minimum order and first order minimum per customer group. The same for every shopper.",
 				"scope": "store",
 				"from": {
 					"function": "storefront-options"
@@ -49,6 +49,16 @@
 								"amount": 150,
 								"currency": "USD",
 								"formatted": "$150.00"
+							}
+						}
+					],
+					"first_order_minimums": [
+						{
+							"group": "trade",
+							"amount": {
+								"amount": 300,
+								"currency": "USD",
+								"formatted": "$300.00"
 							}
 						}
 					]
@@ -186,6 +196,7 @@
 						"currency": "USD",
 						"formatted": "$150.00"
 					},
+					"minimum_first_order": false,
 					"how_to_pay": "ACH to Harbor Roasters, routing 000000000, account 000000000.\nOr mail a check to 12 Dock St, Portland OR.",
 					"open_orders": [
 						{
@@ -916,6 +927,7 @@
 				"terms_limit": "Credit limit",
 				"terms_available": "Available",
 				"terms_minimum": "Minimum order",
+				"terms_minimum_first": "Minimum first order",
 				"terms_used_of": "{used} used of {limit}",
 				"terms_hold": "New orders on terms are on hold until overdue invoices are paid.",
 				"terms_open": "Open invoices",
@@ -1089,6 +1101,7 @@
 				"terms_limit": "Label of the credit limit",
 				"terms_available": "Label of the credit available",
 				"terms_minimum": "Label of the minimum order",
+				"terms_minimum_first": "Label of the minimum order when it’s the company’s first order minimum",
 				"terms_used_of": "Under the credit bar ({used} and {limit} are filled in)",
 				"terms_hold": "Line while terms orders are on hold",
 				"terms_open": "Heading of the open invoices",

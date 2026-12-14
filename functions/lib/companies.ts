@@ -4,7 +4,7 @@
 // edited account nor a stale company alone makes someone a buyer.
 import { NOT_APPROVED, SIGN_IN, storefrontAccountId, type ActionAnswer } from './bridge';
 import { baseAmount, money, owed, type Money, type StoreLocale } from './money';
-import { loadSettings, minimumFor, type AppSettings } from './settings';
+import { hasFirstOrderMinimum, loadSettings, minimumFor, type AppSettings, type TermsSettings } from './settings';
 import type { StoreApi } from './store-api';
 import { APP_ID, COMPANIES, DAY_MS, isNum, isObj, isRecordId, resultsOf, round2, type Obj } from './util';
 
@@ -96,6 +96,18 @@ export async function openTermsOrders(swell: Pick<SwellAPI, 'get'>, companyId: s
   return resultsOf(page);
 }
 
+// Whether a company's next order is its first, asked only when its group has a first order minimum (false without a
+// read otherwise). Its orders are the storefront orders the checkout guard marked with it, less canceled ones.
+export async function firstOrderPending(swell: Pick<SwellAPI, 'get'>, company: Obj, terms: TermsSettings): Promise<boolean> {
+  if (!hasFirstOrderMinimum(company.group, terms)) return false;
+  const page = await swell.get('/orders', {
+    where: { [`${ORDER_APP}.company_id`]: String(company.id), canceled: { $ne: true }, draft: { $ne: true } },
+    fields: 'id',
+    limit: 1,
+  });
+  return resultsOf(page).length === 0;
+}
+
 // Credit used: what open orders on terms still owe, in the store's base currency
 export const creditUsed = (orders: readonly Obj[]): number => round2(orders.reduce((sum, o) => sum + baseAmount(o, owed(o)), 0));
 
@@ -143,6 +155,7 @@ export interface TermsData {
   credit_available?: Money | null;
   on_hold?: boolean;
   minimum_order?: Money | null;
+  minimum_first_order?: boolean; // minimum_order is the first order minimum
   how_to_pay?: string;
   open_orders?: OpenInvoice[];
   overdue_count?: number;
@@ -154,12 +167,13 @@ export const MAX_OPEN_ORDERS = 20;
 // `invoiceUrl` signs a link to an order's printable invoice, when the app can (lib/invoice-links)
 export function termsData(
   account: Obj | null, company: Obj | null, settings: AppSettings, orders: readonly Obj[], store: StoreLocale,
-  invoiceUrl: (order: Obj) => string | null = () => null, now = Date.now(),
+  invoiceUrl: (order: Obj) => string | null = () => null, now = Date.now(), firstOrder = false,
 ): TermsData {
   if (!isApprovedBuyer(account, company) || !company) return { approved: false };
   const terms = termsOf(company);
   const used = creditUsed(orders);
-  const minimum = minimumFor(company.group, settings.terms);
+  const minimum = minimumFor(company.group, settings.terms, firstOrder);
+  const firstMinimum = firstOrder && hasFirstOrderMinimum(company.group, settings.terms);
   const open = orders
     .map((o) => ({ order: o, dueMs: dueOf(o), owed: baseAmount(o, owed(o)) }))
     .filter((x) => x.owed > 0)
@@ -179,6 +193,7 @@ export function termsData(
     credit_available: terms.limit === null || !terms.eligible ? null : money(Math.max(0, terms.limit - used), store),
     on_hold: terms.hold || held,
     minimum_order: minimum === null ? null : money(minimum, store),
+    minimum_first_order: firstMinimum,
     how_to_pay: settings.terms.how_to_pay,
     open_orders: open.slice(0, MAX_OPEN_ORDERS).map((x) => ({
       order_id: String(x.order.id),
