@@ -16,6 +16,6 @@
     "frontend",
     "components",
     "test",
-    "vitest.config.ts"
+    "vitest.config.mts"
   ]
 }

@@ -7,7 +7,7 @@
     "strict": true,
     "allowImportingTsExtensions": true,
     "types": [
-      "@cloudflare/vitest-pool-workers",
+      "@cloudflare/vitest-plugin/types",
       "@swell/app-types",
       "vitest/globals"
     ]
