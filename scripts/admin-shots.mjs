@@ -172,6 +172,7 @@ const PAGES = [
   { name: 'reps-delete', path: '/reps', act: async (page) => { await page.locator('table.data swell-button', { hasText: 'Delete' }).first().click(); await page.waitForSelector('dialog[open] swell-button'); } },
   { name: 'reps-loading', path: '/reps', slow: true },
   { name: 'invoices', path: '/invoices' },
+  { name: 'invoices-shipping', path: '/invoices', api: { '/invoices': { ...API['/invoices'], results: [...API['/invoices'].results.slice(0, 3), { ...API['/invoices'].results[3], date_due: null, due_after_shipping: 30 }] } } },
   { name: 'invoices-empty', path: '/invoices', api: { '/invoices': { results: [], aging: { current: 0, d1_30: 0, d31_60: 0, d60: 0, total: 0, overdue: 0 } } } },
   { name: 'prices', path: '/prices' },
   { name: 'prices-empty', path: '/prices', api: { '/prices': { results: [] } } },

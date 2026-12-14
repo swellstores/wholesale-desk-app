@@ -21,6 +21,7 @@ export interface Minimum { group: string; amount: number }
 export interface TermsSettings {
   terms_method: string | null; // null: payment terms off
   default_net_days: number;
+  due_from: 'order' | 'shipment'; // what net days count from: the order date, or the order's first shipment
   overdue_hold_days: number | null; // null: no overdue hold
   due_soon_days: number;
   po_required: boolean;
@@ -83,6 +84,7 @@ export function readSettings(raw: unknown): AppSettings {
     terms: {
       terms_method: text(t.terms_method) || null,
       default_net_days: int(t.default_net_days, 30, 1),
+      due_from: t.due_from === 'shipment' ? 'shipment' : 'order',
       overdue_hold_days: t.overdue_hold === false ? null : int(t.overdue_hold_days, 15, 0),
       due_soon_days: int(t.due_soon_days, 5, 0),
       po_required: t.po_required === true,

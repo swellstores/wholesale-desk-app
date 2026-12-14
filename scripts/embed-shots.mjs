@@ -297,6 +297,8 @@ const SHOTS = [
   ['inv-invalid', 'wholesale_application', 'content', {}, { 'GET /invite': { status: 'invalid', signed_in: true } }, 900, null, { url: INVITE_URL }],
   ['terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100],
   ['terms-phone', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 358],
+  ['terms-shipping', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, open_orders: [...terms.open_orders.slice(0, 2), { ...terms.open_orders[2], date_due: null, due_after_shipping: 30 }] } }, 1100, null, { check: says('30 days after shipping') }],
+  ['terms-shipping-phone', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, open_orders: [...terms.open_orders.slice(0, 2), { ...terms.open_orders[2], date_due: null, due_after_shipping: 30 }] } }, 358],
   ['terms-hold', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, eligible: false, on_hold: true } }, 760],
   ['terms-none', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, eligible: false, net_days: null, credit_limit: null, credit_available: null, open_orders: [], minimum_order: null } }, 760],
   ['terms-clear', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, credit_used: usd(0), credit_available: usd(5000), open_orders: [] } }, 760],

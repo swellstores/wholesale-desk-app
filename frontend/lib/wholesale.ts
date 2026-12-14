@@ -3,6 +3,7 @@
 // enforces the company rules on every write whoever makes it, so these helpers never need to.
 import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
 import { vatNumberOf } from "../../functions/lib/vat";
+export { dueAfterShipping } from "../../functions/lib/companies";
 import { appPath, fail } from "./swell";
 
 export type Obj = Record<string, any>;

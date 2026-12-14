@@ -54,8 +54,8 @@ describe('invoicesPage', () => {
     approved: true, company: 'Harbor & Co', eligible: true, net_days: 30, credit_limit: money(5000, '$5,000.00'), credit_available: money(4180, '$4,180.00'),
     on_hold: false, minimum_order: null, how_to_pay: 'ACH to <Harbor>\nOr mail a check.',
     open_orders: [
-      { order_id: 'o1', number: '1042', invoice_number: 'INV-1042', total: money(820, '$820.00'), date_due: '2026-12-04T00:00:00.000Z', overdue: false, invoice_url: '/.swell/apps/wholesale_desk/invoice/o1?t=x' },
-      { order_id: 'o2', number: '1037', invoice_number: '', total: money(420, '$420.00'), date_due: '2026-11-20T00:00:00.000Z', overdue: true, invoice_url: null },
+      { order_id: 'o1', number: '1042', invoice_number: 'INV-1042', total: money(820, '$820.00'), date_due: '2026-12-04T00:00:00.000Z', due_after_shipping: null, overdue: false, invoice_url: '/.swell/apps/wholesale_desk/invoice/o1?t=x' },
+      { order_id: 'o2', number: '1037', invoice_number: '', total: money(420, '$420.00'), date_due: '2026-11-20T00:00:00.000Z', due_after_shipping: null, overdue: true, invoice_url: null },
     ],
   };
 

@@ -130,6 +130,10 @@
     "terms_due": "Due",
     "terms_amount": "Amount",
     "terms_overdue": "Overdue",
+    "terms_due_shipping": {
+      "one": "{count} day after shipping",
+      "other": "{count} days after shipping"
+    },
     "terms_view_invoice": "View invoice {number}",
     "terms_none_open": "No open invoices.",
     "terms_how_to_pay": "How to pay",
@@ -1034,7 +1038,7 @@ th.num,td.num{text-align:right;padding-right:0}
                   const href = safeUrl(o.invoice_url) || (o.number ? hrefOf(context, `/account/orders/${encodeURIComponent(o.number)}`) : null);
                   return h('tr', null,
                     h('th', { scope: 'row', class: 'inv' }, href ? h('a', { href, target: o.invoice_url ? '_blank' : null, rel: 'noopener', 'aria-label': t('terms_view_invoice', { number: name }) }, name) : name),
-                    h('td', null, h('span', { class: 'due' }, date(o.date_due, locale, true), o.overdue ? h('span', { class: 'late' }, t('terms_overdue')) : null)),
+                    h('td', null, h('span', { class: 'due' }, typeof o.due_after_shipping === 'number' && !o.date_due ? t('terms_due_shipping', { count: o.due_after_shipping }) : date(o.date_due, locale, true), o.overdue ? h('span', { class: 'late' }, t('terms_overdue')) : null)),
                     h('td', { class: 'num' }, fmt(o.total)));
                 }))))
               : hasTerms ? h('p', { class: 'muted' }, t('terms_none_open')) : null,

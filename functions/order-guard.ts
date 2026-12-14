@@ -10,7 +10,9 @@
 //    checkout doesn't refuse a line of one, so the app does; a quote's checkout is exempt (the store quoted it);
 // 4. payment terms, when the buyer chose the terms payment method: a signed-in buyer of a company with terms, not on
 //    hold (paused by the store, or an invoice past the overdue hold), within its credit limit, with a PO number when
-//    the store requires one; then the order gets $app.wholesale_desk {terms, net_days, date_due};
+//    the store requires one; then the order gets $app.wholesale_desk {terms, net_days, date_due}, or with net days
+//    counted from the first shipment (and something to ship) {terms, net_days, due_from: 'shipment'}: the shipment
+//    hook (functions/shipment-terms.ts) sets date_due;
 // and copies the buyer's company, PO number and quote to the order's app fields, and marks an order sold without VAT
 // to a business in another EU country (functions/lib/vat.ts) for its invoice.
 //
@@ -26,7 +28,7 @@
 // - the quote named in the cart's metadata: refused (a quote's prices are only honored when the quote is proven).
 // - the order's products, for Who can buy: the check is skipped (it runs for every checkout). With a limited product
 //   in the order, an account that can't be read is refused ("try again"): its group can't be proven.
-import { companyOfAccount, creditUsed, dueDate, firstOrderPending, isApprovedBuyer, openTermsOrders, overdueBeyond, readAccount, termsOf } from './lib/companies';
+import { companyOfAccount, creditUsed, dueDate, firstOrderPending, isApprovedBuyer, openTermsOrders, overdueBeyond, readAccount, shipsSomething, termsOf } from './lib/companies';
 import { baseAmount, formatMoney } from './lib/money';
 import { buyableBy, onlyGroupsOf } from './lib/quick-order';
 import { quoteMatchesCart, isExpired } from './lib/quotes';
@@ -248,7 +250,8 @@ export default async function (req: SwellRequest) {
         );
       }
       const netDays = t.netDays as number; // eligible: > 0
-      Object.assign(app, { terms: true, net_days: netDays, date_due: dueDate(netDays) });
+      const fromShipment = settings.terms.due_from === 'shipment' && shipsSomething(order);
+      Object.assign(app, { terms: true, net_days: netDays, ...(fromShipment ? { due_from: 'shipment' } : { date_due: dueDate(netDays) }) });
     }
   }
 

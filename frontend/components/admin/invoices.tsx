@@ -1,11 +1,11 @@
 "use client";
 
 import { SwellButton } from "@swell/swell-ui/react";
-import { api, Empty, formatDate, Loading, money, Shell, Stat, Tabs, useApi, useNotice, useQueryState } from "./shared";
+import { afterShipping, api, Empty, formatDate, Loading, money, Shell, Stat, Tabs, useApi, useNotice, useQueryState } from "./shared";
 
 interface Row {
   id: string; number: string; invoice_number: string; company_id: string | null; company: string; owed: number; currency: string;
-  date_created: string; date_due: string | null; days_late: number; po_number: string | null; reminder_sent: string | null;
+  date_created: string; date_due: string | null; due_after_shipping: number | null; days_late: number; po_number: string | null; reminder_sent: string | null;
 }
 interface List { results: Row[]; aging: { current: number; d1_30: number; d31_60: number; d60: number; total: number; overdue: number } }
 
@@ -79,7 +79,7 @@ export default function InvoicesPage() {
                       </td>
                       <td className="nowrap">{r.po_number || <span className="muted">–</span>}</td>
                       <td className="nowrap">
-                        {formatDate(r.date_due)}
+                        {r.date_due || !r.due_after_shipping ? formatDate(r.date_due) : <span className="muted">{afterShipping(r.due_after_shipping)}</span>}
                         {r.days_late > 0 && <span className="sub warn">{r.days_late === 1 ? "1 day late" : `${r.days_late} days late`}</span>}
                       </td>
                       <td className="num">{money(r.owed, r.currency)}</td>

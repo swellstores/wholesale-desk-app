@@ -19,6 +19,23 @@
       "hint": "Filled in when you give a business terms. You always set its credit limit yourself."
     },
     {
+      "id": "due_from",
+      "label": "Count net days from",
+      "type": "select",
+      "default": "order",
+      "options": [
+        {
+          "value": "order",
+          "label": "The order date"
+        },
+        {
+          "value": "shipment",
+          "label": "The first shipment"
+        }
+      ],
+      "hint": "From the first shipment: an order's due date is set when you make its first shipment, and until then it isn't due. An order with nothing to ship counts from the order date."
+    },
+    {
       "type": "field_row",
       "fields": [
         {

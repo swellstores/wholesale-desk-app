@@ -2,7 +2,7 @@ import { SwellError } from "@swell/apps-sdk";
 import { invoiceHtml } from "@/lib/invoice-page";
 import { backendOf, storefrontContext } from "@/lib/swell";
 import {
-  ID, invoiceKey, invoiceNumberOf, isObj, owed, pathsOf, settingsOf, verifyInvoiceToken, wholesaleOf, type Obj,
+  ID, dueAfterShipping, invoiceKey, invoiceNumberOf, isObj, owed, pathsOf, settingsOf, verifyInvoiceToken, wholesaleOf, type Obj,
 } from "@/lib/wholesale";
 
 const page = (status: number, title: string, text: string) =>
@@ -49,6 +49,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         po_number: typeof w.po_number === "string" ? w.po_number : null,
         quote_number: typeof w.quote_number === "string" ? w.quote_number : null,
         date_due: typeof w.date_due === "string" ? w.date_due : null,
+        due_after_shipping: dueAfterShipping(w),
         owed: owed(order),
         paid: order.paid === true,
         // the number the order was sold under, else the company's

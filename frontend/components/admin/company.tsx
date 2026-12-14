@@ -2,10 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { SwellButton, SwellSelect, SwellSelectOption, SwellStatus, SwellSwitch } from "@swell/swell-ui/react";
-import { api, Badge, DateField, Dialog, Empty, formatDate, Loading, money, Panel, Shell, Stat, TextArea, TextField, useApi, useNotice, VatStatus } from "./shared";
+import { afterShipping, api, Badge, DateField, Dialog, Empty, formatDate, Loading, money, Panel, Shell, Stat, TextArea, TextField, useApi, useNotice, VatStatus } from "./shared";
 import { QUOTE_STATUS } from "./quotes";
 
-interface Invoice { id: string; number: string; invoice_number: string; owed: number; total: number; currency: string; date_due: string | null; days_late: number; po_number: string | null }
+interface Invoice { id: string; number: string; invoice_number: string; owed: number; total: number; currency: string; date_due: string | null; due_after_shipping: number | null; days_late: number; po_number: string | null }
 interface Detail {
   company: Record<string, any> & { log: { date: string; user: string; change: string }[] };
   terms: { eligible: boolean; netDays: number | null; limit: number | null; hold: boolean; used: number; available: number | null };
@@ -104,7 +104,7 @@ export default function CompanyPage({ id }: { id?: string }) {
                         </td>
                         <td className="nowrap">{i.po_number || <span className="muted">–</span>}</td>
                         <td className="nowrap">
-                          {formatDate(i.date_due)}
+                          {i.date_due || !i.due_after_shipping ? formatDate(i.date_due) : <span className="muted">{afterShipping(i.due_after_shipping)}</span>}
                           {i.days_late > 0 && <span className="sub warn">{late(i.days_late)}</span>}
                         </td>
                         <td className="num">{money(i.owed, i.currency)}</td>

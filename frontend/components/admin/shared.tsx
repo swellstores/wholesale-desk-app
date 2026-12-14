@@ -134,6 +134,9 @@ export function money(amount: number | null | undefined, currency = "USD") {
   }
 }
 
+// An unshipped order's due date, with terms counted from its first shipment
+export const afterShipping = (days: number) => `${days === 1 ? "1 day" : `${days} days`} after shipping`;
+
 export function formatDate(iso?: string | null) {
   if (!iso) return "";
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(iso));

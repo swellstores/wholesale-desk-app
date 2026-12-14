@@ -14,7 +14,7 @@ describe('settings', () => {
   it('reads each settings file\'s namespace, with the declared defaults', () => {
     const s = readSettings({});
     expect(s.approval).toEqual({ approval_group: 'trade', auto_approve: 'off', auto_approve_domains: [], review_time: 'within two business days', members_only: false, delete_declined_months: 12, lead_time: '', contact_email: '' });
-    expect(s.terms).toEqual({ terms_method: null, default_net_days: 30, overdue_hold_days: 15, due_soon_days: 5, po_required: false, how_to_pay: '', invoice_prefix: 'INV-', remit_to: '', minimums: [], first_order_minimums: [] });
+    expect(s.terms).toEqual({ terms_method: null, default_net_days: 30, due_from: 'order', overdue_hold_days: 15, due_soon_days: 5, po_required: false, how_to_pay: '', invoice_prefix: 'INV-', remit_to: '', minimums: [], first_order_minimums: [] });
     expect(s.quotes).toEqual({ quotes_enabled: true, valid_days: 30, max_lines: 100 });
   });
 
@@ -28,13 +28,13 @@ describe('settings', () => {
   it('reads the full settings answer; free email domains never auto-approve', () => {
     const s = readSettings({
       approval: { approval_group: 'wholesale', auto_approve: 'domains', auto_approve_domains: '@Harbor.com, gmail.com, example.org', review_time: ' within a day ', members_only: true, delete_declined_months: 0, lead_time: ' Ships in 3 days ', contact_email: ' trade@harbor.com ' },
-      terms: { terms_method: ' net_terms ', default_net_days: 45, overdue_hold: false, overdue_hold_days: 9, due_soon_days: 3, po_required: true, how_to_pay: 'Wire to\r\nBank 1', invoice_prefix: 'H-', remit_to: 'Harbor Roasters', minimums: [{ group: 'trade', amount: 150, first_amount: 400 }, { group: '', amount: 5 }, { group: 'x', amount: 0 }, { group: 'new', first_amount: 250.555 }] },
+      terms: { terms_method: ' net_terms ', default_net_days: 45, due_from: 'shipment', overdue_hold: false, overdue_hold_days: 9, due_soon_days: 3, po_required: true, how_to_pay: 'Wire to\r\nBank 1', invoice_prefix: 'H-', remit_to: 'Harbor Roasters', minimums: [{ group: 'trade', amount: 150, first_amount: 400 }, { group: '', amount: 5 }, { group: 'x', amount: 0 }, { group: 'new', first_amount: 250.555 }] },
       quotes: { quotes_enabled: false, valid_days: 14, max_lines: 50 },
     });
     expect(s.approval).toEqual({ approval_group: 'wholesale', auto_approve: 'domains', auto_approve_domains: ['harbor.com', 'example.org'], review_time: 'within a day', members_only: true, delete_declined_months: 0, lead_time: 'Ships in 3 days', contact_email: 'trade@harbor.com' });
     // a contact that isn't an email address is left out
     expect(readSettings({ approval: { contact_email: 'call us' } }).approval.contact_email).toBe('');
-    expect(s.terms).toEqual({ terms_method: 'net_terms', default_net_days: 45, overdue_hold_days: null, due_soon_days: 3, po_required: true, how_to_pay: 'Wire to\nBank 1', invoice_prefix: 'H-', remit_to: 'Harbor Roasters', minimums: [{ group: 'trade', amount: 150 }], first_order_minimums: [{ group: 'trade', amount: 400 }, { group: 'new', amount: 250.56 }] });
+    expect(s.terms).toEqual({ terms_method: 'net_terms', default_net_days: 45, due_from: 'shipment', overdue_hold_days: null, due_soon_days: 3, po_required: true, how_to_pay: 'Wire to\nBank 1', invoice_prefix: 'H-', remit_to: 'Harbor Roasters', minimums: [{ group: 'trade', amount: 150 }], first_order_minimums: [{ group: 'trade', amount: 400 }, { group: 'new', amount: 250.56 }] });
     expect(s.quotes).toEqual({ quotes_enabled: false, valid_days: 14, max_lines: 50 });
     expect(minimumFor('trade', s.terms)).toBe(150);
     expect(minimumFor('retail', s.terms)).toBeNull();

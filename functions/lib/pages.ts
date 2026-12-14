@@ -92,7 +92,7 @@ export function invoicesPage(terms: TermsData, locale: string): AppPage | { stat
     body,
     items: open.map((o) => ({
       title: `${o.invoice_number || o.number} · ${o.total.formatted}`,
-      text: [o.date_due ? `Due ${day(o.date_due, locale, true)}` : '', o.overdue ? 'Overdue' : ''].filter(Boolean).join(' · '),
+      text: [o.date_due ? `Due ${day(o.date_due, locale, true)}` : o.due_after_shipping ? `Due ${o.due_after_shipping} ${o.due_after_shipping === 1 ? 'day' : 'days'} after shipping` : '', o.overdue ? 'Overdue' : ''].filter(Boolean).join(' · '),
       url: storefrontPath(o.invoice_url) ?? `/account/orders/${encodeURIComponent(o.number)}`,
     })),
   };

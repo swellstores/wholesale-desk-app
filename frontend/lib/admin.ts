@@ -6,7 +6,7 @@ import { newToken } from "../../functions/lib/members";
 import { checkVat, vatNumberOf } from "../../functions/lib/vat";
 import { fail } from "./swell";
 import {
-  agingOf, baseAmount, daysLate, ID, invoiceNumberOf, isNum, isObj, openTermsOrders, ORDER_FIELDS, owed, pathsOf, requireId,
+  agingOf, baseAmount, daysLate, dueAfterShipping, ID, invoiceNumberOf, isNum, isObj, openTermsOrders, ORDER_FIELDS, owed, pathsOf, requireId,
   resultsOf, round2, settingsOf, termsOf, wholesaleOf, type Obj,
 } from "./wholesale";
 
@@ -278,6 +278,7 @@ export async function getCompany(backend: SwellBackendAPI, context: SwellRequest
     invoices: orders.map((o) => ({
       id: o.id, number: o.number, invoice_number: invoiceNumberOf(o, context.appId, settings.invoice_prefix),
       owed: baseAmount(o, owed(o)), total: o.grand_total, currency: o.currency, date_due: wholesaleOf(o, context.appId).date_due ?? null,
+      due_after_shipping: dueAfterShipping(wholesaleOf(o, context.appId)),
       days_late: daysLate(o, context.appId), po_number: wholesaleOf(o, context.appId).po_number ?? null,
     })),
     quotes: resultsOf(quotes),
@@ -363,6 +364,7 @@ export async function listInvoices(backend: SwellBackendAPI, context: SwellReque
       company_id: wholesaleOf(o, context.appId).company_id ?? null, account_id: o.account_id,
       owed: baseAmount(o, owed(o)), total: o.grand_total, currency: o.currency_base || o.currency,
       date_created: o.date_created, date_due: wholesaleOf(o, context.appId).date_due ?? null,
+      due_after_shipping: dueAfterShipping(wholesaleOf(o, context.appId)),
       days_late: daysLate(o, context.appId), po_number: wholesaleOf(o, context.appId).po_number ?? null,
       reminder_sent: wholesaleOf(o, context.appId).reminder_sent ?? null,
     }))

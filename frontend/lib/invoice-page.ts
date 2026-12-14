@@ -14,6 +14,7 @@ export interface InvoiceView {
   po_number: string | null;
   quote_number: string | null;
   date_due: string | null;
+  due_after_shipping?: number | null; // net days from the first shipment, while the order hasn't shipped
   owed: number;
   paid: boolean;
   vat_number: string | null; // the business's
@@ -92,7 +93,7 @@ table{width:100%;border-collapse:collapse}
   </div>
   <div class="summary ${state}">
     <div><div class="label">Amount due</div><div class="big">${fmt(Math.max(0, v.owed))}</div></div>
-    ${v.date_due ? `<div><div class="label">Due</div><div class="big">${esc(date(v.date_due))}</div></div>` : ""}
+    ${v.date_due ? `<div><div class="label">Due</div><div class="big">${esc(date(v.date_due))}</div></div>` : v.due_after_shipping && !paid ? `<div><div class="label">Due</div><div class="big">${v.due_after_shipping === 1 ? "1 day" : `${v.due_after_shipping} days`} after shipping</div></div>` : ""}
     <div class="state"><span class="pill">${paid ? "Paid" : daysLate > 0 ? "Overdue" : "Open"}</span>${daysLate > 0 ? `<small>${daysLate === 1 ? "1 day late" : `${daysLate} days late`}</small>` : ""}</div>
   </div>
   <div class="meta">

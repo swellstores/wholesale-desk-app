@@ -124,6 +124,15 @@ export function overdueBeyond(orders: readonly Obj[], days: number, now = Date.n
   });
 }
 
+// The net days of an order on terms that count from its first shipment, while it hasn't shipped (it has no due date
+// yet), given its app fields; else null
+export const dueAfterShipping = (w: Obj): number | null =>
+  w.terms === true && w.due_from === 'shipment' && typeof w.date_due !== 'string' && isNum(w.net_days) ? w.net_days : null;
+
+// Whether an order has something to ship: Swell's shipment_delivery, else a line delivered by shipment
+export const shipsSomething = (order: Obj): boolean =>
+  order.shipment_delivery === true || (Array.isArray(order.items) && order.items.some((it) => isObj(it) && it.delivery === 'shipment'));
+
 // The due date of an order placed now on `netDays` days (ISO)
 export const dueDate = (netDays: number, now = Date.now()): string => new Date(now + netDays * DAY_MS).toISOString();
 
@@ -140,6 +149,7 @@ export interface OpenInvoice {
   invoice_number: string | null;
   total: Money;
   date_due: string | null;
+  due_after_shipping: number | null; // net days from the first shipment, while it hasn't shipped
   overdue: boolean;
   invoice_url: string | null;
 }
@@ -201,6 +211,7 @@ export function termsData(
       invoice_number: typeof wholesaleOf(x.order).invoice_number === 'string' ? wholesaleOf(x.order).invoice_number : invoiceNumber(settings.terms.invoice_prefix, x.order.number),
       total: money(x.owed, store),
       date_due: Number.isFinite(x.dueMs) ? new Date(x.dueMs).toISOString() : null,
+      due_after_shipping: dueAfterShipping(wholesaleOf(x.order)),
       overdue: x.overdue,
       invoice_url: invoiceUrl(x.order),
     })),

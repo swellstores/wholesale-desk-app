@@ -213,6 +213,7 @@
 								"formatted": "$420.00"
 							},
 							"date_due": "2028-01-20T00:00:00.000Z",
+							"due_after_shipping": null,
 							"overdue": false,
 							"invoice_url": "https://example.com/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a37?t=sample"
 						},
@@ -226,6 +227,7 @@
 								"formatted": "$820.00"
 							},
 							"date_due": "2028-02-04T00:00:00.000Z",
+							"due_after_shipping": null,
 							"overdue": false,
 							"invoice_url": "https://example.com/.swell/apps/wholesale_desk/invoice/6735c0a1e1b2c3d4e5f60a42?t=sample"
 						}
@@ -1599,6 +1601,10 @@
 				"terms_due": "Due",
 				"terms_amount": "Amount",
 				"terms_overdue": "Overdue",
+				"terms_due_shipping": {
+					"one": "{count} day after shipping",
+					"other": "{count} days after shipping"
+				},
 				"terms_view_invoice": "View invoice {number}",
 				"terms_none_open": "No open invoices.",
 				"terms_how_to_pay": "How to pay",
@@ -1918,6 +1924,7 @@
 				"terms_due": "Column heading in the open invoices",
 				"terms_amount": "Column heading in the open invoices",
 				"terms_overdue": "Badge on an overdue invoice",
+				"terms_due_shipping": "Payment terms: an open invoice’s due date while its order hasn’t shipped, with terms counted from the first shipment",
 				"terms_view_invoice": "An invoice link for screen readers ({number} is filled in)",
 				"terms_none_open": "Line when nothing is open",
 				"terms_how_to_pay": "Heading above the app’s How to pay text",

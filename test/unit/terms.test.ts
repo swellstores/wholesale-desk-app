@@ -69,8 +69,8 @@ describe('the terms data shape', () => {
       minimum_first_order: false,
       how_to_pay: 'ACH to Harbor',
       open_orders: [
-        { order_id: orders[1]!.id, number: '1037', invoice_number: 'INV-1037', total: { amount: 420, currency: 'USD', formatted: '$420.00' }, date_due: '2026-11-20T00:00:00.000Z', overdue: false, invoice_url: 'https://x/1037' },
-        { order_id: orders[0]!.id, number: '1042', invoice_number: 'INV-1042', total: { amount: 820, currency: 'USD', formatted: '$820.00' }, date_due: '2026-12-04T00:00:00.000Z', overdue: false, invoice_url: 'https://x/1042' },
+        { order_id: orders[1]!.id, number: '1037', invoice_number: 'INV-1037', total: { amount: 420, currency: 'USD', formatted: '$420.00' }, date_due: '2026-11-20T00:00:00.000Z', due_after_shipping: null, overdue: false, invoice_url: 'https://x/1037' },
+        { order_id: orders[0]!.id, number: '1042', invoice_number: 'INV-1042', total: { amount: 820, currency: 'USD', formatted: '$820.00' }, date_due: '2026-12-04T00:00:00.000Z', due_after_shipping: null, overdue: false, invoice_url: 'https://x/1042' },
       ],
       overdue_count: 0,
       overdue_total: { amount: 0, currency: 'USD', formatted: '$0.00' },

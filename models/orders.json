@@ -11,6 +11,14 @@
     "date_due": {
       "type": "date"
     },
+    "due_from": {
+      "type": "string",
+      "enum": [
+        "order",
+        "shipment"
+      ],
+      "description": "What net days count from: the order date, or its first shipment (the due date is set then)"
+    },
     "po_number": {
       "type": "string",
       "label": "PO number"
