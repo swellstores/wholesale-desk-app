@@ -50,5 +50,6 @@ export const functionsApi = (swell: SwellAPI): StoreApi => ({
   get: (path, query) => swell.get(path, query as SwellData),
   post: (path, data) => swellPost(swell, path, data),
   put: (path, data) => swellPut(swell, path, data),
+  delete: (path) => swell.delete(path),
   settings: () => swell.settings(),
 });

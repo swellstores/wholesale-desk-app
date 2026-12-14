@@ -60,6 +60,10 @@ const SPANISH = {
   terms_minimum_first: 'Primer pedido mínimo', info_title: 'Venta mayorista', info_text: '¿Compras para tu negocio? Abre una cuenta mayorista para ver precios de mayoreo.',
   info_terms: 'Condiciones de pago', info_terms_value: 'Neto {days} para cuentas aprobadas', info_lead_time: 'Plazo de envío', info_quotes: 'Pedidos grandes',
   info_quotes_value: 'Pide un presupuesto desde tu carrito', info_apply: 'Solicitar una cuenta', info_review: 'Revisamos las solicitudes {time}.', info_contact: '¿Preguntas?',
+  co_title: 'Tu empresa', co_buyers: 'Compradores', co_admin: 'Administrador', co_buyer: 'Comprador', co_you: 'Tú', co_invited: 'Invitado',
+  co_invite_dates: 'Invitado el {date} · El enlace vence el {expires}', co_remove: 'Quitar', co_cancel_invite: 'Cancelar invitación',
+  co_invite: 'Invitar a un colega', co_locations: 'Ubicaciones', co_location_edit: 'Editar', co_location_add: 'Agregar una ubicación',
+  co_locations_note: 'Cada ubicación está en la libreta de direcciones de cada comprador, para elegirla al pagar.',
 };
 
 const THEMES = {
@@ -77,6 +81,12 @@ const info = {
   approval_group: 'trade', net_days: 30, lead_time: 'Ships within 3 business days', contact_email: 'wholesale@harborroasters.com',
   signed_in: false, approved: false, under_review: false,
 };
+const company = storefront.data.find((d) => d.id === 'company').sample;
+const companyBuyer = { ...company, role: 'buyer', can_manage: false, invites: [], members: company.members.map((m) => ({ ...m, you: !m.you, email: m.you ? null : m.email })) };
+const companyNew = { ...company, members: [company.members[0]], invites: [], locations: [] };
+const invitation = { status: 'pending', company: 'Harbor Street Café', invited_by: 'Maya Okafor', email: 'sam@harborstreetcafe.com', role: 'buyer', signed_in: false, email_matches: false };
+const INVITE_URL = 'wholesale/apply?invite=6735c0a1e1b2c3d4e5f60811.sample-token';
+const openWith = (label) => async (page) => { await page.locator('#b button', { hasText: label }).first().click(); };
 const terms = {
   signed_in: true, approved: true, company: 'Harbor Street Café', group: 'trade', eligible: true, net_days: 30,
   credit_limit: usd(5000), credit_used: usd(4240), credit_available: usd(760), on_hold: false, minimum_order: usd(150),
@@ -208,6 +218,39 @@ const SHOTS = [
   ['info-bare', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, quotes: false, terms: false, net_days: null, minimums: [], first_order_minimums: [], lead_time: '', contact_email: '', review_time: '' } }, 900],
   ['info-loading', 'wholesale_info', 'content', {}, { 'GET /info': 'never' }, 900],
   ['info-error', 'wholesale_info', 'content', {}, { 'GET /info': [500, { error: 'Something went wrong. Please try again.' }] }, 900],
+  ['co-admin', 'your_company', 'account', {}, { 'GET /company': company }, 1100, null, { in: 'account' }],
+  ['co-phone', 'your_company', 'account', {}, { 'GET /company': company }, 358, null, { in: 'account' }],
+  ['co-buyer', 'your_company', 'account', {}, { 'GET /company': companyBuyer }, 1100, null, { in: 'account', check: all(says('Ask an admin'), saysNot('Remove', 'Invite a colleague', 'sam@')) }],
+  ['co-new', 'your_company', 'content', { heading: 'Your team' }, { 'GET /company': companyNew }, 760],
+  ['co-invite', 'your_company', 'content', {}, { 'GET /company': company }, 900, openWith('Invite a colleague')],
+  ['co-invite-refused', 'your_company', 'content', {}, { 'GET /company': company, 'POST /company/invite': [422, { errors: { email: 'pat@harborstreetcafe.com is already a buyer in your company.' } }] }, 900, async (page) => {
+    await openWith('Invite a colleague')(page);
+    await page.locator('#b input[name=email]').fill('pat@harborstreetcafe.com');
+    await page.locator('#b form button[type=submit]').click();
+  }, { check: says('is already a buyer') }],
+  ['co-invite-sent', 'your_company', 'content', {}, { 'GET /company': company, 'POST /company/invite': { message: { text: 'Invitation sent to lee@harborstreetcafe.com. The link works for 14 days.', tone: 'success' }, reload: true } }, 900, async (page) => {
+    await openWith('Invite a colleague')(page);
+    await page.locator('#b input[name=email]').fill('lee@harborstreetcafe.com');
+    await page.locator('#b form button[type=submit]').click();
+  }, { check: all(says('Invitation sent'), saysNot('Send invitation')) }],
+  ['co-location', 'your_company', 'content', {}, { 'GET /company': company }, 900, openWith('Add a location'), { check: says('United States') }],
+  ['co-location-edit', 'your_company', 'account', {}, { 'GET /company': company }, 1100, openWith('Edit'), { in: 'account' }],
+  ['co-location-refused', 'your_company', 'content', {}, { 'GET /company': companyNew, 'POST /company/location': [422, { errors: { address1: 'Enter the street address.', city: 'Enter the city.' } }] }, 760, async (page) => {
+    await openWith('Add a location')(page);
+    await page.locator('#b input[name=name]').fill('Pier kiosk');
+    await page.locator('#b form button[type=submit]').click();
+  }],
+  ['co-remove', 'your_company', 'content', {}, { 'GET /company': company }, 900, async (page) => { await page.locator('#b button[aria-label="Remove Pat Lee"]').click(); }, { check: says('Remove Pat Lee? They can no longer order for Harbor Street Café.') }],
+  ['co-loading', 'your_company', 'content', {}, { 'GET /company': 'never' }, 760],
+  ['co-guest', 'your_company', 'content', {}, { 'GET /company': { approved: false, signed_in: false } }, 760, null, { check: async (page) => ((await shown(page)) ? ['a guest sees the block'] : []) }],
+  ['inv-guest', 'wholesale_application', 'content', {}, { 'GET /invite': invitation }, 900, null, { url: INVITE_URL, check: says('Join Harbor Street Café', 'Sign in or create an account with sam@harborstreetcafe.com to accept.') }],
+  ['inv-phone', 'wholesale_application', 'content', {}, { 'GET /invite': invitation }, 358, null, { url: INVITE_URL }],
+  ['inv-ready', 'wholesale_application', 'content', {}, { 'GET /invite': { ...invitation, signed_in: true, email_matches: true, role: 'admin' } }, 900, null, { url: INVITE_URL, check: says('Accept invitation', "You'll join as an admin") }],
+  ['inv-other', 'wholesale_application', 'content', {}, { 'GET /invite': { ...invitation, signed_in: true, email_matches: false } }, 900, null, { url: INVITE_URL }],
+  ['inv-joined', 'wholesale_application', 'content', {}, { 'GET /invite': { ...invitation, signed_in: true, email_matches: true }, 'POST /invite': { message: { text: 'Joined', tone: 'success' }, reload: true } }, 900, async (page) => { await page.locator('#b button', { hasText: 'Accept invitation' }).click(); }, { url: INVITE_URL, check: says("You've joined Harbor Street Café") }],
+  ['inv-refused', 'wholesale_application', 'content', {}, { 'GET /invite': { ...invitation, signed_in: true, email_matches: true }, 'POST /invite': [422, { errors: { _form: 'This invitation has expired. Ask your company\'s admin to invite you again.' } }] }, 900, async (page) => { await page.locator('#b button', { hasText: 'Accept invitation' }).click(); }, { url: INVITE_URL, check: says('has expired') }],
+  ['inv-expired', 'wholesale_application', 'content', {}, { 'GET /invite': { status: 'expired', company: 'Harbor Street Café', signed_in: false } }, 900, null, { url: INVITE_URL }],
+  ['inv-invalid', 'wholesale_application', 'content', {}, { 'GET /invite': { status: 'invalid', signed_in: true } }, 900, null, { url: INVITE_URL }],
   ['terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100],
   ['terms-phone', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 358],
   ['terms-hold', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, eligible: false, on_hold: true } }, 760],
@@ -284,6 +327,7 @@ const SHOTS = [
   // the editor's samples: swell.json's own, with no app to call
   ['sample-apply', 'wholesale_application', 'content', {}, {}, 1100, null, editor('wholesale_application')],
   ['sample-terms', 'payment_terms', 'account', {}, {}, 1100, null, { ...editor('payment_terms'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
+  ['sample-company', 'your_company', 'account', {}, {}, 1100, null, { ...editor('your_company'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-info', 'wholesale_info', 'home', {}, {}, 1100, null, editor('wholesale_info')],
   ['sample-quotes', 'wholesale_quotes', 'account', {}, {}, 1100, null, { ...editor('wholesale_quotes'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-quick-order', 'quick_order', 'account', {}, {}, 1100, null, { ...editor('quick_order'), in: 'account', page: { type: 'account', view: 'overview', sample: true }, check: disabled('button[type=submit]') }],
@@ -302,6 +346,7 @@ const SHOTS = [
   ['es-po', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, null, { ...spanish, in: 'cart', cart: 'ok' }],
   // a newly placed block (its settings as Wave saves them): the storefront's words
   ['es-apply', 'wholesale_application', 'content', placed('wholesale_application'), { 'GET /wholesale': guest }, 1100, null, { ...spanish, check: says(SPANISH.apply_title, SPANISH.apply_text) }],
+  ['es-company', 'your_company', 'account', placed('your_company'), { 'GET /company': company }, 1100, null, { ...spanish, in: 'account', check: all(says(SPANISH.co_title, 'Invitado el 10 dic 2026', 'Estados Unidos'), saysNot('Your company', 'United States')) }],
   ['es-quick-order', 'quick_order', 'account', placed('quick_order'), { 'GET /wholesale': buyer }, 1100, null, { ...spanish, in: 'account', check: says(SPANISH.qo_title, SPANISH.qo_text) }],
   // a refused PO number reaches the block's mount that's there when the refusal comes, or the next one
   ['pq-refused-redrawn', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, async (page) => {
@@ -356,7 +401,7 @@ const browser = await chromium.launch({ headless: true, executablePath: exe });
 let failed = false;
 try {
   for (const [name, block, pageType, props, answers, width, act, shotExtra] of SHOTS) {
-    const { check, ...extra } = shotExtra || {};
+    const { check, url = '', ...extra } = shotExtra || {};
     if (ONLY && !name.startsWith(ONLY)) continue;
     const section = SECTIONS[extra.in] || NONE;
     for (const scheme of ['light', 'dark']) {
@@ -380,7 +425,7 @@ try {
           body: `<!doctype html><html><head><meta charset="utf-8"><style>:root{${THEMES[scheme]}}body{margin:0;padding:24px;background:var(--swell-color-background);color:var(--swell-color-text);font-family:var(--swell-font-body)}#root{width:${width}px}${SECTION_CSS}</style></head><body><div id="root">${section[0]}${section === NONE ? '<div id="b"></div>' : '<div data-block-type="app_block"><div id="b" class="swell-app-block"></div></div>'}${section[1]}</div><script src="/embed.js"></script></body></html>`,
         });
       });
-      await page.goto('http://shop.test/', { waitUntil: 'load' });
+      await page.goto(`http://shop.test/${url}`, { waitUntil: 'load' });
       await page.evaluate(([block, props, pageType, extra]) => {
         const entry = window.SwellAppBlocks.find((e) => e.app === 'wholesale_desk');
         const { cart, in: _in, storefront, page: where, text, ...more } = extra || {};

@@ -24,6 +24,8 @@ export const newId = () => (0x6735c0a1 + seq++).toString(16).padStart(8, '0') + 
 export function route(url: string): { coll: string; id?: string } {
   const parts = url.replace(/^\//, '').split('?')[0]!.split('/');
   if (parts[0] === 'apps') return { coll: parts.slice(0, 3).join('/'), id: parts[3] };
+  // a record's child collection (/accounts/<id>/addresses[/<id>]) is a collection of its own here
+  if (parts.length >= 3) return { coll: parts.slice(0, 3).join('/'), id: parts[3] };
   return { coll: parts[0]!, id: parts[1] };
 }
 

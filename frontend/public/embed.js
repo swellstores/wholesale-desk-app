@@ -8,6 +8,7 @@
 //   to the cart.
 // - po_and_quote: on the cart, the PO number for the order and a quote request for the cart.
 // - wholesale_info: the store's wholesale terms (minimums, payment terms, lead time, quotes, contact) and Apply.
+// - your_company: the buyer's company: its buyers, invitations and ship-to locations, kept by its admins.
 // Everything renders into the block's own shadow root in the theme's colors and fonts (--swell-* properties), and talks
 // only to this app through the storefront's app proxy (context.proxy), which tells the app who is signed in. Blocks for
 // buyers render nothing for anyone else. Their words are the app's storefront.text (swell.json), which the storefront
@@ -209,7 +210,68 @@
     "info_quotes_value": "Ask for a quote from your cart",
     "info_apply": "Apply for an account",
     "info_review": "We review applications {time}.",
-    "info_contact": "Questions?"
+    "info_contact": "Questions?",
+    "co_title": "Your company",
+    "co_buyers": "Buyers",
+    "co_admin": "Admin",
+    "co_buyer": "Buyer",
+    "co_you": "You",
+    "co_invited": "Invited",
+    "co_invite_dates": "Invited {date} · Link expires {expires}",
+    "co_remove": "Remove",
+    "co_remove_named": "Remove {name}",
+    "co_remove_confirm": "Remove {name}? They can no longer order for {company}.",
+    "co_keep": "Keep",
+    "co_removing": "Removing…",
+    "co_cancel_invite": "Cancel invitation",
+    "co_cancel_invite_named": "Cancel the invitation to {email}",
+    "co_invite": "Invite a colleague",
+    "co_invite_email": "Their email",
+    "co_invite_role": "Role",
+    "co_role_hint": "Admins can also invite colleagues and change locations.",
+    "co_invite_note": "We'll email them a link to join. It works for 14 days.",
+    "co_invite_send": "Send invitation",
+    "co_inviting": "Sending…",
+    "co_cancel": "Cancel",
+    "co_locations": "Locations",
+    "co_locations_none": "No locations yet.",
+    "co_locations_none_admin": "Add the places you ship to, and every buyer in your company can choose them at checkout.",
+    "co_locations_note": "Each location is in every buyer's address book, to choose at checkout.",
+    "co_location_add": "Add a location",
+    "co_location_edit": "Edit",
+    "co_location_edit_named": "Edit {name}",
+    "co_location_remove_confirm": "Remove {name}? It leaves every buyer's address book.",
+    "co_location_name": "Location name",
+    "co_location_name_hint": "How your buyers know it, like \"Main store\".",
+    "co_address1": "Street address",
+    "co_address2": "Apartment, suite or unit (optional)",
+    "co_city": "City",
+    "co_state": "State or region",
+    "co_zip": "ZIP or postal code",
+    "co_country": "Country",
+    "co_country_choose": "Choose a country",
+    "co_phone": "Phone (optional)",
+    "co_location_save": "Save location",
+    "co_saving": "Saving…",
+    "co_admins_only": "Ask an admin of your company to invite colleagues or change locations.",
+    "inv_title": "Join {company}",
+    "inv_text": "{name} invited you to order wholesale for {company}. You'll share its prices, payment terms and ship-to locations.",
+    "inv_someone": "A colleague",
+    "inv_admin": "You'll join as an admin, so you can also invite colleagues and change your company's locations.",
+    "inv_sign_in_text": "Sign in or create an account with {email} to accept.",
+    "inv_create": "Create an account",
+    "inv_other_email": "This invitation is for {email}. Sign out, then sign in with that email address to accept it.",
+    "inv_accept": "Accept invitation",
+    "inv_accepting": "Joining…",
+    "inv_joined_title": "You've joined {company}",
+    "inv_joined_text": "Your company's prices, quick order and payment terms are open to you now.",
+    "inv_used_title": "This invitation was already used",
+    "inv_used_text": "Ask your company's admin to invite you again if you need to join.",
+    "inv_expired_title": "This invitation has expired",
+    "inv_expired_text": "Ask your company's admin to invite you again.",
+    "inv_invalid_title": "This invitation link doesn't work",
+    "inv_invalid_text": "It may have been canceled or replaced by a newer invitation. Ask your company's admin to invite you again.",
+    "inv_apply_instead": "Apply for a wholesale account instead"
   };
 
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -294,7 +356,7 @@ legend{margin:0 0 6px;padding:0;font-weight:600;font-size:1.05em}
 .field{display:grid;gap:6px;min-width:0}
 .field label{font-weight:600;font-size:.9375em}
 .req{color:var(--wd-red)}
-input,textarea{width:100%;min-height:44px;padding:10px 12px;font:inherit;color:inherit;background:var(--swell-color-background,#fff);border:1px solid var(--wd-line);border-radius:var(--wd-radius)}
+input,textarea,select{width:100%;min-height:44px;padding:10px 12px;font:inherit;color:inherit;background:var(--swell-color-background,#fff);border:1px solid var(--wd-line);border-radius:var(--wd-radius)}
 input[readonly]{background:var(--wd-surface);color:var(--wd-muted)}
 textarea{min-height:96px;resize:vertical}
 [aria-invalid=true]{border-color:var(--wd-red)}
@@ -354,6 +416,21 @@ tbody th{font-weight:600}
 .decline{display:grid;gap:10px;padding:14px;border:1px solid var(--wd-line);border-radius:var(--wd-radius);background:var(--wd-surface)}
 .sku{display:block;font-size:.8125em;font-weight:400;color:var(--wd-muted)}
 .status:empty{display:none}
+/* your company */
+.company{display:grid;gap:calc(var(--wd-gap)*1.5)}
+@container (min-width:760px){.company{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.people{display:grid;padding:0;list-style:none;border-top:1px solid var(--wd-line)}
+.person{display:grid;gap:10px;padding:12px 0;border-bottom:1px solid var(--wd-line)}
+.prow{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between}
+.prow>div{min-width:0}
+.pname{font-weight:600;overflow-wrap:anywhere}
+.confirm{display:grid;gap:10px;padding:12px 14px;border:1px solid var(--wd-line);border-radius:var(--wd-radius);background:var(--swell-color-background,#fff)}
+.panel{gap:var(--wd-gap);padding:clamp(14px,3cqi,20px);border:1px solid var(--wd-line);border-radius:var(--wd-radius);background:var(--swell-color-background,#fff)}
+.panel h4{margin:0;font-size:1em}
+.locs{display:grid;gap:12px;padding:0;list-style:none}
+.loc{display:grid;gap:10px;padding:14px;border:1px solid var(--wd-line);border-radius:var(--wd-radius);background:var(--swell-color-background,#fff)}
+.locname{display:flex;gap:8px;align-items:center}.locname .icon{width:18px;height:18px;color:var(--wd-muted)}
+address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:anywhere}
 .btn.small{min-height:36px;padding:6px 12px;font-size:.9375em}
 /* quick order */
 .qo-head,.qo-row{display:grid;grid-template-columns:minmax(0,1fr) 7.5em;gap:6px 12px;align-items:start}
@@ -380,6 +457,7 @@ tbody th{font-weight:600}
     check: [['path', { d: 'M5 12.5l4.5 4.5L19 7.5' }]],
     clock: [['circle', { cx: 12, cy: 12, r: 8.5 }], ['path', { d: 'M12 7.5V12l3 2' }]],
     chevron: [['path', { d: 'M6 9l6 6 6-6' }]],
+    pin: [['path', { d: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z' }], ['circle', { cx: 12, cy: 10, r: 2.5 }]],
   };
 
   // A small element builder: h('p', {class: 'x'}, 'text', child, [children]). Text is always set as text, never HTML.
@@ -533,13 +611,81 @@ tbody th{font-weight:600}
   function mountApplication(element, context) {
     const { box, t, alive, stop } = setup(element, context, 'apply_title');
     const props = context.props || {};
+    // an invitation's link opens this page with ?invite=<id>.<token>: the block shows the invitation instead of the form
+    const invite = isSample(context) ? null : new URLSearchParams(location.search).get('invite');
 
     function load() {
       loading(box, t);
+      if (invite) {
+        call(context, `/invite?invite=${encodeURIComponent(invite)}`).then(
+          (v) => alive() && invitation(v),
+          (err) => alive() && failed(box, t, err, load),
+        );
+        return;
+      }
       call(context, '/wholesale').then(
         (state) => alive() && render(state),
         (err) => alive() && failed(box, t, err, load),
       );
+    }
+
+    // ----- an invitation to join a company
+    const back = (path) => `${hrefOf(context, path)}?return=${encodeURIComponent(location.pathname + location.search)}`;
+    const plain = (title, body) => box.replaceChildren(h('div', { class: 'apply' }, h('div', { class: 'card' }, h(headingTag(context), null, title), body)));
+    const joined = (company) => plain(text(props, 'heading', t('apply_title')), stateBox('check', t('inv_joined_title', { company }), t('inv_joined_text'),
+      h('div', { class: 'btns' },
+        h('a', { class: 'btn', href: hrefOf(context, '/') }, t('apply_shop')),
+        h('a', { class: 'btn secondary', href: hrefOf(context, '/account') }, t('apply_account')))));
+    const instead = () => h('p', { class: 'small' }, h('a', { href: location.pathname }, t('inv_apply_instead')));
+
+    function invitation(v) {
+      if (!v || typeof v !== 'object') v = {};
+      const company = typeof v.company === 'string' ? v.company : '';
+      if (v.status === 'accepted' && v.member === true) return joined(company);
+      if (v.status !== 'pending') {
+        const [title, line] = v.status === 'accepted' ? ['inv_used_title', 'inv_used_text'] : v.status === 'expired' ? ['inv_expired_title', 'inv_expired_text'] : ['inv_invalid_title', 'inv_invalid_text'];
+        return plain(text(props, 'heading', t('apply_title')), [stateBox('clock', t(title), t(line)), instead()]);
+      }
+      const email = typeof v.email === 'string' ? v.email : '';
+      let next;
+      if (!v.signed_in) {
+        next = [
+          h('p', null, t('inv_sign_in_text', { email })),
+          h('div', { class: 'btns' },
+            h('a', { class: 'btn', href: back('/account/login') }, t('sign_in')),
+            h('a', { class: 'btn secondary', href: back('/account/signup') }, t('inv_create'))),
+        ];
+      } else if (v.email_matches !== true) {
+        next = h('div', { class: 'note info' }, h('p', null, t('inv_other_email', { email })));
+      } else {
+        const note = h('div', { class: 'note error', role: 'alert', tabindex: '-1', hidden: true });
+        const accept = h('button', { type: 'button', class: 'btn' }, t('inv_accept'));
+        accept.addEventListener('click', async () => {
+          if (accept.disabled) return;
+          note.hidden = true;
+          accept.disabled = true;
+          accept.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('inv_accepting'));
+          try {
+            const answer = await call(context, '/invite', { invite });
+            if (!alive()) return;
+            if (!answer.errors) return joined(company);
+            note.replaceChildren(h('p', null, answer.errors._form || t('failed')));
+          } catch (err) {
+            if (!alive()) return;
+            note.replaceChildren(h('p', null, err.message));
+          }
+          note.hidden = false;
+          note.focus();
+          accept.disabled = false;
+          accept.replaceChildren(t('inv_accept'));
+        });
+        next = [note, h('div', { class: 'btns' }, accept)];
+      }
+      plain(t('inv_title', { company }), [
+        h('p', { class: 'lead' }, t('inv_text', { name: v.invited_by || t('inv_someone'), company })),
+        v.role === 'admin' ? h('p', { class: 'small muted' }, t('inv_admin')) : null,
+        next,
+      ]);
     }
 
     const step = (title, line) => h('li', null, h('div', null, h('strong', null, title), h('span', null, line)));
@@ -827,6 +973,301 @@ tbody th{font-weight:600}
         facts.length ? h('dl', { class: 'facts info' }, facts) : null,
         next,
         email ? h('p', { class: 'small muted' }, t('info_contact'), ' ', h('a', { href: `mailto:${email}` }, email)) : null));
+    }
+
+    if (isSample(context)) render(context.sample);
+    else load();
+    return stop;
+  }
+
+  // ---------- Your company ----------
+
+  // The signed-in buyer's company: its buyers, open invitations and ship-to locations. Its admins invite colleagues
+  // (the app emails a link that works once), remove buyers, cancel invitations and keep the locations, which the app
+  // copies to every buyer's address book for checkout. Other buyers see the list. Nothing for anyone else.
+  const COUNTRIES = 'ADAEAFAGAIALAMAOAQARASATAUAWAXAZBABBBDBEBFBGBHBIBJBLBMBNBOBQBRBSBTBVBWBYBZCACCCDCFCGCHCICKCLCMCNCOCRCUCVCWCXCYCZDEDJDKDMDODZECEEEGEHERESETFIFJFKFMFOFRGAGBGDGEGFGGGHGIGLGMGNGPGQGRGSGTGUGWGYHKHMHNHRHTHUIDIEILIMINIOIQIRISITJEJMJOJPKEKGKHKIKMKNKPKRKWKYKZLALBLCLILKLRLSLTLULVLYMAMCMDMEMFMGMHMKMLMMMNMOMPMQMRMSMTMUMVMWMXMYMZNANCNENFNGNINLNONPNRNUNZOMPAPEPFPGPHPKPLPMPNPRPSPTPWPYQARERORSRURWSASBSCSDSESGSHSISJSKSLSMSNSOSRSSSTSVSXSYSZTCTDTFTGTHTJTKTLTMTNTOTRTTTVTWTZUAUGUMUSUYUZVAVCVEVGVIVNVUWFWSYEYTZAZMZW'.match(/../g);
+  function countryName(code, locale) {
+    try {
+      return new Intl.DisplayNames([locale || 'en'], { type: 'region' }).of(code) || code;
+    } catch {
+      return code;
+    }
+  }
+
+  function mountCompany(element, context) {
+    const { box, t, alive, stop } = setup(element, context, 'co_title');
+    if (!accountOverview(context)) return stop;
+    const props = context.props || {};
+    const locale = localeOf(context);
+    let flash = null; // the app's last answer, kept above the lists after they reload
+    let opened = null; // the open form ('invite', 'location' or 'location:<id>') or confirmation ('remove:<id>')
+    let data = null;
+
+    function load(quiet) {
+      if (!quiet) loading(box, t);
+      return call(context, '/company').then(
+        (v) => alive() && render(v),
+        (err) => alive() && failed(box, t, err, () => load()),
+      );
+    }
+
+    const status = h('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
+    function showFlash() {
+      status.replaceChildren(flash && flash.text
+        ? h('div', { class: `note ${flash.tone === 'error' ? 'error' : flash.tone === 'info' ? 'info' : 'success'}` }, h('p', null, flash.text))
+        : '');
+      if (flash) status.scrollIntoView({ block: 'nearest' });
+    }
+
+    // Sends a change; on success the lists reload and the forms close. A refusal stays on its form (refused) or, for a
+    // button, shows above the lists.
+    async function send(action, body, button, busyText, refused) {
+      if (isSample(context)) return;
+      const label = Array.from(button.childNodes);
+      button.disabled = true;
+      button.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), busyText);
+      const restore = () => {
+        button.disabled = false;
+        button.replaceChildren(...label);
+      };
+      try {
+        const answer = await call(context, `/company/${action}`, body);
+        if (!alive()) return;
+        if (answer.errors) {
+          restore();
+          if (refused) refused(answer.errors);
+          else {
+            flash = { tone: 'error', text: answer.errors._form || Object.values(answer.errors)[0] || t('failed') };
+            showFlash();
+          }
+          return;
+        }
+        flash = answer.message || null;
+        opened = null;
+        await load(true);
+      } catch (err) {
+        if (!alive()) return;
+        restore();
+        if (refused) refused({ _form: err.message });
+        else {
+          flash = { tone: 'error', text: err.message };
+          showFlash();
+        }
+      }
+    }
+
+    // a form's labeled fields, their errors and the form's own error note (as the application form shows them)
+    function kit() {
+      const fields = new Map();
+      const note = h('div', { class: 'note error', role: 'alert', tabindex: '-1', hidden: true });
+      function field(id, label, o = {}) {
+        const fid = `wd${++uid}-${id}`;
+        const attrs = { id: fid, name: id, maxlength: o.max, required: o.required, autocomplete: o.auto, inputmode: o.mode };
+        const input = o.options
+          ? h('select', attrs, o.options.map(([value, name]) => h('option', { value, selected: value === o.value }, name)))
+          : h('input', { ...attrs, type: o.type || 'text' });
+        if (o.value && !o.options) input.value = o.value;
+        const hint = o.hint ? h('span', { id: `${fid}-hint`, class: 'hint' }, o.hint) : null;
+        const err = h('span', { id: `${fid}-err`, class: 'err', hidden: true });
+        if (hint) input.setAttribute('aria-describedby', hint.id);
+        fields.set(id, { input, err, hint });
+        return h('div', { class: 'field' },
+          h('label', { for: fid }, label, o.required ? [h('span', { class: 'req', 'aria-hidden': 'true' }, ' *'), h('span', { class: 'sr' }, ` (${t('apply_required')})`)] : null),
+          input, hint, err);
+      }
+      function clear() {
+        note.hidden = true;
+        for (const { input, err, hint } of fields.values()) {
+          err.hidden = true;
+          err.textContent = '';
+          input.removeAttribute('aria-invalid');
+          if (hint) input.setAttribute('aria-describedby', hint.id);
+          else input.removeAttribute('aria-describedby');
+        }
+      }
+      function refused(errors) {
+        let first = null;
+        for (const [id, text] of Object.entries(errors)) {
+          const x = fields.get(id);
+          if (!x) continue;
+          x.err.textContent = text;
+          x.err.hidden = false;
+          x.input.setAttribute('aria-invalid', 'true');
+          x.input.setAttribute('aria-describedby', [x.hint && x.hint.id, x.err.id].filter(Boolean).join(' '));
+          first = first || x.input;
+        }
+        note.replaceChildren(h('p', null, errors._form || (first ? t('form_errors') : t('failed'))));
+        note.hidden = false;
+        (first || note).focus();
+      }
+      const values = () => Object.fromEntries(Array.from(fields, ([id, x]) => [id, x.input.value]));
+      return { field, note, clear, refused, values, first: () => fields.values().next().value?.input };
+    }
+
+    // opens or closes a form or confirmation, then focuses its first field (or, closing, the button that opened it)
+    function toggle(key, focusBack) {
+      opened = opened === key ? null : key;
+      render(data);
+      const target = opened ? box.querySelector('[data-open] input, [data-open] select, [data-open] button') : focusBack && box.querySelector(`[data-key="${focusBack}"]`);
+      if (target) target.focus();
+    }
+    const cancel = (key) => h('button', { type: 'button', class: 'btn secondary', onclick: () => toggle(opened, key) }, t('co_cancel'));
+
+    function memberRow(m, v) {
+      const name = m.name || m.email || '';
+      const key = `remove:${m.id}`;
+      const confirming = opened === key;
+      let remove = null;
+      if (v.can_manage && !m.you) {
+        remove = h('button', { type: 'button', class: 'btn secondary small', 'data-key': key, 'aria-expanded': String(confirming), 'aria-label': t('co_remove_named', { name }), onclick: () => toggle(key, key) }, t('co_remove'));
+      }
+      let confirm = null;
+      if (confirming) {
+        const yes = h('button', { type: 'button', class: 'btn small' }, t('co_remove'));
+        yes.addEventListener('click', () => send('remove', { member: m.id }, yes, t('co_removing')));
+        confirm = h('div', { class: 'confirm', 'data-open': '' },
+          h('p', null, t('co_remove_confirm', { name, company: v.company || '' })),
+          h('div', { class: 'btns' }, yes, h('button', { type: 'button', class: 'btn secondary small', onclick: () => toggle(key, key) }, t('co_keep'))));
+      }
+      return h('li', { class: 'person' },
+        h('div', { class: 'prow' },
+          h('div', null,
+            h('div', { class: 'qhead' }, h('span', { class: 'pname' }, name),
+              h('span', { class: `badge ${m.role === 'admin' ? 'quoted' : ''}` }, t(m.role === 'admin' ? 'co_admin' : 'co_buyer')),
+              m.you ? h('span', { class: 'badge' }, t('co_you')) : null),
+            m.email ? h('span', { class: 'sub' }, m.email) : null),
+          remove),
+        confirm);
+    }
+
+    function inviteRow(i) {
+      const key = `invite:${i.id}`;
+      const cancelInvite = h('button', { type: 'button', class: 'btn secondary small', 'data-key': key, 'aria-label': t('co_cancel_invite_named', { email: i.email }) }, t('co_cancel_invite'));
+      cancelInvite.addEventListener('click', () => send('remove', { invite: i.id }, cancelInvite, t('co_removing')));
+      return h('li', { class: 'person' },
+        h('div', { class: 'prow' },
+          h('div', null,
+            h('div', { class: 'qhead' }, h('span', { class: 'pname' }, i.email),
+              h('span', { class: 'badge' }, t('co_invited')),
+              h('span', { class: `badge ${i.role === 'admin' ? 'quoted' : ''}` }, t(i.role === 'admin' ? 'co_admin' : 'co_buyer'))),
+            h('span', { class: 'sub' }, t('co_invite_dates', { date: date(i.date_created, locale), expires: date(i.date_expires, locale) }))),
+          cancelInvite));
+    }
+
+    function inviteForm() {
+      const k = kit();
+      const button = h('button', { type: 'submit', class: 'btn' }, t('co_invite_send'));
+      const f = h('form', { class: 'panel', novalidate: true, 'data-open': '' },
+        h('h4', null, t('co_invite')),
+        k.note,
+        // one above the other: the form is in half the block's width beside the locations
+        k.field('email', t('co_invite_email'), { type: 'email', required: true, max: 254, auto: 'off', mode: 'email' }),
+        k.field('role', t('co_invite_role'), { options: [['buyer', t('co_buyer')], ['admin', t('co_admin')]], value: 'buyer', hint: t('co_role_hint') }),
+        h('p', { class: 'small muted' }, t('co_invite_note')),
+        h('div', { class: 'btns' }, button, cancel('invite')));
+      f.addEventListener('submit', (event) => {
+        event.preventDefault();
+        k.clear();
+        send('invite', k.values(), button, t('co_inviting'), k.refused);
+      });
+      return f;
+    }
+
+    function addressLines(l) {
+      const place = [l.city, [l.state, l.zip].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+      return [l.address1, l.address2, place, l.country ? countryName(l.country, locale) : '', l.phone].filter(Boolean);
+    }
+
+    function locationForm(l, v) {
+      const k = kit();
+      const editing = Boolean(l);
+      const x = l || {};
+      const country = x.country || v.country || '';
+      const options = COUNTRIES.map((c) => [c, countryName(c, locale)]).sort((a, b) => a[1].localeCompare(b[1], locale));
+      if (!country) options.unshift(['', t('co_country_choose')]);
+      const button = h('button', { type: 'submit', class: 'btn' }, t('co_location_save'));
+      const f = h('form', { class: 'panel', novalidate: true, 'data-open': '' },
+        h('h4', null, editing ? t('co_location_edit_named', { name: x.name }) : t('co_location_add')),
+        k.note,
+        k.field('name', t('co_location_name'), { required: true, max: 80, value: x.name, hint: t('co_location_name_hint') }),
+        k.field('address1', t('co_address1'), { required: true, max: 120, auto: 'address-line1', value: x.address1 }),
+        k.field('address2', t('co_address2'), { max: 120, auto: 'address-line2', value: x.address2 }),
+        h('div', { class: 'two' },
+          k.field('city', t('co_city'), { required: true, max: 80, auto: 'address-level2', value: x.city }),
+          k.field('state', t('co_state'), { max: 80, auto: 'address-level1', value: x.state })),
+        h('div', { class: 'two' },
+          k.field('zip', t('co_zip'), { max: 20, auto: 'postal-code', value: x.zip }),
+          k.field('country', t('co_country'), { required: true, auto: 'country', options, value: country })),
+        k.field('phone', t('co_phone'), { type: 'tel', max: 40, auto: 'tel', mode: 'tel', value: x.phone }),
+        h('div', { class: 'btns' }, button, cancel(editing ? `location:${x.id}` : 'location')));
+      f.addEventListener('submit', (event) => {
+        event.preventDefault();
+        k.clear();
+        send('location', { ...k.values(), ...(editing ? { id: x.id } : {}) }, button, t('co_saving'), k.refused);
+      });
+      return f;
+    }
+
+    function locationCard(l, v) {
+      const editKey = `location:${l.id}`;
+      const removeKey = `remove-location:${l.id}`;
+      if (opened === editKey) return h('li', null, locationForm(l, v));
+      let tools = null;
+      if (v.can_manage) {
+        let confirm = null;
+        if (opened === removeKey) {
+          const yes = h('button', { type: 'button', class: 'btn small' }, t('co_remove'));
+          yes.addEventListener('click', () => send('location', { id: l.id, delete: true }, yes, t('co_removing')));
+          confirm = h('div', { class: 'confirm', 'data-open': '' },
+            h('p', null, t('co_location_remove_confirm', { name: l.name })),
+            h('div', { class: 'btns' }, yes, h('button', { type: 'button', class: 'btn secondary small', onclick: () => toggle(removeKey, removeKey) }, t('co_keep'))));
+        }
+        tools = [
+          h('div', { class: 'btns' },
+            h('button', { type: 'button', class: 'btn secondary small', 'data-key': editKey, 'aria-label': t('co_location_edit_named', { name: l.name }), onclick: () => toggle(editKey, editKey) }, t('co_location_edit')),
+            h('button', { type: 'button', class: 'btn secondary small', 'data-key': removeKey, 'aria-expanded': String(opened === removeKey), 'aria-label': t('co_remove_named', { name: l.name }), onclick: () => toggle(removeKey, removeKey) }, t('co_remove'))),
+          confirm,
+        ];
+      }
+      return h('li', { class: 'loc' },
+        h('div', { class: 'locname' }, icon('pin'), h('strong', null, l.name)),
+        h('address', null, addressLines(l).map((line, i) => (i ? [h('br'), line] : line))),
+        tools);
+    }
+
+    function render(v) {
+      // only for approved buyers: nothing for anyone else
+      if (!v || v.approved !== true) return box.replaceChildren();
+      data = v;
+      const members = (Array.isArray(v.members) ? v.members : []).filter((m) => m && typeof m.id === 'string').slice(0, 100);
+      const invites = v.can_manage ? (Array.isArray(v.invites) ? v.invites : []).filter((i) => i && typeof i.id === 'string').slice(0, 100) : [];
+      const locations = (Array.isArray(v.locations) ? v.locations : []).filter((l) => l && typeof l.id === 'string' && l.name).slice(0, 50);
+      const max = typeof v.max_members === 'number' ? v.max_members : 50;
+      const maxLocations = typeof v.max_locations === 'number' ? v.max_locations : 20;
+      const canInvite = v.can_manage && members.length + invites.length < max;
+      const canAdd = v.can_manage && locations.length < maxLocations;
+
+      box.replaceChildren(h('div', { class: 'card' },
+        h('div', null, h('h2', null, text(props, 'heading', t('co_title'))), v.company ? h('p', { class: 'muted' }, v.company) : null),
+        status,
+        h('div', { class: 'company' },
+          h('div', { class: 'wd', style: 'gap:12px' },
+            h('h3', null, t('co_buyers')),
+            h('ul', { class: 'people' }, members.map((m) => memberRow(m, v)), invites.map(inviteRow)),
+            opened === 'invite'
+              ? inviteForm()
+              : canInvite ? h('div', { class: 'btns' }, h('button', { type: 'button', class: 'btn secondary', 'data-key': 'invite', 'aria-expanded': 'false', onclick: () => toggle('invite') }, t('co_invite'))) : null),
+          h('div', { class: 'wd', style: 'gap:12px' },
+            h('h3', null, t('co_locations')),
+            locations.length
+              ? h('ul', { class: 'locs' }, locations.map((l) => locationCard(l, v)))
+              : h('p', { class: 'muted' }, t(v.can_manage ? 'co_locations_none_admin' : 'co_locations_none')),
+            opened === 'location'
+              ? locationForm(null, v)
+              : canAdd ? h('div', { class: 'btns' }, h('button', { type: 'button', class: 'btn secondary', 'data-key': 'location', 'aria-expanded': 'false', onclick: () => toggle('location') }, t('co_location_add'))) : null,
+            locations.length ? h('p', { class: 'small muted' }, t('co_locations_note')) : null)),
+        v.can_manage ? null : h('p', { class: 'small muted' }, t('co_admins_only'))));
+      showFlash();
     }
 
     if (isSample(context)) render(context.sample);
@@ -1399,6 +1840,7 @@ tbody th{font-weight:600}
       wholesale_application: { mount: mountApplication },
       payment_terms: { mount: mountTerms },
       wholesale_info: { mount: mountInfo },
+      your_company: { mount: mountCompany },
       wholesale_quotes: { mount: mountQuotes },
       quick_order: { mount: mountQuickOrder },
       po_and_quote: { mount: mountPoQuote },

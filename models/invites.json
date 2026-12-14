@@ -1,0 +1,21 @@
+{
+  "description": "Invitations to join a company as a buyer, sent by the company's admins. The link in the email holds the token; it works once, for the invited email, until it expires.",
+  "label": "Invitations",
+  "name_pattern": "{email}",
+  "fields": {
+    "company_id": { "type": "objectid", "required": true, "description": "The company the invitation joins (apps/wholesale_desk/companies)" },
+    "company_name": { "type": "string", "description": "The company's name when invited, for the email" },
+    "email": { "type": "string", "format": "email", "required": true },
+    "role": { "type": "string", "enum": ["admin", "buyer"], "default": "buyer" },
+    "invited_by": { "type": "objectid", "description": "The admin's account" },
+    "invited_by_name": { "type": "string", "description": "The admin's name, for the email" },
+    "token": { "type": "string", "description": "The secret in the invitation link" },
+    "status": { "type": "string", "enum": ["pending", "accepted", "canceled"], "default": "pending" },
+    "date_expires": { "type": "date" },
+    "account_id": { "type": "objectid", "description": "The account that accepted it" },
+    "date_accepted": { "type": "date" }
+  },
+  "events": {
+    "types": [{ "id": "created" }, { "id": "updated" }, { "id": "deleted" }]
+  }
+}

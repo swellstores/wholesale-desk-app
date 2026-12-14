@@ -43,6 +43,31 @@
       "value_type": "objectid",
       "description": "The members' account ids, for finding a buyer's company"
     },
+    "locations": {
+      "type": "array",
+      "value_type": "object",
+      "description": "Ship-to locations the company's admins keep. Each is copied to every buyer's address book, for checkout.",
+      "fields": {
+        "id": { "type": "string", "required": true },
+        "name": { "type": "string", "required": true },
+        "address1": { "type": "string" },
+        "address2": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "zip": { "type": "string" },
+        "country": { "type": "string" },
+        "phone": { "type": "string" },
+        "copies": {
+          "type": "array",
+          "value_type": "object",
+          "description": "The location in each buyer's address book",
+          "fields": {
+            "account_id": { "type": "objectid" },
+            "address_id": { "type": "objectid" }
+          }
+        }
+      }
+    },
     "application_id": {
       "type": "objectid"
     },

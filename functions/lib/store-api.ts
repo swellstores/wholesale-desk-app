@@ -5,5 +5,6 @@ export interface StoreApi {
   get(path: string, query?: object): Promise<any>;
   post(path: string, data: unknown): Promise<any>;
   put(path: string, data: unknown): Promise<any>;
+  delete(path: string): Promise<any>;
   settings(): Promise<any>;
 }

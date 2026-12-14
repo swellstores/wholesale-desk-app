@@ -307,6 +307,74 @@
 						}
 					]
 				}
+			},
+			{
+				"id": "company",
+				"label": "Your company",
+				"description": "The signed-in buyer's company: its buyers and their roles, open invitations (to the company's admins), and its ship-to locations. Guests and customers who aren't approved buyers get approved: false.",
+				"scope": "account",
+				"from": {
+					"function": "storefront-company"
+				},
+				"cache": 0,
+				"sample": {
+					"approved": true,
+					"company": "Harbor Street Café",
+					"role": "admin",
+					"can_manage": true,
+					"members": [
+						{
+							"id": "6735c0a1e1b2c3d4e5f60801",
+							"name": "Maya Okafor",
+							"email": "maya@harborstreetcafe.com",
+							"role": "admin",
+							"you": true
+						},
+						{
+							"id": "6735c0a1e1b2c3d4e5f60802",
+							"name": "Pat Lee",
+							"email": "pat@harborstreetcafe.com",
+							"role": "buyer",
+							"you": false
+						}
+					],
+					"invites": [
+						{
+							"id": "6735c0a1e1b2c3d4e5f60811",
+							"email": "sam@harborstreetcafe.com",
+							"role": "buyer",
+							"date_created": "2026-12-10T15:00:00.000Z",
+							"date_expires": "2026-12-24T15:00:00.000Z"
+						}
+					],
+					"locations": [
+						{
+							"id": "loc_main",
+							"name": "Main café",
+							"address1": "120 Harbor Street",
+							"address2": "",
+							"city": "Portland",
+							"state": "ME",
+							"zip": "04101",
+							"country": "US",
+							"phone": "207 555 0142"
+						},
+						{
+							"id": "loc_pier",
+							"name": "Pier kiosk",
+							"address1": "2 Commercial Wharf",
+							"address2": "Unit 4",
+							"city": "Portland",
+							"state": "ME",
+							"zip": "04101",
+							"country": "US",
+							"phone": ""
+						}
+					],
+					"country": "US",
+					"max_members": 50,
+					"max_locations": 20
+				}
 			}
 		],
 		"actions": [
@@ -575,6 +643,117 @@
 					"message",
 					"reload"
 				]
+			},
+			{
+				"id": "invite_member",
+				"label": "Invite a buyer",
+				"description": "Emails a colleague a link to join the signed-in admin's company, as a buyer or an admin. The link works once, for that email, for 14 days.",
+				"function": "storefront-company",
+				"requires": "account",
+				"fields": [
+					{
+						"id": "email",
+						"type": "email",
+						"required": true
+					},
+					{
+						"id": "role",
+						"type": "select",
+						"options": [
+							"buyer",
+							"admin"
+						]
+					}
+				],
+				"effects": [
+					"message",
+					"reload"
+				]
+			},
+			{
+				"id": "remove_member",
+				"label": "Remove a buyer",
+				"description": "Removes a buyer from the signed-in admin's company (they lose its prices and terms), or cancels an open invitation.",
+				"function": "storefront-company",
+				"requires": "account",
+				"fields": [
+					{
+						"id": "member",
+						"type": "hidden",
+						"max": 24
+					},
+					{
+						"id": "invite",
+						"type": "hidden",
+						"max": 24
+					}
+				],
+				"effects": [
+					"message",
+					"reload"
+				]
+			},
+			{
+				"id": "save_location",
+				"label": "Save a location",
+				"description": "Adds or changes one of the company's ship-to locations (or removes it, with delete), and copies it to every buyer's address book for checkout.",
+				"function": "storefront-company",
+				"requires": "account",
+				"fields": [
+					{
+						"id": "id",
+						"type": "hidden",
+						"max": 40
+					},
+					{
+						"id": "delete",
+						"type": "boolean"
+					},
+					{
+						"id": "name",
+						"type": "text",
+						"max": 80
+					},
+					{
+						"id": "address1",
+						"type": "text",
+						"max": 120
+					},
+					{
+						"id": "address2",
+						"type": "text",
+						"max": 120
+					},
+					{
+						"id": "city",
+						"type": "text",
+						"max": 80
+					},
+					{
+						"id": "state",
+						"type": "text",
+						"max": 80
+					},
+					{
+						"id": "zip",
+						"type": "text",
+						"max": 20
+					},
+					{
+						"id": "country",
+						"type": "text",
+						"max": 2
+					},
+					{
+						"id": "phone",
+						"type": "text",
+						"max": 40
+					}
+				],
+				"effects": [
+					"message",
+					"reload"
+				]
 			}
 		],
 		"embeds": {
@@ -735,6 +914,36 @@
 					"sample": {
 						"source": "quotes",
 						"height": 360
+					}
+				},
+				{
+					"id": "your_company",
+					"label": "Your company",
+					"description": "An approved buyer's company: its buyers and ship-to locations. The company's admins invite colleagues, remove buyers and keep the locations, which go into every buyer's address book. Hidden for everyone else.",
+					"icon": "user",
+					"pages": [
+						"account",
+						"content"
+					],
+					"placements": [
+						"section",
+						"inline"
+					],
+					"position": {
+						"page": "account",
+						"section": "account_view"
+					},
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Your company”."
+						}
+					],
+					"sample": {
+						"source": "company",
+						"height": 640
 					}
 				},
 				{
@@ -1056,7 +1265,68 @@
 				"info_quotes_value": "Ask for a quote from your cart",
 				"info_apply": "Apply for an account",
 				"info_review": "We review applications {time}.",
-				"info_contact": "Questions?"
+				"info_contact": "Questions?",
+				"co_title": "Your company",
+				"co_buyers": "Buyers",
+				"co_admin": "Admin",
+				"co_buyer": "Buyer",
+				"co_you": "You",
+				"co_invited": "Invited",
+				"co_invite_dates": "Invited {date} · Link expires {expires}",
+				"co_remove": "Remove",
+				"co_remove_named": "Remove {name}",
+				"co_remove_confirm": "Remove {name}? They can no longer order for {company}.",
+				"co_keep": "Keep",
+				"co_removing": "Removing…",
+				"co_cancel_invite": "Cancel invitation",
+				"co_cancel_invite_named": "Cancel the invitation to {email}",
+				"co_invite": "Invite a colleague",
+				"co_invite_email": "Their email",
+				"co_invite_role": "Role",
+				"co_role_hint": "Admins can also invite colleagues and change locations.",
+				"co_invite_note": "We'll email them a link to join. It works for 14 days.",
+				"co_invite_send": "Send invitation",
+				"co_inviting": "Sending…",
+				"co_cancel": "Cancel",
+				"co_locations": "Locations",
+				"co_locations_none": "No locations yet.",
+				"co_locations_none_admin": "Add the places you ship to, and every buyer in your company can choose them at checkout.",
+				"co_locations_note": "Each location is in every buyer's address book, to choose at checkout.",
+				"co_location_add": "Add a location",
+				"co_location_edit": "Edit",
+				"co_location_edit_named": "Edit {name}",
+				"co_location_remove_confirm": "Remove {name}? It leaves every buyer's address book.",
+				"co_location_name": "Location name",
+				"co_location_name_hint": "How your buyers know it, like \"Main store\".",
+				"co_address1": "Street address",
+				"co_address2": "Apartment, suite or unit (optional)",
+				"co_city": "City",
+				"co_state": "State or region",
+				"co_zip": "ZIP or postal code",
+				"co_country": "Country",
+				"co_country_choose": "Choose a country",
+				"co_phone": "Phone (optional)",
+				"co_location_save": "Save location",
+				"co_saving": "Saving…",
+				"co_admins_only": "Ask an admin of your company to invite colleagues or change locations.",
+				"inv_title": "Join {company}",
+				"inv_text": "{name} invited you to order wholesale for {company}. You'll share its prices, payment terms and ship-to locations.",
+				"inv_someone": "A colleague",
+				"inv_admin": "You'll join as an admin, so you can also invite colleagues and change your company's locations.",
+				"inv_sign_in_text": "Sign in or create an account with {email} to accept.",
+				"inv_create": "Create an account",
+				"inv_other_email": "This invitation is for {email}. Sign out, then sign in with that email address to accept it.",
+				"inv_accept": "Accept invitation",
+				"inv_accepting": "Joining…",
+				"inv_joined_title": "You've joined {company}",
+				"inv_joined_text": "Your company's prices, quick order and payment terms are open to you now.",
+				"inv_used_title": "This invitation was already used",
+				"inv_used_text": "Ask your company's admin to invite you again if you need to join.",
+				"inv_expired_title": "This invitation has expired",
+				"inv_expired_text": "Ask your company's admin to invite you again.",
+				"inv_invalid_title": "This invitation link doesn't work",
+				"inv_invalid_text": "It may have been canceled or replaced by a newer invitation. Ask your company's admin to invite you again.",
+				"inv_apply_instead": "Apply for a wholesale account instead"
 			},
 			"notes": {
 				"loading": "Line while a block loads",
@@ -1231,7 +1501,68 @@
 				"info_quotes_value": "Wholesale info: how to get a quote",
 				"info_apply": "Wholesale info: link to the application page",
 				"info_review": "Wholesale info: how long review takes; {time} is the app’s “How long review takes” setting",
-				"info_contact": "Wholesale info: before the store’s wholesale contact email, a link"
+				"info_contact": "Wholesale info: before the store’s wholesale contact email, a link",
+				"co_title": "Your company: the block’s heading",
+				"co_buyers": "Your company: the heading above the company’s buyers",
+				"co_admin": "Your company: a buyer who can invite colleagues and change locations",
+				"co_buyer": "Your company: a buyer who orders for the company",
+				"co_you": "Your company: marks the signed-in buyer in the list",
+				"co_invited": "Your company: marks an invitation that hasn’t been accepted yet",
+				"co_invite_dates": "Your company: under an open invitation; {date} and {expires} are dates",
+				"co_remove": "Your company: the button that removes a buyer or location",
+				"co_remove_named": "Your company: the Remove button for screen readers; {name} is the buyer or location",
+				"co_remove_confirm": "Your company: asks before removing a buyer; {name} is the buyer, {company} the company",
+				"co_keep": "Your company: the button that keeps a buyer or location instead of removing it",
+				"co_removing": "Your company: a button while it removes",
+				"co_cancel_invite": "Your company: the button that cancels an open invitation",
+				"co_cancel_invite_named": "Your company: the cancel button for screen readers; {email} is the invited address",
+				"co_invite": "Your company: the button that opens the invitation form, and its heading",
+				"co_invite_email": "Your company: the invitation form’s email field",
+				"co_invite_role": "Your company: the invitation form’s choice of Buyer or Admin",
+				"co_role_hint": "Your company: under the role choice",
+				"co_invite_note": "Your company: under the invitation form’s fields",
+				"co_invite_send": "Your company: the invitation form’s button",
+				"co_inviting": "Your company: the invitation button while it sends",
+				"co_cancel": "Your company: closes a form without saving",
+				"co_locations": "Your company: the heading above the company’s ship-to locations",
+				"co_locations_none": "Your company: when the company has no locations, to a buyer who isn’t an admin",
+				"co_locations_none_admin": "Your company: when the company has no locations, to an admin",
+				"co_locations_note": "Your company: under the locations",
+				"co_location_add": "Your company: the button that opens the location form, and its heading",
+				"co_location_edit": "Your company: the button that changes a location",
+				"co_location_edit_named": "Your company: the location form’s heading, and the Edit button for screen readers; {name} is the location",
+				"co_location_remove_confirm": "Your company: asks before removing a location; {name} is the location",
+				"co_location_name": "Your company: the location form’s name field",
+				"co_location_name_hint": "Your company: under the location name field",
+				"co_address1": "Your company: the location form’s street field",
+				"co_address2": "Your company: the location form’s second address line",
+				"co_city": "Your company: the location form’s city field",
+				"co_state": "Your company: the location form’s state field",
+				"co_zip": "Your company: the location form’s postal code field",
+				"co_country": "Your company: the location form’s country choice",
+				"co_country_choose": "Your company: the country choice before one is chosen",
+				"co_phone": "Your company: the location form’s phone field",
+				"co_location_save": "Your company: the location form’s button",
+				"co_saving": "Your company: the location button while it saves",
+				"co_admins_only": "Your company: to a buyer who isn’t an admin",
+				"inv_title": "Invitation page: the heading; {company} is the company the shopper is invited to",
+				"inv_text": "Invitation page: {name} is who invited them, {company} the company",
+				"inv_someone": "Invitation page: stands for {name} when the inviter’s name is unknown",
+				"inv_admin": "Invitation page: when the invitation is for an admin",
+				"inv_sign_in_text": "Invitation page: to a guest; {email} is the invited address",
+				"inv_create": "Invitation page: the link to the sign-up page",
+				"inv_other_email": "Invitation page: when the shopper is signed in with another email",
+				"inv_accept": "Invitation page: the button that joins the company",
+				"inv_accepting": "Invitation page: the button while it joins",
+				"inv_joined_title": "Invitation page: after joining; {company} is the company",
+				"inv_joined_text": "Invitation page: after joining",
+				"inv_used_title": "Invitation page: when another account accepted the link",
+				"inv_used_text": "Invitation page: after “already used”",
+				"inv_expired_title": "Invitation page: when the link is too old",
+				"inv_expired_text": "Invitation page: after “has expired”",
+				"inv_invalid_title": "Invitation page: when the link was canceled, replaced or mistyped",
+				"inv_invalid_text": "Invitation page: after “doesn’t work”",
+				"inv_apply_instead": "Invitation page: the link to the application form"
 			}
 		}
 	}

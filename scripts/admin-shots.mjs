@@ -26,6 +26,10 @@ const COMPANY = {
   id: 'd00000000000000000000001', name: 'Harbor Street Café', contact_email: 'maya@harborstreetcafe.com', group: 'trade', approved_at: day(-40), net_days: 30, credit_limit: 5000,
   credit_used: 1240, terms_hold: false, reminders_paused: false, tax_exempt: true, terms_granted_at: day(-38), terms_granted_by: 'user:6735c0a1e1b2c3d4e5f60a01', notes: 'Two sites. Ships Tuesdays.',
   certificate: { permit: 'SR-229104', states: 'OR, WA', expires: day(210) }, member_ids: ['a1', 'a2'],
+  locations: [
+    { id: 'loc_main', name: 'Main café', address1: '120 Harbor Street', city: 'Portland', state: 'ME', zip: '04101', country: 'US' },
+    { id: 'loc_pier', name: 'Pier kiosk', address1: '2 Commercial Wharf', address2: 'Unit 4', city: 'Portland', state: 'ME', zip: '04101', country: 'US' },
+  ],
   log: [
     { date: day(-3), user: 'user:6735c0a1e1b2c3d4e5f60a01', change: 'Credit limit: 2500 → 5000' },
     { date: day(-38), user: 'user:6735c0a1e1b2c3d4e5f60a01', change: 'Net days: none → 30' },

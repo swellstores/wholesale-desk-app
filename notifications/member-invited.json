@@ -1,0 +1,19 @@
+{
+  "collection": "invites",
+  "label": "Invitation to join a company",
+  "description": "Sends a buyer's colleague the link to join their company's wholesale account. The link works once, for this email, until it expires.",
+  "method": "email",
+  "contact": "email",
+  "event": "created",
+  "subject": "{{ invited_by_name | default: company_name }} invited you to order for {{ company_name }} at {{ store.name }}",
+  "sample": {
+    "id": "6735c0a1e1b2c3d4e5f60811",
+    "company_name": "Harbor Street Café",
+    "email": "sam@harborstreetcafe.com",
+    "role": "buyer",
+    "invited_by_name": "Maya Okafor",
+    "token": "sample-token",
+    "status": "pending",
+    "date_expires": "2026-12-24T15:00:00.000Z"
+  }
+}

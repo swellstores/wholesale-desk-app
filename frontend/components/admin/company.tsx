@@ -15,6 +15,9 @@ interface Detail {
   defaults: { net_days: number; terms_method: string | null };
 }
 
+// Ship-to locations the company's admins keep on the storefront; each buyer's address book has a copy
+type Location = { id: string; name: string; address1: string; address2?: string; city: string; state?: string; zip?: string; country: string };
+
 const BACK = { href: "/companies", label: "Companies" };
 // Who made a change. The dashboard tells an app a store user's id, not their name.
 const who = (user?: string) => (!user || user === "dashboard" ? "the dashboard" : user.startsWith("user:") || user === "admin" ? "store staff" : user);
@@ -169,6 +172,21 @@ export default function CompanyPage({ id }: { id?: string }) {
               </ul>
             ) : (
               <Empty>No buyers.</Empty>
+            )}
+          </Panel>
+
+          <Panel title="Locations" flush>
+            {c.locations?.length ? (
+              <ul className="rows">
+                {(c.locations as Location[]).map((l) => (
+                  <li key={l.id}>
+                    <strong>{l.name}</strong>
+                    <span className="muted small">{[l.address1, l.address2, l.city, l.state, l.zip, l.country].filter(Boolean).join(", ")}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <Empty>No locations. The company's admins add them from their account page, with the Your company block.</Empty>
             )}
           </Panel>
 

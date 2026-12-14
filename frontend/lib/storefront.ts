@@ -11,6 +11,7 @@ import type { ActionAnswer } from "../../functions/lib/bridge";
 import { cartState } from "../../functions/lib/cart-state";
 import { buyerFor, companyOfAccount, firstOrderPending, isRefusal, openTermsOrders, readAccount, termsData } from "../../functions/lib/companies";
 import { storeLocaleOf } from "../../functions/lib/money";
+import { acceptInvite, companyData, inviteMember, inviteState, removeMember, saveLocation } from "../../functions/lib/members";
 import { optionsData } from "../../functions/lib/options";
 import { checkQuickOrder } from "../../functions/lib/quick-order";
 import { acceptQuote, declineQuote } from "../../functions/lib/quote-actions";
@@ -119,6 +120,30 @@ export async function quoteAction(backend: SwellBackendAPI, context: SwellReques
   if (action === "decline") return declineQuote(backend, buyer, input.quote, input.reason);
   fail("Unknown action", 404);
 }
+
+// The company block: the signed-in buyer's company, its buyers, invitations (admins) and locations
+export async function buyerCompany(backend: SwellBackendAPI, context: SwellRequestContext) {
+  const buyer = await buyerFor(backend, context.accountId ?? null);
+  if (isRefusal(buyer)) return { approved: false, signed_in: Boolean(context.accountId) };
+  return companyData(backend, buyer, await storeOf(backend));
+}
+
+const COMPANY_ACTIONS = { invite: inviteMember, remove: removeMember, location: saveLocation } as const;
+
+export async function companyAction(backend: SwellBackendAPI, context: SwellRequestContext, action: string, body: unknown): Promise<ActionAnswer> {
+  const act = COMPANY_ACTIONS[action as keyof typeof COMPANY_ACTIONS];
+  if (!act) fail("Unknown action", 404);
+  const buyer = await buyerFor(backend, context.accountId ?? null);
+  if (isRefusal(buyer)) return buyer;
+  return act(backend, buyer, isObj(body) ? body : {});
+}
+
+// An invitation link's page (/wholesale/apply?invite=…): whose invitation, and accepting it as the signed-in account
+export const invitation = (backend: SwellBackendAPI, context: SwellRequestContext, link: string | null) =>
+  inviteState(backend, context.accountId ?? null, link);
+
+export const joinCompany = (backend: SwellBackendAPI, context: SwellRequestContext, body: unknown) =>
+  acceptInvite(backend, context.accountId ?? null, isObj(body) ? body.invite : null);
 
 // The quick order block's rows and pasted list, checked against the catalog for an approved buyer: each SKU's product
 // name or problem, and the lines that can be added. Nothing is added here: the storefront's cart does that.
