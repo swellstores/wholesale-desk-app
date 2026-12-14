@@ -1200,6 +1200,220 @@
 					}
 				},
 				{
+					"id": "variant_grid",
+					"label": "Bulk order grid",
+					"description": "On a product page: a grid of the product's options, like color by size, with a quantity in each. Shoppers add them all to the cart at once, rounded up to the product's minimum and case size. For approved buyers, or every shopper.",
+					"icon": "grid",
+					"pages": [
+						"product"
+					],
+					"placements": [
+						"section",
+						"inline"
+					],
+					"position": {
+						"page": "product",
+						"section": "product_details",
+						"after": "add_to_cart"
+					},
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Bulk order”."
+						},
+						{
+							"id": "text",
+							"type": "textarea",
+							"label": "Text",
+							"description": "Leave empty for the block’s own words."
+						},
+						{
+							"id": "show_to",
+							"type": "select",
+							"label": "Show to",
+							"default": "buyers",
+							"options": [
+								{
+									"value": "buyers",
+									"label": "Approved wholesale buyers"
+								},
+								{
+									"value": "everyone",
+									"label": "Every shopper"
+								}
+							]
+						}
+					],
+					"sample": {
+						"data": {
+							"signed_in": true,
+							"approved": true,
+							"available": true,
+							"product": {
+								"id": "6735c0a1e1b2c3d4e5f60900",
+								"name": "Organic cotton tee"
+							},
+							"options": [
+								{
+									"id": "6735c0a1e1b2c3d4e5f60901",
+									"name": "Color",
+									"values": [
+										{
+											"id": "c-n",
+											"name": "Navy"
+										},
+										{
+											"id": "c-o",
+											"name": "Oat"
+										},
+										{
+											"id": "c-b",
+											"name": "Black"
+										}
+									]
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60902",
+									"name": "Size",
+									"values": [
+										{
+											"id": "s-s",
+											"name": "S"
+										},
+										{
+											"id": "s-m",
+											"name": "M"
+										},
+										{
+											"id": "s-l",
+											"name": "L"
+										},
+										{
+											"id": "s-xl",
+											"name": "XL"
+										}
+									]
+								}
+							],
+							"variants": [
+								{
+									"id": "6735c0a1e1b2c3d4e5f60901",
+									"sku": "TEE-ORG-N-S",
+									"values": [
+										"c-n",
+										"s-s"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60902",
+									"sku": "TEE-ORG-N-M",
+									"values": [
+										"c-n",
+										"s-m"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60903",
+									"sku": "TEE-ORG-N-L",
+									"values": [
+										"c-n",
+										"s-l"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60904",
+									"sku": "TEE-ORG-N-XL",
+									"values": [
+										"c-n",
+										"s-xl"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60905",
+									"sku": "TEE-ORG-O-S",
+									"values": [
+										"c-o",
+										"s-s"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60906",
+									"sku": "TEE-ORG-O-M",
+									"values": [
+										"c-o",
+										"s-m"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60907",
+									"sku": "TEE-ORG-O-L",
+									"values": [
+										"c-o",
+										"s-l"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60908",
+									"sku": "TEE-ORG-O-XL",
+									"values": [
+										"c-o",
+										"s-xl"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60909",
+									"sku": "TEE-ORG-B-S",
+									"values": [
+										"c-b",
+										"s-s"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60910",
+									"sku": "TEE-ORG-B-M",
+									"values": [
+										"c-b",
+										"s-m"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60911",
+									"sku": "TEE-ORG-B-L",
+									"values": [
+										"c-b",
+										"s-l"
+									],
+									"available": true
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60912",
+									"sku": "TEE-ORG-B-XL",
+									"values": [
+										"c-b",
+										"s-xl"
+									],
+									"available": false
+								}
+							],
+							"min": 0,
+							"inc": 0
+						},
+						"height": 420
+					}
+				},
+				{
 					"id": "po_and_quote",
 					"label": "PO number and quote",
 					"description": "On the cart, for approved buyers: a PO number for their order, and a button to request a quote for the cart instead of checking out. Hidden for everyone else.",
@@ -1475,6 +1689,19 @@
 				"sl_deleting": "Deleting…",
 				"sl_deleted": "Deleted \"{name}\".",
 				"sl_full": "Your company keeps {max} lists, the most it can. Delete one to make another.",
+				"vg_title": "Bulk order",
+				"vg_text": "Enter a quantity for each option you want, then add them all to your cart at once.",
+				"vg_qty_named": "Quantity of {name}",
+				"vg_sold_out": "Sold out",
+				"vg_not_offered": "Not offered",
+				"vg_total": {
+					"one": "Total: {count} unit",
+					"other": "Total: {count} units"
+				},
+				"vg_case": "Sold in cases of {inc} for each option.",
+				"vg_min": "Minimum {min} for each option.",
+				"vg_min_case": "Minimum {min}, then in cases of {inc}, for each option.",
+				"vg_empty": "Enter a quantity for at least one option.",
 				"po_label": "PO number",
 				"po_hint": "Shows on your order and invoice.",
 				"po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
@@ -1499,6 +1726,10 @@
 				"info_apply": "Apply for an account",
 				"info_review": "We review applications {time}.",
 				"info_contact": "Questions?",
+				"info_prices": "Download price list",
+				"info_prices_busy": "Preparing…",
+				"info_prices_hint": "Your prices with SKUs, minimums and case sizes, as a spreadsheet (CSV).",
+				"info_prices_file": "price-list",
 				"co_title": "Your company",
 				"co_buyers": "Buyers",
 				"co_admin": "Admin",
@@ -1751,6 +1982,16 @@
 				"sl_deleting": "Saved lists: while the list is deleted",
 				"sl_deleted": "Saved lists: after a list is deleted",
 				"sl_full": "Saved lists: when the company has the most lists it can keep",
+				"vg_title": "Bulk order grid: the block’s heading",
+				"vg_text": "Bulk order grid: under the heading",
+				"vg_qty_named": "Bulk order grid: a quantity box, read aloud by screen readers; {name} is the option, like Navy / M",
+				"vg_sold_out": "Bulk order grid: an option that can’t be added now",
+				"vg_not_offered": "Bulk order grid: a combination the product doesn’t come in, read aloud by screen readers",
+				"vg_total": "Bulk order grid: the units entered so far",
+				"vg_case": "Bulk order grid: the product’s case size",
+				"vg_min": "Bulk order grid: the product’s minimum quantity",
+				"vg_min_case": "Bulk order grid: the product’s minimum and case size",
+				"vg_empty": "Bulk order grid: Add to cart with no quantity entered",
 				"po_label": "Label of the PO number box on the cart",
 				"po_hint": "Line under the PO number box",
 				"po_required_hint": "The same line when terms orders need a PO number",
@@ -1775,6 +2016,10 @@
 				"info_apply": "Wholesale info: link to the application page",
 				"info_review": "Wholesale info: how long review takes; {time} is the app’s “How long review takes” setting",
 				"info_contact": "Wholesale info: before the store’s wholesale contact email, a link",
+				"info_prices": "Wholesale info: the approved buyer’s button that downloads their prices",
+				"info_prices_busy": "Wholesale info: the price list button while the file is made",
+				"info_prices_hint": "Wholesale info: under the price list button",
+				"info_prices_file": "Wholesale info: the downloaded file’s name, without .csv; letters, numbers and hyphens",
 				"co_title": "Your company: the block’s heading",
 				"co_buyers": "Your company: the heading above the company’s buyers",
 				"co_admin": "Your company: a buyer who can invite colleagues and change locations",

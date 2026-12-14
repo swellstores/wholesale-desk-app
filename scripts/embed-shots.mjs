@@ -103,6 +103,11 @@ const fillList = async (page) => {
   await page.locator('#b textarea[name=lines]').fill('ESP-HOUS-1K 12\nCUP-12-1000 3');
   await page.locator('#b form button[type=submit]').click();
 };
+const grid = sampleOf('variant_grid');
+const onProduct = { page: { id: grid.product.id } };
+const fillGrid = async (page, cells) => {
+  for (const [label, qty] of cells) await page.locator(`#b input[aria-label="Quantity of ${label}"]`).fill(qty);
+};
 const openWith = (label) => async (page) => { await page.locator('#b button', { hasText: label }).first().click(); };
 const terms = {
   signed_in: true, approved: true, company: 'Harbor Street Café', group: 'trade', eligible: true, net_days: 30,
@@ -230,7 +235,10 @@ const SHOTS = [
   ['info', 'wholesale_info', 'home', {}, { 'GET /info': info }, 1100],
   ['info-phone', 'wholesale_info', 'home', {}, { 'GET /info': info }, 358],
   ['info-column', 'wholesale_info', 'content', { heading: 'Selling our coffee', text: 'Cafés, grocers and offices buy from us at trade prices.' }, { 'GET /info': info }, 560],
-  ['info-approved', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, signed_in: true, approved: true } }, 900],
+  ['info-approved', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, signed_in: true, approved: true } }, 900, null, { check: says('Download price list', 'as a spreadsheet (CSV)') }],
+  ['info-prices-phone', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, signed_in: true, approved: true } }, 358],
+  ['info-prices-busy', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, signed_in: true, approved: true }, 'GET /price-list': 'never' }, 900, async (page) => { await page.locator('#b button', { hasText: 'Download price list' }).click(); }, { check: says('Preparing…') }],
+  ['info-prices-refused', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, signed_in: true, approved: true }, 'GET /price-list': [403, { error: "Your account isn't approved for wholesale ordering yet." }] }, 900, async (page) => { await page.locator('#b button', { hasText: 'Download price list' }).click(); await page.waitForTimeout(300); }, { check: says("Your account isn't approved for wholesale ordering yet.") }],
   ['info-review', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, signed_in: true, under_review: true } }, 900],
   ['info-bare', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, quotes: false, terms: false, net_days: null, minimums: [], first_order_minimums: [], lead_time: '', contact_email: '', review_time: '' } }, 900],
   ['info-loading', 'wholesale_info', 'content', {}, { 'GET /info': 'never' }, 900],
@@ -337,6 +345,16 @@ const SHOTS = [
     await page.locator('#b input[name=name]').fill('Saturday market');
     await page.locator('#b button', { hasText: 'Save list' }).click();
   }, { check: says("The list wasn't saved: ESP-HOUS-1K isn't in the catalog.") }],
+  ['vg', 'variant_grid', 'product', {}, { 'GET /grid': grid }, 900, async (page) => { await fillGrid(page, [['Navy / M', '12'], ['Navy / L', '6']]); }, { ...onProduct, check: says('Total: 18 units', 'Sold out') }],
+  ['vg-phone', 'variant_grid', 'product', {}, { 'GET /grid': grid }, 358, null, onProduct],
+  ['vg-column', 'variant_grid', 'product', {}, { 'GET /grid': grid }, 480, null, onProduct],
+  ['vg-cases', 'variant_grid', 'product', {}, { 'GET /grid': { ...grid, min: 6, inc: 6 } }, 900, async (page) => { await fillGrid(page, [['Oat / S', '4'], ['Oat / M', '12']]); await submit(page); }, { ...onProduct, cart: 'ok', check: says('Sold in cases of 6 for each option.', 'Added 2 lines to your cart. Rounded up: Oat / S 4 → 6.') }],
+  ['vg-one-option', 'variant_grid', 'product', {}, { 'GET /grid': { ...grid, options: [grid.options[1]], variants: grid.variants.slice(0, 4).map((x) => ({ ...x, values: [x.values[1]] })), inc: 12 } }, 900, null, { ...onProduct, check: says('Sold in cases of 12 for each option.') }],
+  ['vg-empty', 'variant_grid', 'product', {}, { 'GET /grid': grid }, 900, async (page) => { await submit(page); }, { ...onProduct, check: says('Enter a quantity for at least one option.') }],
+  ['vg-refused', 'variant_grid', 'product', {}, { 'GET /grid': grid }, 900, async (page) => { await fillGrid(page, [['Black / L', '40']]); await submit(page); }, { ...onProduct, cart: 'refuses', check: says("A product isn't available right now") }],
+  ['vg-not-buyer', 'variant_grid', 'product', {}, { 'GET /grid': { ...grid, approved: false } }, 900, null, { ...onProduct, check: async (page) => ((await shown(page)) ? ['shown to a shopper who isn\'t a buyer'] : []) }],
+  ['vg-everyone', 'variant_grid', 'product', { show_to: 'everyone', heading: 'Order several sizes' }, { 'GET /grid': { ...grid, approved: false, signed_in: false } }, 900, null, { ...onProduct, check: says('Order several sizes') }],
+  ['vg-no-variants', 'variant_grid', 'product', { show_to: 'everyone' }, { 'GET /grid': { available: false, approved: true, signed_in: true } }, 900, null, { ...onProduct, check: async (page) => ((await shown(page)) ? ['shown for a product without variants'] : []) }],
   ['sl-lists', 'saved_lists', 'account', {}, { 'GET /lists': lists }, 1100, null, { in: 'account', check: says('Shared with everyone who orders for Harbor Street Café.', '4 items · 42 units · Updated Dec 10, 2026 by Maya') }],
   ['sl-phone', 'saved_lists', 'account', {}, { 'GET /lists': lists }, 358, null, { in: 'account' }],
   ['sl-items', 'saved_lists', 'content', {}, { 'GET /lists': lists }, 900, async (page) => { await page.locator('#b summary').nth(1).click(); }, { check: says('Oat milk, barista edition') }],
@@ -384,6 +402,7 @@ const SHOTS = [
   ['sample-terms', 'payment_terms', 'account', {}, {}, 1100, null, { ...editor('payment_terms'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-company', 'your_company', 'account', {}, {}, 1100, null, { ...editor('your_company'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-lists', 'saved_lists', 'account', {}, {}, 1100, null, { ...editor('saved_lists'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
+  ['sample-grid', 'variant_grid', 'product', {}, {}, 1100, null, { ...editor('variant_grid'), page: { type: 'product', sample: true } }],
   ['sample-info', 'wholesale_info', 'home', {}, {}, 1100, null, editor('wholesale_info')],
   ['sample-quotes', 'wholesale_quotes', 'account', {}, {}, 1100, null, { ...editor('wholesale_quotes'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-quick-order', 'quick_order', 'account', {}, {}, 1100, null, { ...editor('quick_order'), in: 'account', page: { type: 'account', view: 'overview', sample: true }, check: disabled('button[type=submit]') }],

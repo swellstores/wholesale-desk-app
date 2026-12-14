@@ -230,6 +230,19 @@
     "sl_deleting": "Deleting…",
     "sl_deleted": "Deleted \"{name}\".",
     "sl_full": "Your company keeps {max} lists, the most it can. Delete one to make another.",
+    "vg_title": "Bulk order",
+    "vg_text": "Enter a quantity for each option you want, then add them all to your cart at once.",
+    "vg_qty_named": "Quantity of {name}",
+    "vg_sold_out": "Sold out",
+    "vg_not_offered": "Not offered",
+    "vg_total": {
+      "one": "Total: {count} unit",
+      "other": "Total: {count} units"
+    },
+    "vg_case": "Sold in cases of {inc} for each option.",
+    "vg_min": "Minimum {min} for each option.",
+    "vg_min_case": "Minimum {min}, then in cases of {inc}, for each option.",
+    "vg_empty": "Enter a quantity for at least one option.",
     "po_label": "PO number",
     "po_hint": "Shows on your order and invoice.",
     "po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
@@ -254,6 +267,10 @@
     "info_apply": "Apply for an account",
     "info_review": "We review applications {time}.",
     "info_contact": "Questions?",
+    "info_prices": "Download price list",
+    "info_prices_busy": "Preparing…",
+    "info_prices_hint": "Your prices with SKUs, minimums and case sizes, as a spreadsheet (CSV).",
+    "info_prices_file": "price-list",
     "co_title": "Your company",
     "co_buyers": "Buyers",
     "co_admin": "Admin",
@@ -496,6 +513,14 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
 .items>summary .icon{width:16px;height:16px}
 .items table{margin-top:6px;font-size:.9375em}.items th,.items td{padding:8px 8px 8px 0}.items tbody tr:last-child td{border-bottom:0}
 th.num,td.num{text-align:right;padding-right:0}
+/* bulk order grid */
+.vg{width:auto;min-width:100%}
+.vg th[scope=row]{font-weight:600;white-space:nowrap;padding-right:16px;vertical-align:middle}
+.vg td{padding:6px 0 6px 10px;vertical-align:middle}.vg td.num{min-width:4.5em}
+.vg input{width:4.5em;min-height:40px;padding:6px 8px;text-align:right}
+@container (max-width:480px){.vg th[scope=row]{padding-right:8px}.vg td{padding-left:6px}.vg td.num{min-width:3.4em}.vg input{width:3.4em;padding:6px}}
+.vg-foot{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.vg-total{font-weight:600;font-variant-numeric:tabular-nums}
 /* PO number and quote */
 .tools{display:grid;gap:var(--wd-gap);max-width:640px}
 .inline{display:flex;gap:8px;align-items:stretch}
@@ -512,6 +537,7 @@ th.num,td.num{text-align:right;padding-right:0}
     clock: [['circle', { cx: 12, cy: 12, r: 8.5 }], ['path', { d: 'M12 7.5V12l3 2' }]],
     chevron: [['path', { d: 'M6 9l6 6 6-6' }]],
     pin: [['path', { d: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z' }], ['circle', { cx: 12, cy: 10, r: 2.5 }]],
+    download: [['path', { d: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14' }]],
   };
 
   // A small element builder: h('p', {class: 'x'}, 'text', child, [children]). Text is always set as text, never HTML.
@@ -1018,6 +1044,44 @@ th.num,td.num{text-align:right;padding-right:0}
       );
     }
 
+    // the approved buyer's prices as a spreadsheet: fetched, then saved under the file's name
+    function priceList() {
+      const note = h('div', { class: 'note error', role: 'alert', tabindex: '-1', hidden: true });
+      const button = h('button', { type: 'button', class: 'btn secondary', disabled: isSample(context) }, icon('download'), t('info_prices'));
+      button.addEventListener('click', async () => {
+        if (button.disabled) return;
+        button.disabled = true;
+        note.hidden = true;
+        button.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('info_prices_busy'));
+        let problem = null;
+        try {
+          const res = await fetch(`${context.proxy}/price-list`, { headers: { accept: 'text/csv' }, credentials: 'same-origin' });
+          if (!res.ok) {
+            const data = await res.json().catch(() => ({}));
+            problem = res.status < 500 && data && typeof data.error === 'string' ? data.error : t('failed');
+          } else if (alive()) {
+            const url = URL.createObjectURL(await res.blob());
+            const a = h('a', { href: url, download: t('info_prices_file') + '.csv', hidden: true });
+            box.append(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 10000);
+          }
+        } catch {
+          problem = t('offline');
+        }
+        if (!alive()) return;
+        button.disabled = false;
+        button.replaceChildren(icon('download'), t('info_prices'));
+        if (problem) {
+          note.replaceChildren(h('p', null, problem));
+          note.hidden = false;
+          note.focus();
+        }
+      });
+      return [note, h('div', { class: 'btns' }, button, h('p', { class: 'small muted' }, t('info_prices_hint')))];
+    }
+
     const stateBox = (name, title, line) => h('div', { class: 'state', role: 'status' }, h('h3', null, icon(name), title), line ? h('p', null, line) : null);
 
     function render(v) {
@@ -1042,7 +1106,7 @@ th.num,td.num{text-align:right;padding-right:0}
       ].filter(Boolean);
 
       let next;
-      if (v.approved === true) next = stateBox('check', t('apply_approved_title'), t('apply_approved_text'));
+      if (v.approved === true) next = [stateBox('check', t('apply_approved_title'), t('apply_approved_text')), priceList()];
       else if (v.under_review === true) next = stateBox('clock', t('apply_review_title'), time ? t('apply_review_text', { time }) : t('apply_review_soon'));
       else {
         next = h('div', { class: 'btns' },
@@ -2049,6 +2113,148 @@ th.num,td.num{text-align:right;padding-right:0}
     return stop;
   }
 
+  // ---------- Bulk order grid ----------
+
+  // A product page's variants as a grid: a row for each value of the first options, a column for each value of the
+  // last, a quantity in each cell. Everything entered goes to the cart in one step, each line rounded up to the
+  // product's minimum and case size as Swell's cart rounds it. For approved buyers, or every shopper (Show to).
+  const MAX_GRID_QTY = 9999;
+  function roundUp(quantity, min, inc) {
+    let q = quantity;
+    if (min > 0 && q < min) q = min;
+    if (inc > 0) q = q > 0 ? Math.ceil(q / inc) * inc : inc;
+    return q;
+  }
+
+  function mountGrid(element, context) {
+    const { box, t, alive, stop } = setup(element, context, 'vg_title');
+    const props = context.props || {};
+    const everyone = props.show_to === 'everyone';
+    const productId = context.page && context.page.type === 'product' && typeof context.page.id === 'string' ? context.page.id : null;
+
+    function load() {
+      if (!productId) return box.replaceChildren();
+      loading(box, t);
+      call(context, `/grid?product=${encodeURIComponent(productId)}`).then(
+        (v) => alive() && render(v),
+        (err) => alive() && failed(box, t, err, load),
+      );
+    }
+
+    function render(v) {
+      // a product without variants, or a shopper the merchant didn't show it to: nothing
+      if (!v || v.available !== true || (!everyone && v.approved !== true)) return box.replaceChildren();
+      const options = (Array.isArray(v.options) ? v.options : []).filter((o) => o && Array.isArray(o.values) && o.values.length).slice(0, 3);
+      if (!options.length) return box.replaceChildren();
+      const min = typeof v.min === 'number' ? v.min : 0;
+      const inc = typeof v.inc === 'number' ? v.inc : 0;
+      const name = (v.product && v.product.name) || '';
+      const byValues = new Map((Array.isArray(v.variants) ? v.variants : []).filter((x) => x && Array.isArray(x.values)).map((x) => [x.values.join('|'), x]));
+
+      // rows: every combination of the first options' values; columns: the last option's (one Quantity column alone)
+      const lead = options.length > 1 ? options.slice(0, -1) : options;
+      const last = options.length > 1 ? options[options.length - 1] : null;
+      let rows = [[]];
+      for (const o of lead) rows = rows.flatMap((r) => o.values.map((val) => [...r, val]));
+      const cols = last ? last.values : [null];
+
+      const cells = [];
+      const total = h('p', { class: 'vg-total', 'aria-live': 'polite' });
+      const note = h('div', { class: 'note', role: 'alert', tabindex: '-1', hidden: true });
+      function say(tone, message) {
+        note.className = `note ${tone}`;
+        note.replaceChildren(h('p', null, message));
+        note.hidden = false;
+        note.focus();
+      }
+      const quantityOf = (input) => {
+        const n = Number(input.value);
+        return Number.isInteger(n) && n > 0 ? Math.min(n, MAX_GRID_QTY) : 0;
+      };
+      const sum = () => cells.reduce((s, c) => s + quantityOf(c.input), 0);
+      const showTotal = () => total.replaceChildren(t('vg_total', { count: sum() }));
+
+      const table = h('table', { class: 'vg' },
+        h('thead', null, h('tr', null,
+          h('th', { scope: 'col' }, lead.map((o) => o.name).join(' / ')),
+          cols.map((c) => h('th', { scope: 'col', class: 'num' }, c ? c.name : t('qo_qty'))))),
+        h('tbody', null, rows.map((r) => {
+          const rowName = r.map((val) => val.name).join(' / ');
+          return h('tr', null,
+            h('th', { scope: 'row' }, rowName),
+            cols.map((c) => {
+              const ids = [...r, ...(c ? [c] : [])].map((val) => val.id);
+              const variant = byValues.get(ids.join('|'));
+              const label = [rowName, c ? c.name : ''].filter(Boolean).join(' / ');
+              if (!variant) return h('td', { class: 'num muted' }, h('span', { 'aria-hidden': 'true' }, '–'), h('span', { class: 'sr' }, t('vg_not_offered')));
+              if (!variant.available) return h('td', { class: 'num muted small' }, t('vg_sold_out'));
+              const input = h('input', { type: 'number', min: 0, max: MAX_GRID_QTY, step: 1, inputmode: 'numeric', placeholder: '0', 'aria-label': t('vg_qty_named', { name: label }) });
+              input.addEventListener('input', showTotal);
+              cells.push({ input, variant, label });
+              return h('td', { class: 'num' }, input);
+            }));
+        })));
+
+      const hint = min > 0 && inc > 0 && min !== inc ? t('vg_min_case', { min, inc }) : inc > 0 ? t('vg_case', { inc }) : min > 1 ? t('vg_min', { min }) : null;
+      const submit = h('button', { type: 'submit', class: 'btn', disabled: isSample(context) || !cells.length }, t('qo_submit'));
+      const f = h('form', { novalidate: true },
+        note,
+        h('div', { class: 'scroll' }, table),
+        hint ? h('p', { class: 'small muted' }, hint) : null,
+        h('div', { class: 'vg-foot' }, total, submit));
+      showTotal();
+
+      let working = false;
+      f.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (working || isSample(context)) return;
+        const chosen = cells.map((c) => ({ ...c, quantity: quantityOf(c.input) })).filter((c) => c.quantity > 0);
+        if (!chosen.length) {
+          say('error', t('vg_empty'));
+          if (cells[0]) cells[0].input.focus();
+          return;
+        }
+        const lines = chosen.map((c) => ({ product_id: v.product.id, variant_id: c.variant.id, quantity: roundUp(c.quantity, min, inc) }));
+        const rounded = chosen.map((c, i) => (lines[i].quantity !== c.quantity ? `${c.label} ${c.quantity} → ${lines[i].quantity}` : null)).filter(Boolean);
+        const cart = cartOf(context);
+        working = true;
+        submit.disabled = true;
+        submit.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('qo_adding'));
+        if (!cart || typeof cart.add !== 'function') {
+          // the app's quick order action adds them by SKU, and the next page shows its message
+          if (chosen.every((c) => c.variant.sku)) {
+            return postForm(box, `${ACTIONS}/quick_order`, { lines: chosen.map((c) => `${c.variant.sku}\t${c.quantity}`).join('\n'), _return: location.pathname });
+          }
+        }
+        let result = null;
+        try {
+          result = cart && typeof cart.add === 'function' ? await cart.add(lines, { preview: chosen.map((c, i) => ({ name: `${name} – ${c.label}`.slice(0, 200), quantity: lines[i].quantity })) }) : null;
+        } catch {
+          result = null;
+        }
+        if (!alive()) return;
+        working = false;
+        submit.disabled = false;
+        submit.replaceChildren(t('qo_submit'));
+        const state = result && result.status;
+        if (state !== 'ok') return say('error', t(state === 'error' || !result ? 'failed' : NOTICE_WORDS[result.notice] || (state === 'partial' ? 'qo_added_some' : 'qo_added_none')));
+        cells.forEach((c) => { c.input.value = ''; });
+        showTotal();
+        say('success', [t('qo_added', { count: lines.length }), ...(rounded.length ? [t('qo_rounded_list', { list: rounded.join('; ') })] : [])].join(' '));
+      });
+
+      box.replaceChildren(h('div', { class: 'card' },
+        h('div', null,
+          h('h2', null, text(props, 'heading', t('vg_title'))),
+          h('p', { class: 'lead' }, text(props, 'text', t('vg_text')))),
+        f));
+    }
+
+    if (isSample(context)) render(context.sample);
+    else load();
+    return stop;
+  }
+
   // ---------- PO number and quote (cart) ----------
 
   const PO_RE = /^[A-Za-z0-9 \-_/#.]*$/; // the storefront's /cart/po rule
@@ -2212,6 +2418,7 @@ th.num,td.num{text-align:right;padding-right:0}
       wholesale_quotes: { mount: mountQuotes },
       quick_order: { mount: mountQuickOrder },
       saved_lists: { mount: mountLists },
+      variant_grid: { mount: mountGrid },
       po_and_quote: { mount: mountPoQuote },
     },
   });

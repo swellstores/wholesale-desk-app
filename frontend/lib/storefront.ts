@@ -17,6 +17,8 @@ import { optionsData } from "../../functions/lib/options";
 import { checkQuickOrder } from "../../functions/lib/quick-order";
 import { acceptQuote, declineQuote } from "../../functions/lib/quote-actions";
 import { loadSettings } from "../../functions/lib/settings";
+import { variantGrid } from "../../functions/lib/variant-grid";
+import { buyerPriceCsv, buyerPriceRows } from "../../functions/lib/buyer-prices";
 import { fail } from "./swell";
 import { invoiceKey, invoiceToken, isObj, pathsOf, resultsOf, type Obj } from "./wholesale";
 
@@ -164,6 +166,20 @@ export async function listAction(backend: SwellBackendAPI, context: SwellRequest
   if (isRefusal(buyer)) return buyer;
   return act(backend, buyer, isObj(body) ? body : {});
 }
+
+// The approved buyer's prices as a spreadsheet (the Wholesale info block's Download price list), or a refusal
+export async function buyerPriceList(backend: SwellBackendAPI, context: SwellRequestContext): Promise<{ csv: string } | ActionAnswer> {
+  const buyer = await buyerFor(backend, context.accountId ?? null);
+  if (isRefusal(buyer)) return buyer;
+  const group = typeof buyer.account?.group === "string" ? buyer.account.group : "";
+  const [{ rows, truncated }, store] = await Promise.all([group ? buyerPriceRows(backend, group) : { rows: [], truncated: false }, storeOf(backend)]);
+  return { csv: buyerPriceCsv(rows, storeLocaleOf(store).currency, truncated) };
+}
+
+// The bulk order grid on a product page: the product's variants by option, for any shopper (the block decides whom
+// it shows to); the product is the page's (?product=)
+export const productGrid = (backend: SwellBackendAPI, context: SwellRequestContext, productId: string | null) =>
+  variantGrid(backend, context.accountId ?? null, productId);
 
 // The quick order block's rows and pasted list, checked against the catalog for an approved buyer: each SKU's product
 // name or problem, and the lines that can be added. Nothing is added here: the storefront's cart does that.
