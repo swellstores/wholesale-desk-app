@@ -30,7 +30,7 @@
 			{
 				"id": "options",
 				"label": "Wholesale options",
-				"description": "Which Wholesale Desk features are on (quotes, payment terms, members-only ordering, PO required), how long application review takes, and the minimum order and first order minimum per customer group. The same for every shopper.",
+				"description": "Which Wholesale Desk features are on (quotes, payment terms, members-only ordering, PO required) and the wholesale terms summary: review time, minimums and first order minimums per group, the group approved businesses join, net days, lead time and contact email. The same for every shopper.",
 				"scope": "store",
 				"from": {
 					"function": "storefront-options"
@@ -61,7 +61,11 @@
 								"formatted": "$300.00"
 							}
 						}
-					]
+					],
+					"approval_group": "trade",
+					"net_days": 30,
+					"lead_time": "Ships within 3 business days",
+					"contact_email": "wholesale@example.com"
 				}
 			},
 			{
@@ -669,6 +673,41 @@
 					}
 				},
 				{
+					"id": "wholesale_info",
+					"label": "Wholesale info",
+					"description": "Your wholesale terms for businesses deciding to apply: minimum orders, payment terms, lead time, quotes and who to contact, with a link to apply. Approved buyers and applicants under review see where they stand instead.",
+					"icon": "package",
+					"pages": [
+						"home",
+						"content"
+					],
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Wholesale”."
+						},
+						{
+							"id": "text",
+							"type": "textarea",
+							"label": "Text under the heading",
+							"description": "Leave empty for the line in Store text."
+						},
+						{
+							"id": "apply_page",
+							"type": "page",
+							"label": "Application page",
+							"description": "Where the Apply link goes. Leave empty for Wholesale Desk's own page.",
+							"from": "app"
+						}
+					],
+					"sample": {
+						"source": "options",
+						"height": 420
+					}
+				},
+				{
 					"id": "wholesale_quotes",
 					"label": "Your quotes",
 					"description": "The signed-in customer's quotes with their status, lines and your notes. They accept or decline a priced quote here, then check out.",
@@ -1007,7 +1046,17 @@
 				"rq_note": "We'll price your cart and email you. Your cart stays as it is.",
 				"rq_send": "Send quote request",
 				"rq_sending": "Sending…",
-				"rq_cancel": "Cancel"
+				"rq_cancel": "Cancel",
+				"info_title": "Wholesale",
+				"info_text": "Buying for your business? Open a wholesale account for trade prices.",
+				"info_terms": "Payment terms",
+				"info_terms_value": "Net {days} for approved accounts",
+				"info_lead_time": "Lead time",
+				"info_quotes": "Large orders",
+				"info_quotes_value": "Ask for a quote from your cart",
+				"info_apply": "Apply for an account",
+				"info_review": "We review applications {time}.",
+				"info_contact": "Questions?"
 			},
 			"notes": {
 				"loading": "Line while a block loads",
@@ -1172,7 +1221,17 @@
 				"rq_note": "Line in the quote request",
 				"rq_send": "Button that sends the quote request",
 				"rq_sending": "The same button while it sends",
-				"rq_cancel": "Button that closes the quote request"
+				"rq_cancel": "Button that closes the quote request",
+				"info_title": "Wholesale info heading (a block’s Heading setting replaces it)",
+				"info_text": "Wholesale info: the line under the heading (a block’s Text setting replaces it)",
+				"info_terms": "Wholesale info: label of the payment terms",
+				"info_terms_value": "Wholesale info: the payment terms; {days} is the app’s suggested net days",
+				"info_lead_time": "Wholesale info: label of the store’s lead time",
+				"info_quotes": "Wholesale info: label of quotes",
+				"info_quotes_value": "Wholesale info: how to get a quote",
+				"info_apply": "Wholesale info: link to the application page",
+				"info_review": "Wholesale info: how long review takes; {time} is the app’s “How long review takes” setting",
+				"info_contact": "Wholesale info: before the store’s wholesale contact email, a link"
 			}
 		}
 	}

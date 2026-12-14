@@ -11,6 +11,7 @@ import type { ActionAnswer } from "../../functions/lib/bridge";
 import { cartState } from "../../functions/lib/cart-state";
 import { buyerFor, companyOfAccount, firstOrderPending, isRefusal, openTermsOrders, readAccount, termsData } from "../../functions/lib/companies";
 import { storeLocaleOf } from "../../functions/lib/money";
+import { optionsData } from "../../functions/lib/options";
 import { checkQuickOrder } from "../../functions/lib/quick-order";
 import { acceptQuote, declineQuote } from "../../functions/lib/quote-actions";
 import { loadSettings } from "../../functions/lib/settings";
@@ -51,6 +52,25 @@ export async function wholesaleState(backend: SwellBackendAPI, context: SwellReq
     account: account ? { first_name: account.first_name ?? "", last_name: account.last_name ?? "", email: account.email ?? "" } : null,
     application: a ? { status: a.status, company: a.company ?? null, date_created: a.date_created ?? null, date_reviewed: a.date_reviewed ?? null } : null,
     review_time: settings.approval.review_time,
+  };
+}
+
+// What the Wholesale info block shows: the store's wholesale terms summary (the "options" data) and where the shopper
+// stands: approved buyer, application under review, or neither
+export async function wholesaleInfo(backend: SwellBackendAPI, context: SwellRequestContext) {
+  const accountId = context.accountId ?? null;
+  const [settings, store, buyer, latest] = await Promise.all([
+    loadSettings(backend),
+    storeOf(backend),
+    accountId ? buyerFor(backend, accountId) : null,
+    accountId ? backend.get(pathsOf(context).applications, { where: { account_id: accountId }, fields: "status", sort: "date_created desc", limit: 1 }) : null,
+  ]);
+  const approved = Boolean(buyer && !isRefusal(buyer));
+  return {
+    ...optionsData(settings, storeLocaleOf(store)),
+    signed_in: Boolean(accountId),
+    approved,
+    under_review: !approved && resultsOf(latest)[0]?.status === "new",
   };
 }
 

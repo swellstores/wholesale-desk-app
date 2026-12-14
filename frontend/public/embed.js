@@ -7,6 +7,7 @@
 // - quick_order: rows of SKU and quantity and a pasted list, checked against the catalog as the buyer types, then added
 //   to the cart.
 // - po_and_quote: on the cart, the PO number for the order and a quote request for the cart.
+// - wholesale_info: the store's wholesale terms (minimums, payment terms, lead time, quotes, contact) and Apply.
 // Everything renders into the block's own shadow root in the theme's colors and fonts (--swell-* properties), and talks
 // only to this app through the storefront's app proxy (context.proxy), which tells the app who is signed in. Blocks for
 // buyers render nothing for anyone else. Their words are the app's storefront.text (swell.json), which the storefront
@@ -198,7 +199,17 @@
     "rq_note": "We'll price your cart and email you. Your cart stays as it is.",
     "rq_send": "Send quote request",
     "rq_sending": "Sending…",
-    "rq_cancel": "Cancel"
+    "rq_cancel": "Cancel",
+    "info_title": "Wholesale",
+    "info_text": "Buying for your business? Open a wholesale account for trade prices.",
+    "info_terms": "Payment terms",
+    "info_terms_value": "Net {days} for approved accounts",
+    "info_lead_time": "Lead time",
+    "info_quotes": "Large orders",
+    "info_quotes_value": "Ask for a quote from your cart",
+    "info_apply": "Apply for an account",
+    "info_review": "We review applications {time}.",
+    "info_contact": "Questions?"
   };
 
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -307,6 +318,7 @@ aside h3{margin-bottom:10px}
 @container (min-width:760px){.terms{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:start}}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--wd-gap)}
 .facts dt{font-size:.8125em;color:var(--wd-muted)}.facts dd{font-weight:600;font-size:1.125em;font-variant-numeric:tabular-nums}
+.facts.info{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.facts dd.txt{font-size:1em;font-weight:500}
 .meter{height:8px;border-radius:4px;background:var(--wd-line);overflow:hidden}
 .meter span{display:block;height:100%;border-radius:4px;background:var(--wd-accent)}
 .meter.high span{background:var(--wd-amber)}
@@ -751,6 +763,70 @@ tbody th{font-weight:600}
             howToPay && (hasTerms || invoices.length)
               ? h('div', { class: 'pay' }, h('h3', null, t('terms_how_to_pay')), h('p', null, howToPay))
               : null) : null)));
+    }
+
+    if (isSample(context)) render(context.sample);
+    else load();
+    return stop;
+  }
+
+  // ---------- Wholesale info ----------
+
+  // The store's wholesale terms for businesses deciding to apply: the minimums of the group approved businesses join,
+  // payment terms, lead time, quotes and a contact, then Apply (or that the shopper is approved, or under review).
+  // The same for every shopper but that last part; in the editor its sample is the options data (a guest's view).
+  function mountInfo(element, context) {
+    const { box, t, alive, stop } = setup(element, context, 'info_title');
+    const props = context.props || {};
+    const locale = localeOf(context);
+    const apply = () => hrefOf(context, pageOf(props, 'apply_page', '/wholesale/apply'));
+
+    function load() {
+      loading(box, t);
+      call(context, '/info').then(
+        (v) => alive() && render(v),
+        (err) => alive() && failed(box, t, err, load),
+      );
+    }
+
+    const stateBox = (name, title, line) => h('div', { class: 'state', role: 'status' }, h('h3', null, icon(name), title), line ? h('p', null, line) : null);
+
+    function render(v) {
+      if (!v || typeof v !== 'object') v = {};
+      const fmt = (m) => money(m.amount, m.currency, locale) || m.formatted;
+      const group = typeof v.approval_group === 'string' ? v.approval_group : '';
+      const minOf = (list) => (Array.isArray(list) ? list.find((m) => m && m.group === group && isMoney(m.amount)) : null);
+      const minimum = minOf(v.minimums);
+      const first = minOf(v.first_order_minimums);
+      const netDays = v.terms === true && typeof v.net_days === 'number' && v.net_days > 0 ? v.net_days : null;
+      const leadTime = typeof v.lead_time === 'string' ? v.lead_time.trim() : '';
+      const email = typeof v.contact_email === 'string' && /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(v.contact_email) ? v.contact_email : '';
+      const time = typeof v.review_time === 'string' ? v.review_time.trim() : '';
+      // amounts large, as Payment terms shows them; words at the text's size
+      const fact = (label, value, words) => h('div', null, h('dt', null, label), h('dd', words ? { class: 'txt' } : null, value));
+      const facts = [
+        first ? fact(t('terms_minimum_first'), fmt(first.amount)) : null,
+        minimum ? fact(t('terms_minimum'), fmt(minimum.amount)) : null,
+        netDays ? fact(t('info_terms'), t('info_terms_value', { days: netDays }), true) : null,
+        leadTime ? fact(t('info_lead_time'), leadTime, true) : null,
+        v.quotes === true ? fact(t('info_quotes'), t('info_quotes_value'), true) : null,
+      ].filter(Boolean);
+
+      let next;
+      if (v.approved === true) next = stateBox('check', t('apply_approved_title'), t('apply_approved_text'));
+      else if (v.under_review === true) next = stateBox('clock', t('apply_review_title'), time ? t('apply_review_text', { time }) : t('apply_review_soon'));
+      else {
+        next = h('div', { class: 'btns' },
+          h('a', { class: 'btn', href: apply() }, t('info_apply')),
+          time ? h('p', { class: 'small muted' }, t('info_review', { time })) : null);
+      }
+      box.replaceChildren(h('div', { class: 'card' },
+        h('div', { class: 'wd', style: 'gap:6px' },
+          h(headingTag(context), null, text(props, 'heading', t('info_title'))),
+          h('p', { class: 'lead' }, text(props, 'text', t('info_text')))),
+        facts.length ? h('dl', { class: 'facts info' }, facts) : null,
+        next,
+        email ? h('p', { class: 'small muted' }, t('info_contact'), ' ', h('a', { href: `mailto:${email}` }, email)) : null));
     }
 
     if (isSample(context)) render(context.sample);
@@ -1322,6 +1398,7 @@ tbody th{font-weight:600}
     blocks: {
       wholesale_application: { mount: mountApplication },
       payment_terms: { mount: mountTerms },
+      wholesale_info: { mount: mountInfo },
       wholesale_quotes: { mount: mountQuotes },
       quick_order: { mount: mountQuickOrder },
       po_and_quote: { mount: mountPoQuote },

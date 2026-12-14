@@ -57,6 +57,9 @@ const SPANISH = {
   qo_rounded: 'redondeado a {to}', qo_paste_label: 'SKU y cantidades',
   qo_paste_hint: 'Un SKU y una cantidad por línea, como CUP-12 24. También sirven columnas copiadas de una hoja de cálculo.',
   apply_title: 'Solicita una cuenta mayorista', apply_text: 'Cuéntanos sobre tu negocio. Revisamos cada solicitud y respondemos por correo.',
+  terms_minimum_first: 'Primer pedido mínimo', info_title: 'Venta mayorista', info_text: '¿Compras para tu negocio? Abre una cuenta mayorista para ver precios de mayoreo.',
+  info_terms: 'Condiciones de pago', info_terms_value: 'Neto {days} para cuentas aprobadas', info_lead_time: 'Plazo de envío', info_quotes: 'Pedidos grandes',
+  info_quotes_value: 'Pide un presupuesto desde tu carrito', info_apply: 'Solicitar una cuenta', info_review: 'Revisamos las solicitudes {time}.', info_contact: '¿Preguntas?',
 };
 
 const THEMES = {
@@ -68,6 +71,12 @@ const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
 const usd = (amount) => ({ amount, currency: 'USD', formatted: new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount) });
 const guest = { signed_in: false, approved: false, company: null, account: null, application: null, review_time: 'within two business days' };
 const customer = { ...guest, signed_in: true, account: { first_name: 'Maya', last_name: 'Chen', email: 'maya@harborstreetcafe.com' } };
+const info = {
+  quotes: true, terms: true, members_only: false, po_required: false, review_time: 'within two business days',
+  minimums: [{ group: 'trade', amount: usd(150) }, { group: 'distributor', amount: usd(1000) }], first_order_minimums: [{ group: 'trade', amount: usd(300) }],
+  approval_group: 'trade', net_days: 30, lead_time: 'Ships within 3 business days', contact_email: 'wholesale@harborroasters.com',
+  signed_in: false, approved: false, under_review: false,
+};
 const terms = {
   signed_in: true, approved: true, company: 'Harbor Street Café', group: 'trade', eligible: true, net_days: 30,
   credit_limit: usd(5000), credit_used: usd(4240), credit_available: usd(760), on_hold: false, minimum_order: usd(150),
@@ -191,6 +200,14 @@ const SHOTS = [
   ['apply-approved', 'wholesale_application', 'content', {}, { 'GET /wholesale': { ...customer, approved: true, company: 'Harbor Street Café' } }, 760],
   ['apply-loading', 'wholesale_application', 'content', {}, { 'GET /wholesale': 'never' }, 760],
   ['apply-error', 'wholesale_application', 'content', {}, { 'GET /wholesale': [500, { error: 'Something went wrong. Please try again.' }] }, 760],
+  ['info', 'wholesale_info', 'home', {}, { 'GET /info': info }, 1100],
+  ['info-phone', 'wholesale_info', 'home', {}, { 'GET /info': info }, 358],
+  ['info-column', 'wholesale_info', 'content', { heading: 'Selling our coffee', text: 'Cafés, grocers and offices buy from us at trade prices.' }, { 'GET /info': info }, 560],
+  ['info-approved', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, signed_in: true, approved: true } }, 900],
+  ['info-review', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, signed_in: true, under_review: true } }, 900],
+  ['info-bare', 'wholesale_info', 'content', {}, { 'GET /info': { ...info, quotes: false, terms: false, net_days: null, minimums: [], first_order_minimums: [], lead_time: '', contact_email: '', review_time: '' } }, 900],
+  ['info-loading', 'wholesale_info', 'content', {}, { 'GET /info': 'never' }, 900],
+  ['info-error', 'wholesale_info', 'content', {}, { 'GET /info': [500, { error: 'Something went wrong. Please try again.' }] }, 900],
   ['terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100],
   ['terms-phone', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 358],
   ['terms-hold', 'payment_terms', 'account', {}, { 'GET /terms': { ...terms, eligible: false, on_hold: true } }, 760],
@@ -267,12 +284,14 @@ const SHOTS = [
   // the editor's samples: swell.json's own, with no app to call
   ['sample-apply', 'wholesale_application', 'content', {}, {}, 1100, null, editor('wholesale_application')],
   ['sample-terms', 'payment_terms', 'account', {}, {}, 1100, null, { ...editor('payment_terms'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
+  ['sample-info', 'wholesale_info', 'home', {}, {}, 1100, null, editor('wholesale_info')],
   ['sample-quotes', 'wholesale_quotes', 'account', {}, {}, 1100, null, { ...editor('wholesale_quotes'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-quick-order', 'quick_order', 'account', {}, {}, 1100, null, { ...editor('quick_order'), in: 'account', page: { type: 'account', view: 'overview', sample: true }, check: disabled('button[type=submit]') }],
   ['sample-po', 'po_and_quote', 'cart', {}, {}, 1100, null, { ...editor('po_and_quote'), in: 'cart', check: disabled('form button[type=submit]') }],
   // the storefront's words for a Spanish page
   ['es-terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100, null, { ...spanish, in: 'account', check: says('5000,00 US$', '420,00 US$') }],
   ['es-quotes', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 1100, null, { ...spanish, in: 'account' }],
+  ['es-info', 'wholesale_info', 'home', {}, { 'GET /info': info }, 1100, null, { ...spanish, check: says('Neto 30 para cuentas aprobadas', '300,00 US$') }],
   ['es-quick-order-added', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { ...spanish, cart: 'ok', check: says('Se agregaron 2 líneas a tu carrito. Redondeado: ESP-HOUSE-1K 4 → 6 (mínimo 6).') }],
   ['es-quick-order-some', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 900, async (page) => { await fillRows(page, THREE); await submit(page); }, { ...spanish, check: all(says('OAT-B-12 está agotado.', SPANISH.qo_some, 'Agregar las otras 2 líneas'), saysNot('out of stock')) }],
   ['es-quick-order-many', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': manyProblems }, 900, async (page) => {

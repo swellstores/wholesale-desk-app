@@ -187,6 +187,7 @@ describe('storefront-options', () => {
       quotes: false, terms: true, members_only: false, po_required: true, review_time: 'within two business days',
       minimums: [{ group: 'trade', amount: { amount: 150, currency: 'USD', formatted: '$150.00' } }],
       first_order_minimums: [{ group: 'new', amount: { amount: 300, currency: 'USD', formatted: '$300.00' } }],
+      approval_group: 'trade', net_days: 30, lead_time: '', contact_email: '',
     });
     const off = fakeSwell({ settings: settingsWith({ terms: { terms_method: '' } }) });
     expect((await options(requestFor(off, bridgeBody('data', 'options')))).terms).toBe(false);

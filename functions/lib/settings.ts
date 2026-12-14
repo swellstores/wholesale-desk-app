@@ -13,6 +13,8 @@ export interface ApprovalSettings {
   review_time: string;
   members_only: boolean;
   delete_declined_months: number; // 0: keep
+  lead_time: string; // shown in the Wholesale info block
+  contact_email: string; // an email address, or ''
 }
 export interface Minimum { group: string; amount: number }
 export interface TermsSettings {
@@ -42,6 +44,7 @@ export const FREE_MAIL = new Set([
 ]);
 
 const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const EMAIL_RE = /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
 const longText = (v: unknown, max: number): string =>
   typeof v === 'string' ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').trim().slice(0, max) : '';
 const int = (v: unknown, fallback: number, min: number): number =>
@@ -68,6 +71,8 @@ export function readSettings(raw: unknown): AppSettings {
       review_time: text(a.review_time).slice(0, 80) || 'within two business days',
       members_only: a.members_only === true,
       delete_declined_months: int(a.delete_declined_months, 12, 0),
+      lead_time: text(a.lead_time).slice(0, 120),
+      contact_email: EMAIL_RE.test(text(a.contact_email)) ? text(a.contact_email).slice(0, 200) : '',
     },
     terms: {
       terms_method: text(t.terms_method) || null,

@@ -55,6 +55,18 @@
       "hint": "Checkout refuses guests and customers who aren't approved. To also hide the store or its prices, set Store access in the storefront editor."
     },
     {
+      "id": "lead_time",
+      "label": "Lead time",
+      "type": "text",
+      "hint": "When wholesale orders ship, e.g. \u201cShips within 3 business days\u201d. Shown in the Wholesale info block."
+    },
+    {
+      "id": "contact_email",
+      "label": "Wholesale contact email",
+      "type": "text",
+      "hint": "Where businesses send questions. Shown in the Wholesale info block."
+    },
+    {
       "id": "delete_declined_months",
       "label": "Delete declined applications after (months)",
       "type": "integer",
