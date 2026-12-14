@@ -1,0 +1,22 @@
+{
+  "description": "Saved lists: named lists of SKUs and quantities that a company's buyers keep and add to the cart in one go. Every buyer in the company sees, changes and uses its lists.",
+  "label": "Saved lists",
+  "name_pattern": "{name}",
+  "fields": {
+    "company_id": { "type": "objectid", "required": true, "description": "The company that keeps the list (apps/wholesale_desk/companies)" },
+    "name": { "type": "string", "required": true },
+    "lines": {
+      "type": "array",
+      "value_type": "object",
+      "description": "Up to 100 lines, quantities rounded up to each product's minimum and case size when saved",
+      "fields": {
+        "sku": { "type": "string", "required": true },
+        "name": { "type": "string", "description": "The product's name when saved" },
+        "quantity": { "type": "int", "required": true }
+      }
+    },
+    "created_by": { "type": "objectid", "description": "The buyer's account that made it" },
+    "updated_by": { "type": "objectid", "description": "The buyer's account that last saved it" },
+    "updated_by_name": { "type": "string", "description": "Their first name, shown with the list" }
+  }
+}

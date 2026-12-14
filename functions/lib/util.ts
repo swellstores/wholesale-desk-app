@@ -10,6 +10,7 @@ export const REMINDERS = `/apps/${APP_ID}/reminders`;
 export const PRICE_LISTS = `/apps/${APP_ID}/price-lists`;
 export const COMPANIES = `/apps/${APP_ID}/companies`;
 export const INVITES = `/apps/${APP_ID}/invites`;
+export const LISTS = `/apps/${APP_ID}/lists`;
 
 export const DAY_MS = 24 * 60 * 60 * 1000;
 

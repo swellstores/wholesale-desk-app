@@ -87,6 +87,22 @@ const companyNew = { ...company, members: [company.members[0]], invites: [], loc
 const invitation = { status: 'pending', company: 'Harbor Street Café', invited_by: 'Maya Okafor', email: 'sam@harborstreetcafe.com', role: 'buyer', signed_in: false, email_matches: false };
 const INVITE_URL = 'wholesale/apply?invite=6735c0a1e1b2c3d4e5f60811.sample-token';
 const storeInvite = { kind: 'business', status: 'pending', company: 'Pine & Rye Bakery', email: 'jo@pineandrye.com', first_name: 'Jo', last_name: 'Rivera', signed_in: false, email_matches: false, approved: false, account_exists: false };
+const lists = sampleOf('saved_lists');
+const weekly = lists.lists.find((l) => l.name === 'Weekly café order');
+const listCheck = {
+  entries: weekly.lines.map((l) => ({ field: 'lines', sku: l.sku, quantity: l.quantity, name: l.name })),
+  errors: { lines: 'OAT-B-12 is out of stock.' },
+  problems: [{ field: 'lines', code: 'qo_out_of_stock', values: { sku: 'OAT-B-12' }, text: 'OAT-B-12 is out of stock' }],
+  lines: [{ product_id: 'p1', quantity: 24 }, { product_id: 'p3', quantity: 4 }, { product_id: 'p4', quantity: 4 }],
+  preview: [], rounded: [], rounding: [], name: weekly.name,
+};
+const listRefused = { errors: { lines: "ESP-HOUS-1K isn't in the catalog." }, problems: [{ field: 'lines', code: 'qo_not_found', values: { sku: 'ESP-HOUS-1K' }, text: "ESP-HOUS-1K isn't in the catalog" }] };
+const listSaved = { message: { text: 'Saved', tone: 'success' }, reload: true, rounding: [{ code: 'qo_round_case', values: { sku: 'CUP-12-1000', from: 3, to: 4, inc: 2 }, text: 'CUP-12-1000 3 → 4 (sold in cases of 2)' }] };
+const fillList = async (page) => {
+  await page.locator('#b input[name=name]').fill('Saturday market');
+  await page.locator('#b textarea[name=lines]').fill('ESP-HOUS-1K 12\nCUP-12-1000 3');
+  await page.locator('#b form button[type=submit]').click();
+};
 const openWith = (label) => async (page) => { await page.locator('#b button', { hasText: label }).first().click(); };
 const terms = {
   signed_in: true, approved: true, company: 'Harbor Street Café', group: 'trade', eligible: true, net_days: 30,
@@ -308,6 +324,36 @@ const SHOTS = [
   }, { check: says('Line 3: use a SKU and a quantity; and 2 more.') }],
   ['qo-empty', 'quick_order', 'content', {}, { 'GET /wholesale': buyer }, 900, async (page) => { await submit(page); }],
   ['qo-added', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { cart: 'ok' }],
+  ['qo-save', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await openWith('Save as list')(page); }, { check: says('Save these lines as a list') }],
+  ['qo-saved', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood, 'POST /lists/save': listSaved }, 900, async (page) => {
+    await fillRows(page, THREE.slice(0, 2));
+    await openWith('Save as list')(page);
+    await page.locator('#b input[name=name]').fill('Saturday market');
+    await page.locator('#b button', { hasText: 'Save list' }).click();
+  }, { check: all(says('Saved as "Saturday market". Find it under Saved lists in your account. Rounded up: CUP-12-1000 3 → 4 (sold in cases of 2).'), async (page) => ((await page.locator('#b form.panel').isVisible()) ? ['the save form is still open'] : [])) }],
+  ['qo-save-refused', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood, 'POST /lists/save': [422, listRefused] }, 900, async (page) => {
+    await fillRows(page, [['ESP-HOUS-1K', '12']]);
+    await openWith('Save as list')(page);
+    await page.locator('#b input[name=name]').fill('Saturday market');
+    await page.locator('#b button', { hasText: 'Save list' }).click();
+  }, { check: says("The list wasn't saved: ESP-HOUS-1K isn't in the catalog.") }],
+  ['sl-lists', 'saved_lists', 'account', {}, { 'GET /lists': lists }, 1100, null, { in: 'account', check: says('Shared with everyone who orders for Harbor Street Café.', '4 items · 42 units · Updated Dec 10, 2026 by Maya') }],
+  ['sl-phone', 'saved_lists', 'account', {}, { 'GET /lists': lists }, 358, null, { in: 'account' }],
+  ['sl-items', 'saved_lists', 'content', {}, { 'GET /lists': lists }, 900, async (page) => { await page.locator('#b summary').nth(1).click(); }, { check: says('Oat milk, barista edition') }],
+  ['sl-items-phone', 'saved_lists', 'content', {}, { 'GET /lists': lists }, 358, async (page) => { await page.locator('#b summary').nth(1).click(); }],
+  ['sl-new', 'saved_lists', 'content', {}, { 'GET /lists': lists }, 900, openWith('New list')],
+  ['sl-edit', 'saved_lists', 'content', {}, { 'GET /lists': lists }, 900, async (page) => { await page.locator('#b button[aria-label="Edit Weekly café order"]').click(); }, { check: async (page) => ((await page.locator('#b textarea[name=lines]').inputValue()).startsWith('ESP-HOUSE-1K 24\nOAT-B-12 10') ? [] : ['lines not prefilled']) }],
+  ['sl-refused', 'saved_lists', 'content', {}, { 'GET /lists': lists, 'POST /lists/save': [422, listRefused] }, 900, async (page) => { await openWith('New list')(page); await fillList(page); }, { check: says("ESP-HOUS-1K isn't in the catalog.") }],
+  ['sl-empty-fields', 'saved_lists', 'content', {}, { 'GET /lists': lists }, 900, async (page) => { await openWith('New list')(page); await page.locator('#b form button[type=submit]').click(); }, { check: says('Enter a name for the list.', 'Enter at least one SKU.') }],
+  ['sl-saved', 'saved_lists', 'content', {}, { 'GET /lists': lists, 'POST /lists/save': listSaved }, 900, async (page) => { await openWith('New list')(page); await fillList(page); }, { check: all(says('Saved "Saturday market". Rounded up: CUP-12-1000 3 → 4 (sold in cases of 2).'), saysNot('List name')) }],
+  ['sl-delete', 'saved_lists', 'content', {}, { 'GET /lists': lists }, 900, async (page) => { await page.locator('#b button[aria-label="Delete Weekly café order"]').click(); }, { check: says('Delete "Weekly café order"? It\'s gone for everyone at Harbor Street Café.') }],
+  ['sl-added', 'saved_lists', 'content', {}, { 'GET /lists': lists, 'POST /lists/check': listCheck }, 900, async (page) => { await page.locator('#b button[aria-label="Add Weekly café order to your cart"]').click(); }, { cart: 'ok', check: says('Added 3 lines from "Weekly café order" to your cart. Not added: OAT-B-12 is out of stock.') }],
+  ['sl-none-added', 'saved_lists', 'content', {}, { 'GET /lists': lists, 'POST /lists/check': { ...listCheck, lines: [] } }, 900, async (page) => { await page.locator('#b button[aria-label="Add Weekly café order to your cart"]').click(); }, { cart: 'ok', check: says('Nothing on "Weekly café order" can be added to your cart: OAT-B-12 is out of stock.') }],
+  ['sl-empty', 'saved_lists', 'account', {}, { 'GET /lists': { ...lists, lists: [] } }, 1100, null, { in: 'account', check: says('No saved lists yet.') }],
+  ['sl-full', 'saved_lists', 'content', {}, { 'GET /lists': { ...lists, max_lists: 2 } }, 900, null, { check: all(says('Your company keeps 2 lists'), saysNot('New list')) }],
+  ['sl-loading', 'saved_lists', 'content', {}, { 'GET /lists': 'never' }, 760],
+  ['sl-error', 'saved_lists', 'content', {}, { 'GET /lists': [500, { error: 'Something went wrong. Please try again.' }] }, 760],
+  ['sl-guest', 'saved_lists', 'content', {}, { 'GET /lists': { approved: false, signed_in: false } }, 760, null, { check: async (page) => ((await shown(page)) ? ['a guest sees the block'] : []) }],
   ['qo-page-body', 'quick_order', 'content', { text: '' }, { 'GET /wholesale': buyer }, 900, null, { page: { type: 'app', body: true } }],
   ['pq', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 640],
   ['pq-required', 'po_and_quote', 'cart', {}, { 'GET /cart': { ...cartState, po_required: true, po_number: '' } }, 640],
@@ -337,6 +383,7 @@ const SHOTS = [
   ['sample-apply', 'wholesale_application', 'content', {}, {}, 1100, null, editor('wholesale_application')],
   ['sample-terms', 'payment_terms', 'account', {}, {}, 1100, null, { ...editor('payment_terms'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-company', 'your_company', 'account', {}, {}, 1100, null, { ...editor('your_company'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
+  ['sample-lists', 'saved_lists', 'account', {}, {}, 1100, null, { ...editor('saved_lists'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-info', 'wholesale_info', 'home', {}, {}, 1100, null, editor('wholesale_info')],
   ['sample-quotes', 'wholesale_quotes', 'account', {}, {}, 1100, null, { ...editor('wholesale_quotes'), in: 'account', page: { type: 'account', view: 'overview', sample: true } }],
   ['sample-quick-order', 'quick_order', 'account', {}, {}, 1100, null, { ...editor('quick_order'), in: 'account', page: { type: 'account', view: 'overview', sample: true }, check: disabled('button[type=submit]') }],

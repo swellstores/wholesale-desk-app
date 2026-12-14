@@ -11,6 +11,7 @@ import type { ActionAnswer } from "../../functions/lib/bridge";
 import { cartState } from "../../functions/lib/cart-state";
 import { buyerFor, companyOfAccount, firstOrderPending, isRefusal, openTermsOrders, readAccount, termsData } from "../../functions/lib/companies";
 import { storeLocaleOf } from "../../functions/lib/money";
+import { checkList, deleteList, listsData, saveList } from "../../functions/lib/lists";
 import { acceptInvite, companyData, inviteMember, inviteState, removeMember, saveLocation } from "../../functions/lib/members";
 import { optionsData } from "../../functions/lib/options";
 import { checkQuickOrder } from "../../functions/lib/quick-order";
@@ -144,6 +145,25 @@ export const invitation = (backend: SwellBackendAPI, context: SwellRequestContex
 
 export const joinCompany = (backend: SwellBackendAPI, context: SwellRequestContext, body: unknown) =>
   acceptInvite(backend, context.accountId ?? null, isObj(body) ? body.invite : null);
+
+// The saved lists block: the signed-in buyer's company's lists, with their lines
+export async function buyerLists(backend: SwellBackendAPI, context: SwellRequestContext) {
+  const buyer = await buyerFor(backend, context.accountId ?? null);
+  if (isRefusal(buyer)) return { approved: false, signed_in: Boolean(context.accountId) };
+  return listsData(backend, buyer, true);
+}
+
+// A buyer's change to a list (save {id?, name, lines or quick order's rows}, delete {id}), or a list checked for the
+// storefront's cart (check {id})
+const LIST_ACTIONS = { save: saveList, delete: deleteList, check: checkList } as const;
+
+export async function listAction(backend: SwellBackendAPI, context: SwellRequestContext, action: string, body: unknown) {
+  const act = LIST_ACTIONS[action as keyof typeof LIST_ACTIONS];
+  if (!act) fail("Unknown action", 404);
+  const buyer = await buyerFor(backend, context.accountId ?? null);
+  if (isRefusal(buyer)) return buyer;
+  return act(backend, buyer, isObj(body) ? body : {});
+}
 
 // The quick order block's rows and pasted list, checked against the catalog for an approved buyer: each SKU's product
 // name or problem, and the lines that can be added. Nothing is added here: the storefront's cart does that.

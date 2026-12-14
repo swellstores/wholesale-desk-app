@@ -375,6 +375,40 @@
 					"max_members": 50,
 					"max_locations": 20
 				}
+			},
+			{
+				"id": "lists",
+				"label": "Saved lists",
+				"description": "The signed-in buyer's company's saved lists: each list's name, how many lines and units it holds, and when and by whom it was last saved. Every buyer in the company shares them. Guests and customers who aren't approved buyers get approved: false.",
+				"scope": "account",
+				"from": {
+					"function": "storefront-lists"
+				},
+				"cache": 0,
+				"sample": {
+					"approved": true,
+					"company": "Harbor Street Café",
+					"lists": [
+						{
+							"id": "6735c0a1e1b2c3d4e5f60821",
+							"name": "Pier kiosk restock",
+							"line_count": 3,
+							"unit_count": 9,
+							"date_updated": "2026-12-03T16:20:00.000Z",
+							"updated_by": "Pat"
+						},
+						{
+							"id": "6735c0a1e1b2c3d4e5f60822",
+							"name": "Weekly café order",
+							"line_count": 4,
+							"unit_count": 42,
+							"date_updated": "2026-12-10T09:05:00.000Z",
+							"updated_by": "Maya"
+						}
+					],
+					"max_lists": 50,
+					"max_lines": 100
+				}
 			}
 		],
 		"actions": [
@@ -754,6 +788,70 @@
 					"message",
 					"reload"
 				]
+			},
+			{
+				"id": "save_list",
+				"label": "Save a list",
+				"description": "Saves a named list of SKUs and quantities for the signed-in buyer's company: a new list, or the list with id. Each SKU must be one the buyer can order; quantities are rounded up to case sizes.",
+				"function": "storefront-lists",
+				"requires": "account",
+				"fields": [
+					{
+						"id": "id",
+						"type": "hidden",
+						"max": 24
+					},
+					{
+						"id": "name",
+						"type": "text",
+						"max": 80
+					},
+					{
+						"id": "lines",
+						"type": "textarea",
+						"max": 20000
+					}
+				],
+				"effects": [
+					"message",
+					"reload"
+				]
+			},
+			{
+				"id": "add_list",
+				"label": "Add a list to the cart",
+				"description": "Adds one of the company's saved lists to the cart at Swell's prices. The message names lines that couldn't be added, and why, and quantities rounded up to case sizes.",
+				"function": "storefront-lists",
+				"requires": "account",
+				"fields": [
+					{
+						"id": "id",
+						"type": "hidden",
+						"max": 24
+					}
+				],
+				"effects": [
+					"cart_add",
+					"message"
+				]
+			},
+			{
+				"id": "delete_list",
+				"label": "Delete a list",
+				"description": "Deletes one of the signed-in buyer's company's saved lists, for every buyer in it.",
+				"function": "storefront-lists",
+				"requires": "account",
+				"fields": [
+					{
+						"id": "id",
+						"type": "hidden",
+						"max": 24
+					}
+				],
+				"effects": [
+					"message",
+					"reload"
+				]
 			}
 		],
 		"embeds": {
@@ -1010,6 +1108,98 @@
 					}
 				},
 				{
+					"id": "saved_lists",
+					"label": "Saved lists",
+					"description": "An approved buyer's saved lists, shared with their company: add a whole list to the cart, see what's on it, and make, change or delete lists. Hidden for everyone else.",
+					"icon": "bookmark",
+					"pages": [
+						"account",
+						"content"
+					],
+					"placements": [
+						"section",
+						"inline"
+					],
+					"position": {
+						"page": "account",
+						"section": "account_view"
+					},
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Saved lists”."
+						}
+					],
+					"sample": {
+						"data": {
+							"approved": true,
+							"company": "Harbor Street Café",
+							"lists": [
+								{
+									"id": "6735c0a1e1b2c3d4e5f60821",
+									"name": "Pier kiosk restock",
+									"line_count": 3,
+									"unit_count": 9,
+									"date_updated": "2026-12-03T16:20:00.000Z",
+									"updated_by": "Pat",
+									"lines": [
+										{
+											"sku": "ESP-DECAF-1K",
+											"name": "Decaf espresso beans, 1 kg",
+											"quantity": 6
+										},
+										{
+											"sku": "CUP-8-1000",
+											"name": "Compostable cups, 8 oz – Case of 1,000",
+											"quantity": 2
+										},
+										{
+											"sku": "NAP-2000",
+											"name": "Napkins – Case of 2,000",
+											"quantity": 1
+										}
+									]
+								},
+								{
+									"id": "6735c0a1e1b2c3d4e5f60822",
+									"name": "Weekly café order",
+									"line_count": 4,
+									"unit_count": 42,
+									"date_updated": "2026-12-10T09:05:00.000Z",
+									"updated_by": "Maya",
+									"lines": [
+										{
+											"sku": "ESP-HOUSE-1K",
+											"name": "House espresso beans, 1 kg",
+											"quantity": 24
+										},
+										{
+											"sku": "OAT-B-12",
+											"name": "Oat milk, barista edition – Case of 12",
+											"quantity": 10
+										},
+										{
+											"sku": "CUP-12-1000",
+											"name": "Compostable cups, 12 oz – Case of 1,000",
+											"quantity": 4
+										},
+										{
+											"sku": "LID-12-1000",
+											"name": "Sip lids, 12 oz – Case of 1,000",
+											"quantity": 4
+										}
+									]
+								}
+							],
+							"max_lists": 50,
+							"max_lines": 100
+						},
+						"height": 460
+					}
+				},
+				{
 					"id": "po_and_quote",
 					"label": "PO number and quote",
 					"description": "On the cart, for approved buyers: a PO number for their order, and a button to request a quote for the cart instead of checking out. Hidden for everyone else.",
@@ -1242,6 +1432,49 @@
 					"one": "and {count} more",
 					"other": "and {count} more"
 				},
+				"qo_save": "Save as list",
+				"qo_save_title": "Save these lines as a list",
+				"qo_save_hint": "Everyone who orders for your company can add it to their cart from Saved lists.",
+				"qo_saved": "Saved as \"{name}\". Find it under Saved lists in your account.",
+				"sl_title": "Saved lists",
+				"sl_shared": "Shared with everyone who orders for {company}.",
+				"sl_none": "No saved lists yet. Keep the products you order often in a list, then add them all to your cart in one step.",
+				"sl_new": "New list",
+				"sl_name": "List name",
+				"sl_name_empty": "Enter a name for the list.",
+				"sl_lines": "SKUs and quantities",
+				"sl_save": "Save list",
+				"sl_saving": "Saving…",
+				"sl_saved": "Saved \"{name}\".",
+				"sl_not_saved": "The list wasn't saved: {list}",
+				"sl_count": {
+					"one": "{count} item",
+					"other": "{count} items"
+				},
+				"sl_units": {
+					"one": "{count} unit",
+					"other": "{count} units"
+				},
+				"sl_updated": "Updated {date} by {name}",
+				"sl_updated_date": "Updated {date}",
+				"sl_add": "Add to cart",
+				"sl_add_named": "Add {name} to your cart",
+				"sl_added": {
+					"one": "Added {count} line from \"{name}\" to your cart.",
+					"other": "Added {count} lines from \"{name}\" to your cart."
+				},
+				"sl_not_added": "Not added: {list}",
+				"sl_none_added": "Nothing on \"{name}\" can be added to your cart: {list}",
+				"sl_show": "Show items",
+				"sl_product": "Product",
+				"sl_edit": "Edit",
+				"sl_edit_named": "Edit {name}",
+				"sl_delete": "Delete",
+				"sl_delete_named": "Delete {name}",
+				"sl_delete_confirm": "Delete \"{name}\"? It's gone for everyone at {company}.",
+				"sl_deleting": "Deleting…",
+				"sl_deleted": "Deleted \"{name}\".",
+				"sl_full": "Your company keeps {max} lists, the most it can. Delete one to make another.",
 				"po_label": "PO number",
 				"po_hint": "Shows on your order and invoice.",
 				"po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
@@ -1484,6 +1717,40 @@
 				"qo_round_case": "Quick order: a quantity rounded up to a multiple of the case size, in “Rounded up: …”",
 				"qo_round_min": "Quick order: a quantity rounded up to the minimum, in “Rounded up: …”",
 				"qo_and_more": "Quick order: ends a row’s or the pasted list’s problems when there are more than 3",
+				"qo_save": "Quick order: opens a form to keep the rows as one of the company’s saved lists",
+				"qo_save_title": "Quick order: the heading of the Save as list form",
+				"qo_save_hint": "Quick order: under the list’s name in the Save as list form",
+				"qo_saved": "Quick order: after the lines are saved as a list; {name} is the list",
+				"sl_title": "Saved lists: the block’s heading",
+				"sl_shared": "Saved lists: under the heading; {company} is the buyer’s company",
+				"sl_none": "Saved lists: when the company has none",
+				"sl_new": "Saved lists: the button that opens the form for a new list, and the form’s heading",
+				"sl_name": "Saved lists and Quick order: the list name field",
+				"sl_name_empty": "Saved lists and Quick order: when the list name is empty",
+				"sl_lines": "Saved lists: the field with the list’s lines",
+				"sl_save": "Saved lists and Quick order: saves the list",
+				"sl_saving": "Saved lists and Quick order: while the list saves",
+				"sl_saved": "Saved lists: after a list is saved; {name} is the list",
+				"sl_not_saved": "Quick order: when a line can’t go in a list; {list} names the lines and why",
+				"sl_count": "Saved lists: how many lines a list has",
+				"sl_units": "Saved lists: how many units a list adds",
+				"sl_updated": "Saved lists: when and by whom a list was last saved",
+				"sl_updated_date": "Saved lists: when a list was last saved, without a name",
+				"sl_add": "Saved lists: adds the whole list to the cart",
+				"sl_add_named": "Saved lists: the Add to cart button, read aloud by screen readers; {name} is the list",
+				"sl_added": "Saved lists: after a list is added to the cart; {name} is the list",
+				"sl_not_added": "Saved lists: after adding a list, the lines that couldn’t be added and why",
+				"sl_none_added": "Saved lists: when no line of the list can be added; {list} says why",
+				"sl_show": "Saved lists: opens the list’s items",
+				"sl_product": "Saved lists: the product column of a list’s items",
+				"sl_edit": "Saved lists: opens the list to change it",
+				"sl_edit_named": "Saved lists: the form’s heading when changing a list, and the Edit button read aloud",
+				"sl_delete": "Saved lists: deletes a list (asks first)",
+				"sl_delete_named": "Saved lists: the Delete button, read aloud by screen readers",
+				"sl_delete_confirm": "Saved lists: asks before deleting a list; {company} is the buyer’s company",
+				"sl_deleting": "Saved lists: while the list is deleted",
+				"sl_deleted": "Saved lists: after a list is deleted",
+				"sl_full": "Saved lists: when the company has the most lists it can keep",
 				"po_label": "Label of the PO number box on the cart",
 				"po_hint": "Line under the PO number box",
 				"po_required_hint": "The same line when terms orders need a PO number",

@@ -187,6 +187,49 @@
       "one": "and {count} more",
       "other": "and {count} more"
     },
+    "qo_save": "Save as list",
+    "qo_save_title": "Save these lines as a list",
+    "qo_save_hint": "Everyone who orders for your company can add it to their cart from Saved lists.",
+    "qo_saved": "Saved as \"{name}\". Find it under Saved lists in your account.",
+    "sl_title": "Saved lists",
+    "sl_shared": "Shared with everyone who orders for {company}.",
+    "sl_none": "No saved lists yet. Keep the products you order often in a list, then add them all to your cart in one step.",
+    "sl_new": "New list",
+    "sl_name": "List name",
+    "sl_name_empty": "Enter a name for the list.",
+    "sl_lines": "SKUs and quantities",
+    "sl_save": "Save list",
+    "sl_saving": "Saving…",
+    "sl_saved": "Saved \"{name}\".",
+    "sl_not_saved": "The list wasn't saved: {list}",
+    "sl_count": {
+      "one": "{count} item",
+      "other": "{count} items"
+    },
+    "sl_units": {
+      "one": "{count} unit",
+      "other": "{count} units"
+    },
+    "sl_updated": "Updated {date} by {name}",
+    "sl_updated_date": "Updated {date}",
+    "sl_add": "Add to cart",
+    "sl_add_named": "Add {name} to your cart",
+    "sl_added": {
+      "one": "Added {count} line from \"{name}\" to your cart.",
+      "other": "Added {count} lines from \"{name}\" to your cart."
+    },
+    "sl_not_added": "Not added: {list}",
+    "sl_none_added": "Nothing on \"{name}\" can be added to your cart: {list}",
+    "sl_show": "Show items",
+    "sl_product": "Product",
+    "sl_edit": "Edit",
+    "sl_edit_named": "Edit {name}",
+    "sl_delete": "Delete",
+    "sl_delete_named": "Delete {name}",
+    "sl_delete_confirm": "Delete \"{name}\"? It's gone for everyone at {company}.",
+    "sl_deleting": "Deleting…",
+    "sl_deleted": "Deleted \"{name}\".",
+    "sl_full": "Your company keeps {max} lists, the most it can. Delete one to make another.",
     "po_label": "PO number",
     "po_hint": "Shows on your order and invoice.",
     "po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
@@ -448,6 +491,11 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
 .found .icon{width:16px;height:16px;margin-top:2px;color:var(--wd-green)}
 .found.bad{color:var(--wd-red);font-weight:600}
 .found:empty{display:none}
+/* saved lists */
+.items>summary{justify-content:flex-start;gap:6px;min-height:24px;font-size:.875em;font-weight:500;color:var(--wd-muted)}
+.items>summary .icon{width:16px;height:16px}
+.items table{margin-top:6px;font-size:.9375em}.items th,.items td{padding:8px 8px 8px 0}.items tbody tr:last-child td{border-bottom:0}
+th.num,td.num{text-align:right;padding-right:0}
 /* PO number and quote */
 .tools{display:grid;gap:var(--wd-gap);max-width:640px}
 .inline{display:flex;gap:8px;align-items:stretch}
@@ -1029,6 +1077,54 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
     }
   }
 
+  // a form's labeled fields, their errors and the form's own error note (as the application form shows them)
+  function fieldKit(t) {
+    const fields = new Map();
+    const note = h('div', { class: 'note error', role: 'alert', tabindex: '-1', hidden: true });
+    function field(id, label, o = {}) {
+      const fid = `wd${++uid}-${id}`;
+      const attrs = { id: fid, name: id, maxlength: o.max, required: o.required, autocomplete: o.auto, inputmode: o.mode };
+      const input = o.options
+        ? h('select', attrs, o.options.map(([value, name]) => h('option', { value, selected: value === o.value }, name)))
+        : o.rows ? h('textarea', { ...attrs, rows: o.rows, spellcheck: 'false' }) : h('input', { ...attrs, type: o.type || 'text' });
+      if (o.value && !o.options) input.value = o.value;
+      const hint = o.hint ? h('span', { id: `${fid}-hint`, class: 'hint' }, o.hint) : null;
+      const err = h('span', { id: `${fid}-err`, class: 'err', hidden: true });
+      if (hint) input.setAttribute('aria-describedby', hint.id);
+      fields.set(id, { input, err, hint });
+      return h('div', { class: 'field' },
+        h('label', { for: fid }, label, o.required ? [h('span', { class: 'req', 'aria-hidden': 'true' }, ' *'), h('span', { class: 'sr' }, ` (${t('apply_required')})`)] : null),
+        input, hint, err);
+    }
+    function clear() {
+      note.hidden = true;
+      for (const { input, err, hint } of fields.values()) {
+        err.hidden = true;
+        err.textContent = '';
+        input.removeAttribute('aria-invalid');
+        if (hint) input.setAttribute('aria-describedby', hint.id);
+        else input.removeAttribute('aria-describedby');
+      }
+    }
+    function refused(errors) {
+      let first = null;
+      for (const [id, text] of Object.entries(errors)) {
+        const x = fields.get(id);
+        if (!x) continue;
+        x.err.textContent = text;
+        x.err.hidden = false;
+        x.input.setAttribute('aria-invalid', 'true');
+        x.input.setAttribute('aria-describedby', [x.hint && x.hint.id, x.err.id].filter(Boolean).join(' '));
+        first = first || x.input;
+      }
+      note.replaceChildren(h('p', null, errors._form || (first ? t('form_errors') : t('failed'))));
+      note.hidden = false;
+      (first || note).focus();
+    }
+    const values = () => Object.fromEntries(Array.from(fields, ([id, x]) => [id, x.input.value]));
+    return { field, note, clear, refused, values, first: () => fields.values().next().value?.input };
+  }
+
   function mountCompany(element, context) {
     const { box, t, alive, stop } = setup(element, context, 'co_title');
     if (!accountOverview(context)) return stop;
@@ -1091,53 +1187,7 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
       }
     }
 
-    // a form's labeled fields, their errors and the form's own error note (as the application form shows them)
-    function kit() {
-      const fields = new Map();
-      const note = h('div', { class: 'note error', role: 'alert', tabindex: '-1', hidden: true });
-      function field(id, label, o = {}) {
-        const fid = `wd${++uid}-${id}`;
-        const attrs = { id: fid, name: id, maxlength: o.max, required: o.required, autocomplete: o.auto, inputmode: o.mode };
-        const input = o.options
-          ? h('select', attrs, o.options.map(([value, name]) => h('option', { value, selected: value === o.value }, name)))
-          : h('input', { ...attrs, type: o.type || 'text' });
-        if (o.value && !o.options) input.value = o.value;
-        const hint = o.hint ? h('span', { id: `${fid}-hint`, class: 'hint' }, o.hint) : null;
-        const err = h('span', { id: `${fid}-err`, class: 'err', hidden: true });
-        if (hint) input.setAttribute('aria-describedby', hint.id);
-        fields.set(id, { input, err, hint });
-        return h('div', { class: 'field' },
-          h('label', { for: fid }, label, o.required ? [h('span', { class: 'req', 'aria-hidden': 'true' }, ' *'), h('span', { class: 'sr' }, ` (${t('apply_required')})`)] : null),
-          input, hint, err);
-      }
-      function clear() {
-        note.hidden = true;
-        for (const { input, err, hint } of fields.values()) {
-          err.hidden = true;
-          err.textContent = '';
-          input.removeAttribute('aria-invalid');
-          if (hint) input.setAttribute('aria-describedby', hint.id);
-          else input.removeAttribute('aria-describedby');
-        }
-      }
-      function refused(errors) {
-        let first = null;
-        for (const [id, text] of Object.entries(errors)) {
-          const x = fields.get(id);
-          if (!x) continue;
-          x.err.textContent = text;
-          x.err.hidden = false;
-          x.input.setAttribute('aria-invalid', 'true');
-          x.input.setAttribute('aria-describedby', [x.hint && x.hint.id, x.err.id].filter(Boolean).join(' '));
-          first = first || x.input;
-        }
-        note.replaceChildren(h('p', null, errors._form || (first ? t('form_errors') : t('failed'))));
-        note.hidden = false;
-        (first || note).focus();
-      }
-      const values = () => Object.fromEntries(Array.from(fields, ([id, x]) => [id, x.input.value]));
-      return { field, note, clear, refused, values, first: () => fields.values().next().value?.input };
-    }
+    const kit = () => fieldKit(t);
 
     // opens or closes a form or confirmation, then focuses its first field (or, closing, the button that opened it)
     function toggle(key, focusBack) {
@@ -1509,13 +1559,29 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
           linesFound, linesErr));
       const more = h('button', { type: 'button', class: 'btn secondary small' }, t('qo_add_row'));
       const submit = h('button', { type: 'submit', class: 'btn', disabled: isSample(context) }, t('qo_submit'));
+      // Save as list: the rows and pasted lines as one of the company's saved lists, in a form of its own below
+      const saveAs = h('button', { type: 'button', class: 'btn secondary', 'aria-expanded': 'false' }, t('qo_save'));
+      const sk = fieldKit(t);
+      const saveButton = h('button', { type: 'submit', class: 'btn' }, t('sl_save'));
+      const saveForm = h('form', { class: 'panel', novalidate: true, hidden: true },
+        h('h4', null, t('qo_save_title')),
+        sk.note,
+        sk.field('name', t('sl_name'), { required: true, max: 80, auto: 'off', hint: t('qo_save_hint') }),
+        h('div', { class: 'btns' }, saveButton, h('button', { type: 'button', class: 'btn secondary', onclick: () => openSave(false) }, t('co_cancel'))));
+      function openSave(on) {
+        saveForm.hidden = !on;
+        saveAs.setAttribute('aria-expanded', String(on));
+        sk.clear();
+        (on ? sk.first() : saveAs).focus();
+      }
+      saveAs.addEventListener('click', () => openSave(saveForm.hidden));
       const f = h('form', { novalidate: true },
         note,
         h('div', { class: 'qo-head', 'aria-hidden': 'true' }, h('span', null, t('qo_sku')), h('span', null, t('qo_qty'))),
         list,
         h('div', { class: 'btns' }, more),
         paste,
-        h('div', { class: 'btns' }, submit));
+        h('div', { class: 'btns' }, submit, saveAs));
 
       function addRow() {
         const n = rows.length + 1;
@@ -1699,6 +1765,42 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
         working = false;
       });
 
+      saveForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (working || isSample(context)) return;
+        sk.clear();
+        note.hidden = true;
+        if (!hasAny()) return sk.refused({ _form: t('qo_empty') });
+        const name = sk.values().name.trim();
+        if (!name) return sk.refused({ name: t('sl_name_empty') });
+        working = true;
+        const label = Array.from(saveButton.childNodes);
+        saveButton.disabled = true;
+        saveButton.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('sl_saving'));
+        try {
+          const answer = await call(context, '/lists/save', { ...input(), name });
+          if (!alive()) return;
+          const worded = (list) => (Array.isArray(list) ? list.map((x) => saidText(t, x)).filter(Boolean) : []);
+          if (answer.errors) {
+            const texts = worded(answer.problems);
+            if (answer.errors.name) sk.refused({ name: answer.errors.name });
+            else sk.refused({ _form: texts.length ? t('sl_not_saved', { list: listText(t, texts) }) : answer.errors._form || Object.values(answer.errors)[0] || t('failed') });
+            return;
+          }
+          saveForm.hidden = true;
+          saveAs.setAttribute('aria-expanded', 'false');
+          saveForm.reset();
+          const rounding = worded(answer.rounding);
+          say('success', [t('qo_saved', { name }), ...(rounding.length ? [t('qo_rounded_list', { list: rounding.join('; ') })] : [])].join(' '));
+        } catch (err) {
+          if (alive()) sk.refused({ _form: err.message });
+        } finally {
+          saveButton.disabled = false;
+          saveButton.replaceChildren(...label);
+          working = false;
+        }
+      });
+
       // the editor's sample: its rows, each with its product found
       const given = sample && Array.isArray(sample.entries) ? sample.entries.filter((e) => e && typeof e.sku === 'string').slice(0, MAX_ROWS) : [];
       given.forEach((e, i) => {
@@ -1708,10 +1810,241 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
       });
       if (given.length) show({ entries: given.map((e, i) => ({ ...e, field: `sku_${i + 1}` })) });
 
-      card(h('p', { class: 'lead' }, text(props, 'text', t('qo_text'))), f);
+      card(h('p', { class: 'lead' }, text(props, 'text', t('qo_text'))), f, saveForm);
     }
 
     if (isSample(context)) form(context.sample);
+    else load();
+    return stop;
+  }
+
+  // ---------- Saved lists ----------
+
+  // The signed-in buyer's company's saved lists: named lists of SKUs and quantities that every buyer in the company
+  // uses and changes. A list goes to the cart in one step (checked first, as quick order checks its rows), shows its
+  // items, and opens to change or delete. Nothing for anyone else.
+  function mountLists(element, context) {
+    const { box, t, alive, stop } = setup(element, context, 'sl_title');
+    if (!accountOverview(context)) return stop;
+    const props = context.props || {};
+    const locale = localeOf(context);
+    let flash = null; // the last answer, kept above the lists after they reload
+    let opened = null; // the open form ('new' or 'edit:<id>') or confirmation ('delete:<id>')
+    let data = null;
+    let working = false;
+    const shown = new Set(); // lists whose items are open
+
+    function load(quiet) {
+      if (!quiet) loading(box, t);
+      return call(context, '/lists').then(
+        (v) => alive() && render(v),
+        (err) => alive() && failed(box, t, err, () => load()),
+      );
+    }
+
+    const status = h('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
+    function showFlash() {
+      status.replaceChildren(flash && flash.text
+        ? h('div', { class: `note ${flash.tone === 'error' ? 'error' : flash.tone === 'info' ? 'info' : 'success'}` }, h('p', null, flash.text))
+        : '');
+      if (flash) status.scrollIntoView({ block: 'nearest' });
+    }
+    function say(tone, text) {
+      flash = { tone, text };
+      showFlash();
+    }
+    // the app's problems and roundings in the block's words
+    const worded = (list) => (Array.isArray(list) ? list.map((s) => saidText(t, s)).filter(Boolean) : []);
+
+    function busy(button, text) {
+      const label = Array.from(button.childNodes);
+      button.disabled = true;
+      button.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), text);
+      return () => {
+        button.disabled = false;
+        button.replaceChildren(...label);
+      };
+    }
+
+    // Saves or deletes a list; on success the lists reload and the form closes. A refusal stays on its form (refused)
+    // or shows above the lists.
+    async function send(action, body, button, busyText, done, refused) {
+      if (isSample(context) || working) return;
+      working = true;
+      const restore = busy(button, busyText);
+      try {
+        const answer = await call(context, `/lists/${action}`, body);
+        if (!alive()) return;
+        if (answer.errors) {
+          restore();
+          if (refused) refused(answer);
+          else say('error', answer.errors._form || Object.values(answer.errors)[0] || t('failed'));
+          return;
+        }
+        flash = { tone: 'success', text: done(answer) };
+        opened = null;
+        await load(true);
+      } catch (err) {
+        if (!alive()) return;
+        restore();
+        if (refused) refused({ errors: { _form: err.message } });
+        else say('error', err.message);
+      } finally {
+        working = false;
+      }
+    }
+
+    // Adds a list to the cart: through the storefront's cart when it offers one, else the app's action (the next page
+    // shows its message). What can't be added is named, and the rest goes in.
+    async function addToCart(l, button) {
+      if (isSample(context) || working) return;
+      working = true;
+      const restore = busy(button, t('qo_checking'));
+      try {
+        const check = await call(context, '/lists/check', { id: l.id });
+        if (!alive()) return;
+        if (!Array.isArray(check.entries)) {
+          restore();
+          return say('error', (check.errors && check.errors._form) || t('failed'));
+        }
+        const notAdded = worded(check.problems);
+        if (!check.lines.length) {
+          restore();
+          return say('error', t('sl_none_added', { name: l.name, list: listText(t, notAdded) }));
+        }
+        const cart = cartOf(context);
+        if (!cart || typeof cart.add !== 'function') {
+          busy(button, t('qo_adding'));
+          return postForm(box, `${ACTIONS}/add_list`, { id: l.id, _return: location.pathname });
+        }
+        restore();
+        const restoreAdding = busy(button, t('qo_adding'));
+        let result = null;
+        try {
+          result = await cart.add(check.lines, { preview: check.preview });
+        } catch {
+          result = null;
+        }
+        if (!alive()) return;
+        restoreAdding();
+        const state = result && result.status;
+        if (state !== 'ok') return say('error', t(state === 'error' || !result ? 'failed' : NOTICE_WORDS[result.notice] || (state === 'partial' ? 'qo_added_some' : 'qo_added_none')));
+        const rounding = worded(check.rounding);
+        const parts = [t('sl_added', { count: check.lines.length, name: l.name })];
+        if (notAdded.length) parts.push(t('sl_not_added', { list: listText(t, notAdded) }));
+        if (rounding.length) parts.push(t('qo_rounded_list', { list: rounding.join('; ') }));
+        say(notAdded.length ? 'info' : 'success', parts.join(' '));
+      } catch (err) {
+        if (!alive()) return;
+        restore();
+        say('error', err.message);
+      } finally {
+        working = false;
+      }
+    }
+
+    // opens or closes a form or confirmation, then focuses its first field (or, closing, the button that opened it)
+    function toggle(key, focusBack) {
+      opened = opened === key ? null : key;
+      flash = null;
+      render(data);
+      const target = opened ? box.querySelector('[data-open] input, [data-open] textarea, [data-open] button') : focusBack && box.querySelector(`[data-key="${focusBack}"]`);
+      if (target) target.focus();
+    }
+
+    function listForm(l) {
+      const k = fieldKit(t);
+      const key = l ? `edit:${l.id}` : 'new';
+      const lines = l && Array.isArray(l.lines) ? l.lines.map((x) => `${x.sku} ${x.quantity}`).join('\n') : '';
+      const button = h('button', { type: 'submit', class: 'btn' }, t('sl_save'));
+      const f = h('form', { class: 'panel', novalidate: true, 'data-open': '' },
+        h('h4', null, l ? t('sl_edit_named', { name: l.name }) : t('sl_new')),
+        k.note,
+        k.field('name', t('sl_name'), { required: true, max: 80, value: l ? l.name : '', auto: 'off' }),
+        k.field('lines', t('sl_lines'), { required: true, max: 20000, rows: 8, value: lines, hint: t('qo_paste_hint') }),
+        h('div', { class: 'btns' }, button, h('button', { type: 'button', class: 'btn secondary', onclick: () => toggle(key, l ? key : 'new') }, t('co_cancel'))));
+      f.addEventListener('submit', (event) => {
+        event.preventDefault();
+        k.clear();
+        const v = k.values();
+        const empty = {};
+        if (!v.name.trim()) empty.name = t('sl_name_empty');
+        if (!v.lines.trim()) empty.lines = t('qo_empty');
+        if (Object.keys(empty).length) return k.refused(empty);
+        const name = v.name.trim();
+        send('save', { ...v, ...(l ? { id: l.id } : {}) }, button, t('sl_saving'),
+          (answer) => [t('sl_saved', { name }), ...(worded(answer.rounding).length ? [t('qo_rounded_list', { list: worded(answer.rounding).join('; ') })] : [])].join(' '),
+          (answer) => {
+            const texts = worded(answer.problems);
+            k.refused(texts.length ? { ...answer.errors, lines: listText(t, texts) } : answer.errors);
+          });
+      });
+      return f;
+    }
+
+    function itemsOf(l) {
+      const lines = (Array.isArray(l.lines) ? l.lines : []).filter((x) => x && typeof x.sku === 'string').slice(0, 100);
+      if (!lines.length) return null;
+      const d = h('details', { class: 'items', open: shown.has(l.id) },
+        h('summary', null, t('sl_show'), icon('chevron')),
+        h('div', { class: 'scroll' }, h('table', null,
+          h('thead', null, h('tr', null, h('th', { scope: 'col' }, t('qo_sku')), h('th', { scope: 'col' }, t('sl_product')), h('th', { scope: 'col', class: 'num' }, t('qo_qty')))),
+          h('tbody', null, lines.map((x) => h('tr', null, h('td', { class: 'inv' }, x.sku), h('td', null, x.name || '–'), h('td', { class: 'num' }, String(x.quantity))))))));
+      d.addEventListener('toggle', () => (d.open ? shown.add(l.id) : shown.delete(l.id)));
+      return d;
+    }
+
+    function listRow(l, v) {
+      const editKey = `edit:${l.id}`;
+      const deleteKey = `delete:${l.id}`;
+      if (opened === editKey) return h('li', { class: 'person' }, listForm(l));
+      const updated = l.updated_by
+        ? t('sl_updated', { date: date(l.date_updated, locale), name: l.updated_by })
+        : l.date_updated ? t('sl_updated_date', { date: date(l.date_updated, locale) }) : '';
+      const meta = [t('sl_count', { count: l.line_count || 0 }), t('sl_units', { count: l.unit_count || 0 }), updated].filter(Boolean).join(' · ');
+      const add = h('button', { type: 'button', class: 'btn small', 'aria-label': t('sl_add_named', { name: l.name }) }, t('sl_add'));
+      add.addEventListener('click', () => addToCart(l, add));
+      let confirm = null;
+      if (opened === deleteKey) {
+        const yes = h('button', { type: 'button', class: 'btn small' }, t('sl_delete'));
+        yes.addEventListener('click', () => send('delete', { id: l.id }, yes, t('sl_deleting'), () => t('sl_deleted', { name: l.name })));
+        confirm = h('div', { class: 'confirm', 'data-open': '' },
+          h('p', null, t('sl_delete_confirm', { name: l.name, company: v.company || '' })),
+          h('div', { class: 'btns' }, yes, h('button', { type: 'button', class: 'btn secondary small', onclick: () => toggle(deleteKey, deleteKey) }, t('co_keep'))));
+      }
+      return h('li', { class: 'person' },
+        h('div', { class: 'prow' },
+          h('div', null, h('span', { class: 'pname' }, l.name), h('span', { class: 'sub' }, meta)),
+          h('div', { class: 'btns' }, add,
+            h('button', { type: 'button', class: 'btn secondary small', 'data-key': editKey, 'aria-label': t('sl_edit_named', { name: l.name }), onclick: () => toggle(editKey, editKey) }, t('sl_edit')),
+            h('button', { type: 'button', class: 'btn secondary small', 'data-key': deleteKey, 'aria-expanded': String(opened === deleteKey), 'aria-label': t('sl_delete_named', { name: l.name }), onclick: () => toggle(deleteKey, deleteKey) }, t('sl_delete')))),
+        confirm,
+        itemsOf(l));
+    }
+
+    function render(v) {
+      // only for approved buyers: nothing for anyone else
+      if (!v || v.approved !== true) return box.replaceChildren();
+      data = v;
+      const lists = (Array.isArray(v.lists) ? v.lists : []).filter((l) => l && typeof l.id === 'string' && l.name).slice(0, 100);
+      const max = typeof v.max_lists === 'number' ? v.max_lists : 50;
+      const canAdd = lists.length < max;
+      box.replaceChildren(h('div', { class: 'card' },
+        h('div', { class: 'prow' },
+          h('div', null,
+            h('h2', null, text(props, 'heading', t('sl_title'))),
+            v.company ? h('p', { class: 'muted' }, t('sl_shared', { company: v.company })) : null),
+          canAdd && opened !== 'new' ? h('button', { type: 'button', class: 'btn secondary', 'data-key': 'new', 'aria-expanded': 'false', onclick: () => toggle('new') }, t('sl_new')) : null),
+        status,
+        opened === 'new' ? listForm(null) : null,
+        lists.length
+          ? h('ul', { class: 'people' }, lists.map((l) => listRow(l, v)))
+          : opened === 'new' ? null : h('p', { class: 'muted' }, t('sl_none')),
+        canAdd ? null : h('p', { class: 'small muted' }, t('sl_full', { max }))));
+      showFlash();
+    }
+
+    if (isSample(context)) render(context.sample);
     else load();
     return stop;
   }
@@ -1878,6 +2211,7 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
       your_company: { mount: mountCompany },
       wholesale_quotes: { mount: mountQuotes },
       quick_order: { mount: mountQuickOrder },
+      saved_lists: { mount: mountLists },
       po_and_quote: { mount: mountPoQuote },
     },
   });
