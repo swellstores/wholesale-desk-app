@@ -223,7 +223,7 @@
           },
           "modal": {
             "title": "Decline this application",
-            "description": "The applicant gets an email saying the application wasn't approved, with your reason if you give one.",
+            "description": "The applicant gets an email saying the application wasn't approved, with your reason if you give one. With credit decision notices on, give your reasons: the email adds the Equal Credit Opportunity Act notice.",
             "submit_label": "Decline",
             "fields": [
               {

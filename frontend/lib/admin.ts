@@ -4,6 +4,7 @@ import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
 import { onlyGroupsOf } from "../../functions/lib/quick-order";
 import { newToken } from "../../functions/lib/members";
 import { checkVat, vatNumberOf } from "../../functions/lib/vat";
+import { DECLINE_REASONS_NEEDED, REASONS_NEEDED, adverseChange, decisionRecord, ecoaNotice } from "../../functions/lib/credit-decisions";
 import { fail } from "./swell";
 import {
   agingOf, baseAmount, daysLate, dueAfterShipping, ID, invoiceNumberOf, isNum, isObj, openTermsOrders, ORDER_FIELDS, owed, pathsOf, requireId,
@@ -70,6 +71,7 @@ export async function listApplications(backend: SwellBackendAPI, context: SwellR
     page,
     pages: Math.max(1, Math.ceil((isObj(list) ? Number(list.count) || 0 : 0) / PAGE)),
     counts: Object.fromEntries(["new", "approved", "declined"].map((s, i) => [s, isObj(counts[i]) ? Number((counts[i] as Obj).count) || 0 : 0])),
+    credit_notices: (await settingsOf(backend)).credit_notices,
   };
 }
 
@@ -96,14 +98,29 @@ export async function reviewApplications(backend: SwellBackendAPI, context: Swel
   const group = typeof body.group === "string" && body.group.trim() ? body.group.trim() : null;
   if (group && !GROUP_RE.test(group)) fail("Enter a customer group ID: letters, digits, dashes and underscores.");
   const reason = typeof body.reason === "string" ? body.reason.trim().slice(0, 1000) : "";
-  const list = resultsOf(await backend.get(p.applications, { where: { id: { $in: ids } }, fields: "id,status,company", limit: ids.length }));
+  // credit decision notices: declining needs reasons, the declined email adds the ECOA notice, and the decision is kept
+  const settings = action === "decline" ? await settingsOf(backend) : null;
+  const notices = settings?.credit_notices === true;
+  if (notices && !reason) fail(DECLINE_REASONS_NEEDED);
+  const list = resultsOf(await backend.get(p.applications, { where: { id: { $in: ids } }, fields: "id,status,company,email", limit: ids.length }));
   let done = 0;
   for (const a of list) {
     if (a.status !== "new") continue;
     const reviewed = { reviewed_by: user, date_reviewed: new Date().toISOString() };
     // approving sets the status: the app's application-events makes the company and emails the applicant
     if (action === "approve") await backend.put(`${p.applications}/${a.id}`, { status: "approved", ...(group ? { group } : {}), ...reviewed });
-    else await backend.put(`${p.applications}/${a.id}`, { status: "declined", ...(reason ? { decline_reason: reason } : {}), ...reviewed });
+    else {
+      await backend.put(`${p.applications}/${a.id}`, {
+        status: "declined", ...(reason ? { decline_reason: reason } : {}), ...reviewed,
+        ...(notices ? { credit_notice: ecoaNotice(settings!.credit_notice_agency) } : {}),
+      });
+      if (notices) {
+        await backend.post(p.creditDecisions, decisionRecord({
+          kind: "application_declined", application_id: String(a.id), business: String(a.company ?? ""), email: String(a.email ?? ""),
+          reasons: reason, user, agency: settings!.credit_notice_agency,
+        })).catch((error: unknown) => console.error(`Application ${a.id}: credit decision not kept`, error));
+      }
+    }
     done += 1;
   }
   return { done };
@@ -283,6 +300,8 @@ export async function getCompany(backend: SwellBackendAPI, context: SwellRequest
     })),
     quotes: resultsOf(quotes),
     defaults: { net_days: settings.default_net_days, terms_method: settings.terms_method },
+    // removing terms or lowering the limit needs reasons, sent to the business with the ECOA notice
+    credit_notices: settings.credit_notices,
     reps: reps.map((r) => ({ id: r.id, name: r.name, email: r.email })),
     // VAT numbers are asked for when the store has its own
     vat: { enabled: Boolean(settings.vat_number) },
@@ -340,7 +359,34 @@ export async function updateCompany(backend: SwellBackendAPI, context: SwellRequ
     };
   }
   if (!Object.keys(update).length) fail("Nothing to change.");
+  // credit decision notices: removing terms or lowering the limit needs reasons and a contact email for the notice
+  let decision: Obj | null = null;
+  if ("net_days" in update || "credit_limit" in update) {
+    const settings = await settingsOf(backend);
+    if (settings.credit_notices) {
+      const before = (await backend.get(`${p.companies}/${id}`, { fields: "id,name,contact_email,net_days,credit_limit" })) as Obj | null;
+      const kind = isObj(before) ? adverseChange(before!, update) : null;
+      if (kind) {
+        const reasons = typeof body.reason === "string" ? body.reason.trim().slice(0, 2000) : "";
+        if (!reasons) fail(REASONS_NEEDED);
+        const email = typeof before!.contact_email === "string" ? before!.contact_email : "";
+        if (!email) fail("This company has no contact email for the notice. Add one under Details first.");
+        decision = decisionRecord({
+          kind, company_id: id, business: String(before!.name ?? ""), email, reasons, before: before!, after: { ...before, ...update }, user, agency: settings.credit_notice_agency,
+        });
+      }
+    }
+  }
   const saved = (await backend.put(`${p.companies}/${id}`, { ...update, $user: user })) as Obj | null;
+  // the record's notice event emails the business (the Credit decision notice)
+  if (decision) {
+    try {
+      await backend.post(p.creditDecisions, decision);
+    } catch (error) {
+      console.error(`Company ${id}: credit decision not kept`, error);
+      fail("The terms changed, but the notice wasn't sent. Try again, or email the business your reasons yourself.", 502);
+    }
+  }
   // its buyers' accounts carry the VAT number too, for Swell's own invoices and checkout
   if ("vat_number" in update && isObj(saved) && Array.isArray(saved.member_ids)) {
     for (const member of saved.member_ids.map(String).filter((m: string) => ID.test(m))) await backend.put(`/accounts/${member}`, { vat_number: update.vat_number });

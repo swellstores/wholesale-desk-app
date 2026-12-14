@@ -71,6 +71,21 @@
       "hint": "In the first days of each month, each company with open invoices on terms gets an email with what it owes and a link to its statement: open invoices by age and payments received."
     },
     {
+      "id": "credit_notices",
+      "label": "Send credit decision notices (US)",
+      "type": "toggle",
+      "default": false,
+      "hint": "For US stores, as Regulation B asks of businesses that give credit: when you remove a company's payment terms, lower its credit limit or decline its application, you give your reasons and the business gets them by email with the Equal Credit Opportunity Act notice. Each decision is kept in the app."
+    },
+    {
+      "id": "credit_notice_agency",
+      "label": "Agency named in the notice",
+      "type": "long_text",
+      "default": "Federal Trade Commission\nConsumer Response Center\n600 Pennsylvania Avenue NW\nWashington, DC 20580",
+      "hint": "The federal agency that oversees your business under the Equal Credit Opportunity Act. For retailers and most businesses that aren't banks, it's the Federal Trade Commission.",
+      "conditions": { "credit_notices": true }
+    },
+    {
       "id": "po_required",
       "label": "PO number required for orders on terms",
       "type": "toggle",

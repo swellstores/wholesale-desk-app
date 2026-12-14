@@ -8,6 +8,7 @@ export const APPLICATIONS = `/apps/${APP_ID}/applications`;
 export const QUOTES = `/apps/${APP_ID}/quotes`;
 export const REMINDERS = `/apps/${APP_ID}/reminders`;
 export const STATEMENTS = `/apps/${APP_ID}/statements`;
+export const CREDIT_DECISIONS = `/apps/${APP_ID}/credit-decisions`;
 export const PRICE_LISTS = `/apps/${APP_ID}/price-lists`;
 export const COMPANIES = `/apps/${APP_ID}/companies`;
 export const INVITES = `/apps/${APP_ID}/invites`;

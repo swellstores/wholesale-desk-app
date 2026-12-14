@@ -1,9 +1,11 @@
 // Record actions Approve and Decline on an application (content/applications.json, shown while it's new). Approving
 // sets the status, which fires the application's `approved` event: application-events then makes the company and
-// its first buyer, and the Wholesale application approved email goes out. Approval gives prices only. Declining sends the declined email.
+// its first buyer, and the Wholesale application approved email goes out. Approval gives prices only. Declining sends the declined email;
+// with credit decision notices on, it needs reasons, the email adds the ECOA notice and the decision is kept.
+import { DECLINE_REASONS_NEEDED, decisionRecord, ecoaNotice } from './lib/credit-decisions';
 import { loadSettings } from './lib/settings';
-import { APPLICATIONS, isObj, isRecordId, multiLine, oneLine } from './lib/util';
-import { swellPut } from './lib/write';
+import { APPLICATIONS, CREDIT_DECISIONS, errorText, isObj, isRecordId, multiLine, oneLine } from './lib/util';
+import { swellPost, swellPut } from './lib/write';
 
 export const config: SwellConfig = {
   description: 'Approve or decline a wholesale application',
@@ -37,6 +39,15 @@ export default async function (req: SwellRequest) {
   }
 
   const reason = multiLine(req.data.decline_reason, 1000);
-  await swellPut(req.swell, `${APPLICATIONS}/${id}`, { status: 'declined', ...reviewed, ...(reason ? { decline_reason: reason } : {}) });
+  const { terms } = await loadSettings(req.swell);
+  if (terms.credit_notices && !reason) fail(DECLINE_REASONS_NEEDED);
+  const notice = terms.credit_notices ? { credit_notice: ecoaNotice(terms.credit_notice_agency) } : {};
+  await swellPut(req.swell, `${APPLICATIONS}/${id}`, { status: 'declined', ...reviewed, ...(reason ? { decline_reason: reason } : {}), ...notice });
+  if (terms.credit_notices) {
+    await swellPost(req.swell, CREDIT_DECISIONS, decisionRecord({
+      kind: 'application_declined', application_id: String(id), business: oneLine(application.company, 200), email: oneLine(application.email, 254),
+      reasons: reason, user: reviewed.reviewed_by, agency: terms.credit_notice_agency,
+    })).catch((err: unknown) => console.error(`wholesale: application ${id}: credit decision not kept: ${errorText(err)}`));
+  }
   return { message: `Declined ${company}. They'll get an email${reason ? ' with your reason' : ''}.` };
 }

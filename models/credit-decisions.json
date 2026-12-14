@@ -1,0 +1,89 @@
+{
+  "description": "Credit decisions the app keeps when credit decision notices are on: removed payment terms, lower credit limits and declined applications, with the reasons given and the notice sent.",
+  "label": "Credit decisions",
+  "fields": {
+    "kind": {
+      "type": "string",
+      "enum": [
+        "application_declined",
+        "terms_removed",
+        "limit_reduced"
+      ],
+      "required": true
+    },
+    "company_id": {
+      "type": "objectid"
+    },
+    "company": {
+      "type": "link",
+      "model": "companies",
+      "key": "company_id"
+    },
+    "application_id": {
+      "type": "objectid"
+    },
+    "business": {
+      "type": "string",
+      "description": "The business's name"
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "description": "Where the notice went"
+    },
+    "reasons": {
+      "type": "string",
+      "required": true
+    },
+    "net_days_before": {
+      "type": "int"
+    },
+    "net_days": {
+      "type": "int"
+    },
+    "credit_limit_before": {
+      "type": "currency"
+    },
+    "credit_limit": {
+      "type": "currency"
+    },
+    "notice": {
+      "type": "bool",
+      "description": "Whether the business was sent the notice"
+    },
+    "notice_text": {
+      "type": "string",
+      "description": "The Equal Credit Opportunity Act notice as sent"
+    },
+    "user": {
+      "type": "string",
+      "description": "Who decided"
+    }
+  },
+  "events": {
+    "types": [
+      {
+        "id": "created"
+      },
+      {
+        "id": "updated"
+      },
+      {
+        "id": "deleted"
+      },
+      {
+        "id": "notice",
+        "description": "A notice for removed terms or a lower credit limit is due",
+        "conditions": {
+          "notice": true,
+          "kind": {
+            "$in": [
+              "terms_removed",
+              "limit_reduced"
+            ]
+          }
+        }
+      }
+    ]
+  }
+}

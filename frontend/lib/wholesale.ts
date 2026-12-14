@@ -30,7 +30,7 @@ export function baseAmount(o: Obj, amount: number) {
   return o.currency && o.currency_base && o.currency !== o.currency_base ? round2(amount / rate) : round2(amount);
 }
 
-export interface Paths { companies: string; applications: string; quotes: string; priceLists: string; receipts: string; keys: string; invites: string; reps: string }
+export interface Paths { companies: string; applications: string; quotes: string; priceLists: string; receipts: string; keys: string; invites: string; reps: string; creditDecisions: string }
 export const pathsOf = (context: SwellRequestContext): Paths => ({
   companies: appPath(context, "companies"),
   applications: appPath(context, "applications"),
@@ -40,6 +40,7 @@ export const pathsOf = (context: SwellRequestContext): Paths => ({
   keys: appPath(context, "keys"),
   invites: appPath(context, "invites"),
   reps: appPath(context, "reps"),
+  creditDecisions: appPath(context, "credit-decisions"),
 });
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -58,6 +59,8 @@ export interface Settings {
   valid_days: number;
   vat_number: string; // the store's own VAT number, or ""
   reverse_charge: boolean;
+  credit_notices: boolean;
+  credit_notice_agency: string;
 }
 export async function settingsOf(backend: SwellBackendAPI): Promise<Settings> {
   const values: Obj = ((await backend.settings().catch((error: unknown) => {
@@ -83,6 +86,8 @@ export async function settingsOf(backend: SwellBackendAPI): Promise<Settings> {
     valid_days: int(q.valid_days, 30, 1),
     vat_number: vatNumberOf(v.vat_number)?.full ?? "",
     reverse_charge: v.reverse_charge === true,
+    credit_notices: t.credit_notices === true,
+    credit_notice_agency: typeof t.credit_notice_agency === "string" ? t.credit_notice_agency.trim().slice(0, 500) : "",
   };
 }
 

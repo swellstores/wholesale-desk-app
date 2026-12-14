@@ -114,6 +114,10 @@
     "date_reviewed": {
       "type": "date"
     },
+    "credit_notice": {
+      "type": "string",
+      "description": "The Equal Credit Opportunity Act notice the declined email gave, when credit decision notices are on"
+    },
     "decline_reason": {
       "type": "string"
     },

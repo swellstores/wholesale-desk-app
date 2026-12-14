@@ -15,6 +15,7 @@ interface Detail {
   defaults: { net_days: number; terms_method: string | null };
   reps: { id: string; name: string; email: string }[];
   vat: { enabled: boolean };
+  credit_notices?: boolean; // removing terms or lowering the limit needs reasons, sent with the ECOA notice
 }
 
 // Ship-to locations the company's admins keep on the storefront; each buyer's address book has a copy
@@ -29,6 +30,7 @@ export default function CompanyPage({ id }: { id?: string }) {
   const { data, error, reload, replace } = useApi<Detail>(id ? `/companies/${id}` : null);
   const notice = useNotice();
   const [termsOpen, setTermsOpen] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [paying, setPaying] = useState(false);
   const ready = Boolean(data?.invoices.length);
   // "Record payment" on the invoices page lands here with #pay
@@ -143,7 +145,7 @@ export default function CompanyPage({ id }: { id?: string }) {
                 </SwellButton>
               ) : null}
               {t.netDays ? (
-                <SwellButton size="small" variant="destructive" appearance="plain" onClick={() => save({ net_days: null }, "Terms removed.")}>
+                <SwellButton size="small" variant="destructive" appearance="plain" onClick={() => (data.credit_notices ? setRemoving(true) : save({ net_days: null }, "Terms removed."))}>
                   Remove terms
                 </SwellButton>
               ) : null}
@@ -247,20 +249,33 @@ export default function CompanyPage({ id }: { id?: string }) {
         </div>
       </div>
 
-      <TermsDialog open={termsOpen} onClose={() => setTermsOpen(false)} data={data} onSave={(body) => save(body, "Terms saved. The company's contact gets an email the first time terms are given.").then((ok) => ok && setTermsOpen(false))} />
+      <TermsDialog
+        open={termsOpen}
+        onClose={() => setTermsOpen(false)}
+        data={data}
+        onSave={(body) => save(body, body.reason ? "Terms saved. The business gets your reasons by email." : "Terms saved. The company's contact gets an email the first time terms are given.").then((ok) => ok && setTermsOpen(false))}
+      />
+      <RemoveTermsDialog open={removing} onClose={() => setRemoving(false)} data={data} onRemove={(reason) => save({ net_days: null, reason }, "Terms removed. The business gets your reasons by email.").then((ok) => ok && setRemoving(false))} />
       <PaymentDialog open={paying} onClose={() => setPaying(false)} invoices={data.invoices} onDone={() => { setPaying(false); reload(); }} />
     </Shell>
   );
 }
 
+// The notice a lower limit or removed terms sends, when credit decision notices are on
+const noticeHint = (data: Detail) => `Sent to ${data.company.contact_email || "the company's contact email"} with the Equal Credit Opportunity Act notice. The decision is kept.`;
+
 function TermsDialog({ open, onClose, data, onSave }: { open: boolean; onClose: () => void; data: Detail; onSave: (body: Record<string, unknown>) => void }) {
   const [days, setDays] = useState("");
   const [limit, setLimit] = useState("");
+  const [reason, setReason] = useState("");
   useEffect(() => {
     if (!open) return;
     setDays(String(data.terms.netDays || data.defaults.net_days));
     setLimit(data.terms.limit === null ? "" : String(data.terms.limit));
+    setReason("");
   }, [open, data]);
+  // a lower limit on existing terms is a credit decision: reasons go to the business
+  const lowering = Boolean(data.credit_notices && data.terms.netDays && data.terms.limit !== null && limit !== "" && Number(limit) < data.terms.limit);
   return (
     <Dialog open={open} title="Payment terms" onClose={onClose}>
       <p>Each order on terms is due this many days after it's placed. Checkout refuses terms orders over the credit limit.</p>
@@ -268,9 +283,33 @@ function TermsDialog({ open, onClose, data, onSave }: { open: boolean; onClose: 
         <TextField type="number" label="Net days" min="1" max="365" inputmode="numeric" value={days} onChange={setDays} />
         <TextField type="number" label="Credit limit" hint="Required. 0 means no credit." min="0" step="0.01" inputmode="decimal" value={limit} onChange={setLimit} />
       </div>
+      {lowering ? <TextArea label="Reasons for the lower limit" hint={noticeHint(data)} value={reason} onChange={setReason} /> : null}
       <div className="row">
-        <SwellButton size="small" disabled={!days || limit === ""} onClick={() => onSave({ net_days: Number(days), credit_limit: Number(limit) })}>
-          Save terms
+        <SwellButton size="small" disabled={!days || limit === "" || (lowering && !reason.trim())} onClick={() => onSave({ net_days: Number(days), credit_limit: Number(limit), ...(lowering ? { reason } : {}) })}>
+          {lowering ? "Save and send notice" : "Save terms"}
+        </SwellButton>
+        <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
+          Cancel
+        </SwellButton>
+      </div>
+    </Dialog>
+  );
+}
+
+function RemoveTermsDialog({ open, onClose, data, onRemove }: { open: boolean; onClose: () => void; data: Detail; onRemove: (reason: string) => void }) {
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    if (open) setReason("");
+  }, [open]);
+  return (
+    <Dialog open={open} title="Remove payment terms" onClose={onClose}>
+      <p>New orders from {data.company.name} are paid at checkout. Invoices already open on terms stay due on their due dates.</p>
+      <div className="fields">
+        <TextArea label="Reasons" hint={noticeHint(data)} value={reason} onChange={setReason} />
+      </div>
+      <div className="row">
+        <SwellButton size="small" variant="destructive" disabled={!reason.trim()} onClick={() => onRemove(reason)}>
+          Remove terms and send notice
         </SwellButton>
         <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
           Cancel

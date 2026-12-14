@@ -26,6 +26,8 @@ export interface TermsSettings {
   due_soon_days: number;
   po_required: boolean;
   statements: boolean; // monthly statement emails
+  credit_notices: boolean; // credit decision notices (lib/credit-decisions)
+  credit_notice_agency: string;
   how_to_pay: string;
   invoice_prefix: string;
   remit_to: string;
@@ -90,6 +92,8 @@ export function readSettings(raw: unknown): AppSettings {
       due_soon_days: int(t.due_soon_days, 5, 0),
       po_required: t.po_required === true,
       statements: t.statements === true,
+      credit_notices: t.credit_notices === true,
+      credit_notice_agency: longText(t.credit_notice_agency, 500),
       how_to_pay: longText(t.how_to_pay, 2000),
       invoice_prefix: text(t.invoice_prefix).slice(0, 20) || (t.invoice_prefix === '' ? '' : 'INV-'),
       remit_to: longText(t.remit_to, 1000),

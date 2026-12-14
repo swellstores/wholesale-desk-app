@@ -19,6 +19,9 @@
                 <p style="margin:0 0 16px;font-size:15px;line-height:24px;white-space:pre-line;">{{ decline_reason | escape }}</p>
                 {%- endif %}
                 <p style="margin:0 0 16px;font-size:15px;line-height:24px;">You're still welcome to shop at <a href="{{ store.url }}" style="color:#1f2933;">{{ store.name | escape }}</a>.</p>
+                {%- if credit_notice %}
+                <p style="margin:0 0 16px;font-size:13px;line-height:20px;color:#616e7c;white-space:pre-line;">{{ credit_notice | escape }}</p>
+                {%- endif %}
                 {%- if store.support_email %}
                 <p style="margin:0;font-size:13px;line-height:20px;color:#616e7c;">Questions? Email <a href="mailto:{{ store.support_email }}" style="color:#616e7c;">{{ store.support_email }}</a>.</p>
                 {%- endif %}

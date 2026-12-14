@@ -1,7 +1,7 @@
 {
   "collection": "applications",
   "label": "Wholesale application declined",
-  "description": "Tells the applicant their wholesale application wasn't approved, with the store's reason when given.",
+  "description": "Tells the applicant their wholesale application wasn't approved, with the store's reason when given (and the Equal Credit Opportunity Act notice when credit decision notices are on).",
   "method": "email",
   "contact": "email",
   "event": "declined",

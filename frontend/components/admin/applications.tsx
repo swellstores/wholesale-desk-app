@@ -9,7 +9,7 @@ interface Application {
   id: string; company: string; first_name: string; last_name: string; email: string; business_type?: string;
   city?: string; country?: string; status: "new" | "approved" | "declined"; date_created: string; permit?: string; company_id?: string;
 }
-interface List { results: Application[]; count: number; page: number; pages: number; counts: Record<string, number> }
+interface List { results: Application[]; count: number; page: number; pages: number; counts: Record<string, number>; credit_notices?: boolean }
 interface Detail { application: Record<string, any>; account: Record<string, any> | null; orders: Record<string, any>[] }
 
 const STATUS = { new: { label: "New", type: "warning" as const }, approved: { label: "Approved", type: "success" as const }, declined: { label: "Declined", type: undefined } };
@@ -191,12 +191,17 @@ export default function ApplicationsPage() {
       <ApplicationDialog id={open} onClose={() => setOpen(null)} onApprove={(id, group) => review([id], "approve", group ? { group } : {}).then(() => setOpen(null))} onDecline={(id) => setDecline([id])} />
 
       <Dialog open={decline !== null} title={decline && decline.length > 1 ? `Decline ${decline.length} applications` : "Decline application"} onClose={() => setDecline(null)}>
-        <p className="muted">The applicant gets an email saying the application wasn't approved, with your reason if you give one.</p>
-        <TextArea label="Reason (optional)" value={reason} onChange={setReason} />
+        {data?.credit_notices ? (
+          <p className="muted">The applicant gets an email saying the application wasn't approved, with your reasons and the Equal Credit Opportunity Act notice. The decision is kept.</p>
+        ) : (
+          <p className="muted">The applicant gets an email saying the application wasn't approved, with your reason if you give one.</p>
+        )}
+        <TextArea label={data?.credit_notices ? "Reasons" : "Reason (optional)"} value={reason} onChange={setReason} />
         <div className="row">
           <SwellButton
             size="small"
             variant="destructive"
+            disabled={Boolean(data?.credit_notices) && !reason.trim()}
             onClick={async () => {
               const ids = decline ?? [];
               setDecline(null);
