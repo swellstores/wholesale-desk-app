@@ -1,14 +1,15 @@
 // Every day at 06:00 UTC: expire quotes past their expiry date, create payment-terms reminders and hold notices (the
-// Terms reminder notification emails them), refresh companies' credit_used snapshots, and delete declined
-// applications past the retention setting. Within an 8 s budget of the 10 s timeout; a step that runs out of time
+// Terms reminder notification emails them), refresh companies' credit_used snapshots, create monthly statements in the
+// first days of a month (when they're on), and delete declined applications past the retention setting. Within an 8 s budget of the 10 s timeout; a step that runs out of time
 // carries on the next day.
-import { budgetOf, deleteDeclined, expireQuotes, refreshCreditUsed, sendReminders } from './lib/daily';
-import { invoiceKey, invoiceToken, invoiceUrl } from './lib/invoice-links';
+import { budgetOf, deleteDeclined, expireQuotes, refreshCreditUsed, sendReminders, sendStatements } from './lib/daily';
+import { invoiceKey, invoiceToken, invoiceUrl, statementToken, statementUrl } from './lib/invoice-links';
+import { storeLocaleOf } from './lib/money';
 import { loadSettings, readSettings } from './lib/settings';
 import { errorText } from './lib/util';
 
 export const config: SwellConfig = {
-  description: 'Daily: expire quotes, payment terms reminders, credit used, delete old declined applications',
+  description: 'Daily: expire quotes, payment terms reminders, credit used, monthly statements, delete old declined applications',
   cron: {
     schedule: '0 6 * * *',
   },
@@ -35,14 +36,27 @@ export default async function (req: SwellRequest) {
   };
 
   let key: string | null | undefined;
-  const link = async (orderId: string) => {
+  const keyOf = async () => {
     if (key === undefined) key = await invoiceKey(req.swell).catch(() => null);
-    return key ? invoiceUrl(req.store?.url, orderId, await invoiceToken(key, orderId, now)) : null;
+    return key;
+  };
+  const link = async (orderId: string) => {
+    const k = await keyOf();
+    return k ? invoiceUrl(req.store?.url, orderId, await invoiceToken(k, orderId, now)) : null;
+  };
+  const statementLink = async (companyId: string) => {
+    const k = await keyOf();
+    return k ? statementUrl(req.store?.url, companyId, await statementToken(k, companyId, now)) : null;
   };
 
   const expired = await step('expiring quotes', () => expireQuotes(req.swell, budget, now));
   const reminders = await step('reminders', () => sendReminders(req.swell, { appValues: (v) => req.appValues(v), budget, now, terms: settings.terms, invoiceUrl: link }));
   const credit = await step('credit used', () => refreshCreditUsed(req.swell, budget));
+  const statements = await step('statements', async () => {
+    if (!settings.terms.statements) return 0;
+    const store = await req.swell.get('/settings/store').catch(() => null);
+    return sendStatements(req.swell, { budget, now, terms: settings.terms, currency: storeLocaleOf(store).currency, statementUrl: statementLink });
+  });
   const deleted = await step('declined applications', () => deleteDeclined(req.swell, budget, now, settings.approval.delete_declined_months));
-  console.log(`wholesale: daily: quotes expired ${expired}; reminders ${reminders}; credit snapshots ${credit ?? 'not finished (time budget)'}; declined applications deleted ${deleted}`);
+  console.log(`wholesale: daily: quotes expired ${expired}; reminders ${reminders}; credit snapshots ${credit ?? 'not finished (time budget)'}; statements ${statements}; declined applications deleted ${deleted}`);
 }

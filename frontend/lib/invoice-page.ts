@@ -6,6 +6,45 @@ import type { Obj } from "./wholesale";
 const esc = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+// The invoice and statement pages' styles
+export const PAGE_CSS = `*{box-sizing:border-box}
+body{margin:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#14161f;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
+.invoice{max-width:820px;margin:32px auto;padding:40px;background:#fff;border:1px solid #e4e6eb;border-radius:12px;display:grid;gap:28px}
+.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between}
+.store{font-size:14px;font-weight:600;color:#5b6272}
+.store-vat{font-size:12px;color:#5b6272}
+h1{margin:2px 0 0;font-size:26px;line-height:1.2;letter-spacing:-.01em}
+.actions button{font:inherit;font-weight:600;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid #14161f;background:#14161f;color:#fff;cursor:pointer}
+.actions button:hover{background:#2b2f3d}
+.actions button:focus-visible{outline:2px solid #3b63f6;outline-offset:2px}
+.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px 24px;align-items:center;padding:18px 20px;border:1px solid #e4e6eb;border-radius:10px;background:#f8f9fb}
+.summary .big{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.3}
+.summary .state{justify-self:end;text-align:right}
+.pill{display:inline-block;padding:3px 12px;border:1px solid #c5c9d3;border-radius:999px;font-size:13px;font-weight:600;background:#fff}
+.late .pill{border-color:#c8281e;color:#a51d15}.paid .pill{border-color:#1b7f4b;color:#14633a}
+.state small{display:block;margin-top:4px;font-size:12px;color:#5b6272}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px}
+.label{margin-bottom:2px;color:#5b6272;font-size:12px;font-weight:600}
+.pre{white-space:pre-line}
+table{width:100%;border-collapse:collapse}
+.lines th{padding:8px 0;border-bottom:1px solid #14161f;text-align:left;font-size:12px;font-weight:600;color:#5b6272}
+.lines td{padding:12px 0;border-bottom:1px solid #e4e6eb;vertical-align:top}
+.lines td small{display:block;font-size:12px;color:#5b6272}
+.lines th+th,.lines td+td{padding-left:16px}
+.num{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
+.totals{width:min(320px,100%);margin-left:auto}
+.totals th{padding:4px 0;text-align:left;font-weight:400;color:#5b6272}
+.totals td{padding:4px 0}
+.totals .strong th,.totals .strong td{font-weight:650;color:#14161f}
+.totals tr.due th,.totals tr.due td{padding-top:10px;border-top:1px solid #14161f;font-size:16px;font-weight:650;color:#14161f}
+.pay{padding-top:24px;border-top:1px solid #e4e6eb}
+.note{margin:0;color:#5b6272;font-size:12px}
+.vat{margin:0;font-size:13px}
+@media (max-width:600px){.invoice{margin:0;padding:24px 16px;border:0;border-radius:0}.totals{width:100%}.summary .state{justify-self:start;text-align:left}h1{font-size:22px}}
+@page{margin:16mm}
+@media print{body{background:#fff}.invoice{max-width:none;margin:0;padding:0;border:0}.actions{display:none}.summary{background:none}tr{break-inside:avoid}}
+`;
+
 export interface InvoiceView {
   store: { name: string; remit_to: string; how_to_pay: string; vat_number: string };
   invoice_number: string;
@@ -49,43 +88,7 @@ export function invoiceHtml(v: InvoiceView): string {
 <meta name="robots" content="noindex"><meta name="color-scheme" content="light">
 <title>Invoice ${esc(v.invoice_number)} – ${esc(v.store.name)}</title>
 <style>
-*{box-sizing:border-box}
-body{margin:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#14161f;font-size:14px;line-height:1.5;-webkit-font-smoothing:antialiased}
-.invoice{max-width:820px;margin:32px auto;padding:40px;background:#fff;border:1px solid #e4e6eb;border-radius:12px;display:grid;gap:28px}
-.top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between}
-.store{font-size:14px;font-weight:600;color:#5b6272}
-.store-vat{font-size:12px;color:#5b6272}
-h1{margin:2px 0 0;font-size:26px;line-height:1.2;letter-spacing:-.01em}
-.actions button{font:inherit;font-weight:600;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid #14161f;background:#14161f;color:#fff;cursor:pointer}
-.actions button:hover{background:#2b2f3d}
-.actions button:focus-visible{outline:2px solid #3b63f6;outline-offset:2px}
-.summary{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px 24px;align-items:center;padding:18px 20px;border:1px solid #e4e6eb;border-radius:10px;background:#f8f9fb}
-.summary .big{font-size:20px;font-weight:650;font-variant-numeric:tabular-nums;line-height:1.3}
-.summary .state{justify-self:end;text-align:right}
-.pill{display:inline-block;padding:3px 12px;border:1px solid #c5c9d3;border-radius:999px;font-size:13px;font-weight:600;background:#fff}
-.late .pill{border-color:#c8281e;color:#a51d15}.paid .pill{border-color:#1b7f4b;color:#14633a}
-.state small{display:block;margin-top:4px;font-size:12px;color:#5b6272}
-.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 24px}
-.label{margin-bottom:2px;color:#5b6272;font-size:12px;font-weight:600}
-.pre{white-space:pre-line}
-table{width:100%;border-collapse:collapse}
-.lines th{padding:8px 0;border-bottom:1px solid #14161f;text-align:left;font-size:12px;font-weight:600;color:#5b6272}
-.lines td{padding:12px 0;border-bottom:1px solid #e4e6eb;vertical-align:top}
-.lines td small{display:block;font-size:12px;color:#5b6272}
-.lines th+th,.lines td+td{padding-left:16px}
-.num{text-align:right!important;font-variant-numeric:tabular-nums;white-space:nowrap}
-.totals{width:min(320px,100%);margin-left:auto}
-.totals th{padding:4px 0;text-align:left;font-weight:400;color:#5b6272}
-.totals td{padding:4px 0}
-.totals .strong th,.totals .strong td{font-weight:650;color:#14161f}
-.totals tr.due th,.totals tr.due td{padding-top:10px;border-top:1px solid #14161f;font-size:16px;font-weight:650;color:#14161f}
-.pay{padding-top:24px;border-top:1px solid #e4e6eb}
-.note{margin:0;color:#5b6272;font-size:12px}
-.vat{margin:0;font-size:13px}
-@media (max-width:600px){.invoice{margin:0;padding:24px 16px;border:0;border-radius:0}.totals{width:100%}.summary .state{justify-self:start;text-align:left}h1{font-size:22px}}
-@page{margin:16mm}
-@media print{body{background:#fff}.invoice{max-width:none;margin:0;padding:0;border:0}.actions{display:none}.summary{background:none}tr{break-inside:avoid}}
-</style></head><body>
+${PAGE_CSS}</style></head><body>
 <main class="invoice">
   <div class="top">
     <div><div class="store">${esc(v.store.name)}</div>${v.store.vat_number ? `<div class="store-vat">VAT number ${esc(v.store.vat_number)}</div>` : ""}<h1>Invoice ${esc(v.invoice_number)}</h1></div>

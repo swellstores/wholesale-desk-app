@@ -25,6 +25,7 @@ export interface TermsSettings {
   overdue_hold_days: number | null; // null: no overdue hold
   due_soon_days: number;
   po_required: boolean;
+  statements: boolean; // monthly statement emails
   how_to_pay: string;
   invoice_prefix: string;
   remit_to: string;
@@ -88,6 +89,7 @@ export function readSettings(raw: unknown): AppSettings {
       overdue_hold_days: t.overdue_hold === false ? null : int(t.overdue_hold_days, 15, 0),
       due_soon_days: int(t.due_soon_days, 5, 0),
       po_required: t.po_required === true,
+      statements: t.statements === true,
       how_to_pay: longText(t.how_to_pay, 2000),
       invoice_prefix: text(t.invoice_prefix).slice(0, 20) || (t.invoice_prefix === '' ? '' : 'INV-'),
       remit_to: longText(t.remit_to, 1000),

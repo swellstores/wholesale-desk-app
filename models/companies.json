@@ -94,6 +94,10 @@
       "type": "bool",
       "description": "The store paused this company's payment terms"
     },
+    "statement_period": {
+      "type": "string",
+      "description": "The month (YYYY-MM) of the last monthly statement sent"
+    },
     "reminders_paused": {
       "type": "bool",
       "description": "No payment reminders (for example, while an invoice is disputed)"

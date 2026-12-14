@@ -155,21 +155,26 @@ export async function invoiceKey(backend: SwellBackendAPI, paths: Paths): Promis
   return found && typeof found.value === "string" && found.value.length >= 32 ? found.value : null;
 }
 
-export async function verifyInvoiceToken(key: string, orderId: string, token: unknown, now = Date.now()): Promise<boolean> {
+export const verifyInvoiceToken = (key: string, orderId: string, token: unknown, now = Date.now()) => verifySignedToken(key, `invoice:${orderId}`, token, now);
+export const verifyStatementToken = (key: string, companyId: string, token: unknown, now = Date.now()) => verifySignedToken(key, `statement:${companyId}`, token, now);
+
+async function verifySignedToken(key: string, subject: string, token: unknown, now: number): Promise<boolean> {
   if (typeof token !== "string") return false;
   const m = /^(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(token);
   if (!m || Number(m[1]) * 1000 < now) return false;
-  const want = await hmac(key, `invoice:${orderId}:${m[1]}`);
+  const want = await hmac(key, `${subject}:${m[1]}`);
   const got = m[2]!;
   let diff = want.length ^ got.length;
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ got.charCodeAt(i % got.length);
   return diff === 0;
 }
 
-export async function invoiceToken(key: string, orderId: string, now = Date.now()): Promise<string> {
+async function signedToken(key: string, subject: string, now: number): Promise<string> {
   const exp = Math.floor(now / 1000) + 180 * 86400;
-  return `${exp}.${await hmac(key, `invoice:${orderId}:${exp}`)}`;
+  return `${exp}.${await hmac(key, `${subject}:${exp}`)}`;
 }
+export const invoiceToken = (key: string, orderId: string, now = Date.now()) => signedToken(key, `invoice:${orderId}`, now);
+export const statementToken = (key: string, companyId: string, now = Date.now()) => signedToken(key, `statement:${companyId}`, now);
 
 // ---------------------------------------------------------------------------------------------------------------
 // Recording payments

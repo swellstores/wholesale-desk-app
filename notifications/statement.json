@@ -1,0 +1,23 @@
+{
+  "collection": "statements",
+  "label": "Monthly statement",
+  "description": "A company's monthly statement on terms: what it owes, what's overdue and a link to the printable statement. Created by the app when Email monthly statements is on.",
+  "method": "email",
+  "contact": "email",
+  "event": "created",
+  "subject": "Your statement from {{ store.name }}",
+  "sample": {
+    "id": "6735c0a1e1b2c3d4e5f60d01",
+    "company_id": "6735c0a1e1b2c3d4e5f60c01",
+    "company_name": "Harbor Street Café",
+    "email": "maya@harborstreetcafe.com",
+    "period": "2026-12",
+    "total": 4240,
+    "overdue": 420,
+    "currency": "USD",
+    "open_count": 3,
+    "received": 1820,
+    "statement_url": "https://wholesale-desk.example/statement/6735c0a1e1b2c3d4e5f60c01?t=sample",
+    "how_to_pay": "ACH to Harbor Roasters, routing 000000000, account 000000000.\nOr mail a check to 12 Dock St, Portland OR."
+  }
+}

@@ -1,4 +1,4 @@
-// Signed links to an order's printable invoice, for emails and the account page. The invoice page (the app's
+// Signed links to an order's printable invoice and a company's statement, for emails and the account page. The invoice page (the app's
 // frontend, through the storefront's app proxy) opens for a signed-in buyer of the order's company, or for anyone
 // holding a link whose signature matches. A link names the order and an expiry, signed with HMAC-SHA256 under this
 // store's own key (a private app record, made on first use), so a link from one store or order opens nothing else.
@@ -27,17 +27,23 @@ async function hmac(key: string, text: string): Promise<string> {
   return b64url(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text)));
 }
 
-// The token for an order's invoice: "<expiry in seconds>.<signature>"
-export async function invoiceToken(key: string, orderId: string, now = Date.now()): Promise<string> {
+// A link's token for a subject ("invoice:<order>", "statement:<company>"): "<expiry in seconds>.<signature>"
+async function signedToken(key: string, subject: string, now: number): Promise<string> {
   const exp = Math.floor(now / 1000) + LINK_DAYS * 86400;
-  return `${exp}.${await hmac(key, `invoice:${orderId}:${exp}`)}`;
+  return `${exp}.${await hmac(key, `${subject}:${exp}`)}`;
 }
 
-export async function verifyInvoiceToken(key: string, orderId: string, token: unknown, now = Date.now()): Promise<boolean> {
+export const invoiceToken = (key: string, orderId: string, now = Date.now()): Promise<string> => signedToken(key, `invoice:${orderId}`, now);
+export const statementToken = (key: string, companyId: string, now = Date.now()): Promise<string> => signedToken(key, `statement:${companyId}`, now);
+
+export const verifyInvoiceToken = (key: string, orderId: string, token: unknown, now = Date.now()): Promise<boolean> =>
+  verifySignedToken(key, `invoice:${orderId}`, token, now);
+
+async function verifySignedToken(key: string, subject: string, token: unknown, now: number): Promise<boolean> {
   if (typeof token !== 'string') return false;
   const m = /^(\d{1,12})\.([A-Za-z0-9_-]{43})$/.exec(token);
   if (!m || Number(m[1]) * 1000 < now) return false;
-  const want = await hmac(key, `invoice:${orderId}:${m[1]}`);
+  const want = await hmac(key, `${subject}:${m[1]}`);
   // constant-time comparison
   let diff = want.length ^ (m[2] as string).length;
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (m[2] as string).charCodeAt(i % (m[2] as string).length);
@@ -51,4 +57,13 @@ export const invoicePath = (orderId: string, token: string): string =>
 export function invoiceUrl(storeUrl: string | undefined, orderId: string, token: string): string | null {
   if (!storeUrl || !/^https?:\/\//.test(storeUrl)) return null;
   return `${storeUrl.replace(/\/+$/, '')}${invoicePath(orderId, token)}`;
+}
+
+// A company's statement page (frontend/app/app-api/storefront/statement), on the storefront
+export const statementPath = (companyId: string, token: string): string =>
+  `/.swell/apps/${APP_ID}/statement/${companyId}?t=${encodeURIComponent(token)}`;
+
+export function statementUrl(storeUrl: string | undefined, companyId: string, token: string): string | null {
+  if (!storeUrl || !/^https?:\/\//.test(storeUrl)) return null;
+  return `${storeUrl.replace(/\/+$/, '')}${statementPath(companyId, token)}`;
 }

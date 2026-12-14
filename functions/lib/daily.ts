@@ -1,9 +1,10 @@
-// The daily job's steps: expire quotes, payment-terms reminders, credit-used snapshots. Each pages through its
+// The daily job's steps: expire quotes, payment-terms reminders, credit-used snapshots, monthly statements. Each pages through its
 // records (100 at a time, by id) and stops when the time budget runs out; the next day carries on.
 import { OPEN_TERMS, OPEN_TERMS_FIELDS, wholesaleOf } from './companies';
 import type { TermsSettings } from './settings';
 import { baseAmount, owed } from './money';
-import { APP_ID, APPLICATIONS, COMPANIES, DAY_MS, QUOTES, REMINDERS, errorText, isNum, isRecordId, mapLimit, resultsOf, round2, type Obj } from './util';
+import { statementOf } from './statements';
+import { APP_ID, APPLICATIONS, COMPANIES, DAY_MS, QUOTES, REMINDERS, STATEMENTS, errorText, isNum, isRecordId, mapLimit, resultsOf, round2, type Obj } from './util';
 import { notifyRep } from './reps';
 import { functionsApi, swellPost, swellPut } from './write';
 
@@ -207,4 +208,65 @@ export async function deleteDeclined(swell: SwellAPI, budget: Budget, now: numbe
     });
   });
   return deleted;
+}
+
+// 5. Monthly statements, when they're on: in the first STATEMENT_DAYS days of a month, each company with open invoices
+// on terms and a contact email that hasn't had this month's statement gets one. A statements record (the Monthly
+// statement notification emails it), then the company is marked with the month, so a failed mark sends it again the
+// next day rather than never.
+export const STATEMENT_DAYS = 7;
+
+export interface StatementCtx {
+  budget: Budget;
+  now: number;
+  terms: TermsSettings;
+  currency: string; // the store's base currency: statements are in it
+  // a signed link to a company's statement, or null
+  statementUrl: (companyId: string) => Promise<string | null>;
+}
+
+export async function sendStatements(swell: SwellAPI, ctx: StatementCtx): Promise<number> {
+  const { budget, now, terms } = ctx;
+  if (!terms.statements || new Date(now).getUTCDate() > STATEMENT_DAYS) return 0;
+  const period = new Date(now).toISOString().slice(0, 7);
+  const ids = new Set<string>();
+  await eachPage(swell, '/orders', { where: OPEN_TERMS, fields: 'id,$app' }, budget, async (page) => {
+    for (const o of page) {
+      const id = wholesaleOf(o).company_id;
+      if (isRecordId(id)) ids.add(String(id));
+    }
+  });
+  const all = [...ids];
+  let sent = 0;
+  for (let i = 0; i < all.length && budget.left() > 0; i += PAGE) {
+    const chunk = all.slice(i, i + PAGE);
+    const due = resultsOf(await swell.get(COMPANIES, { where: { id: { $in: chunk }, statement_period: { $ne: period } }, fields: 'id,name,contact_email', limit: chunk.length }));
+    await mapLimit(due, CONCURRENCY, async (company) => {
+      const email = typeof company.contact_email === 'string' ? company.contact_email : '';
+      if (!email || budget.left() <= 0) return;
+      try {
+        const statement = await statementOf(swell, String(company.id), terms.invoice_prefix, now);
+        if (statement.total <= 0) return;
+        const link = await ctx.statementUrl(String(company.id));
+        await swellPost(swell, STATEMENTS, {
+          company_id: String(company.id),
+          ...(typeof company.name === 'string' ? { company_name: company.name } : {}),
+          email,
+          period,
+          total: statement.total,
+          overdue: statement.overdue,
+          currency: ctx.currency,
+          open_count: statement.open.length,
+          received: statement.received,
+          ...(link ? { statement_url: link } : {}),
+          ...(terms.how_to_pay ? { how_to_pay: terms.how_to_pay } : {}),
+        });
+        await swellPut(swell, `${COMPANIES}/${company.id}`, { statement_period: period });
+        sent += 1;
+      } catch (err) {
+        console.error(`wholesale: daily: statement for company ${company.id} failed: ${errorText(err)}`);
+      }
+    });
+  }
+  return sent;
 }

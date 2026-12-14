@@ -64,6 +64,13 @@
       "min": 0
     },
     {
+      "id": "statements",
+      "label": "Email monthly statements",
+      "type": "toggle",
+      "default": false,
+      "hint": "In the first days of each month, each company with open invoices on terms gets an email with what it owes and a link to its statement: open invoices by age and payments received."
+    },
+    {
       "id": "po_required",
       "label": "PO number required for orders on terms",
       "type": "toggle",

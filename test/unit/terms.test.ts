@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { termsData } from '../../functions/lib/companies';
-import { invoiceToken, verifyInvoiceToken, invoiceUrl } from '../../functions/lib/invoice-links';
+import { invoiceToken, verifyInvoiceToken, invoiceUrl, statementToken, statementUrl } from '../../functions/lib/invoice-links';
+import { verifyStatementToken, verifyInvoiceToken as verifyInvoiceTokenFrontend } from '../../frontend/lib/wholesale';
 import { baseAmount, formatMoney, money, owed, storeLocaleOf } from '../../functions/lib/money';
 import { readSettings } from '../../functions/lib/settings';
 import { post as terms, config } from '../../functions/storefront-terms';
@@ -124,6 +125,17 @@ describe('invoice links', () => {
     expect(await verifyInvoiceToken('k'.repeat(43), 'order1', 'nonsense', NOW)).toBe(false);
     expect(invoiceUrl('https://shop.example/', 'order1', 't 1')).toBe('https://shop.example/.swell/apps/wholesale_desk/invoice/order1?t=t%201');
     expect(invoiceUrl('', 'order1', 't')).toBeNull();
+  });
+
+  it('statement links sign a company; the page checks them, and an invoice link never opens a statement', async () => {
+    const key = 'k'.repeat(43);
+    const token = await statementToken(key, 'company1', NOW);
+    expect(await verifyStatementToken(key, 'company1', token, NOW)).toBe(true);
+    expect(await verifyStatementToken(key, 'company2', token, NOW)).toBe(false);
+    expect(await verifyStatementToken(key, 'company1', await invoiceToken(key, 'company1', NOW), NOW)).toBe(false);
+    expect(await verifyInvoiceTokenFrontend(key, 'company1', token, NOW)).toBe(false);
+    expect(await verifyInvoiceTokenFrontend(key, 'order1', await invoiceToken(key, 'order1', NOW), NOW)).toBe(true);
+    expect(statementUrl('https://shop.example', 'company1', 't')).toBe('https://shop.example/.swell/apps/wholesale_desk/statement/company1?t=t');
   });
 });
 

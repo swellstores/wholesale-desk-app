@@ -137,6 +137,7 @@
     "terms_view_invoice": "View invoice {number}",
     "terms_none_open": "No open invoices.",
     "terms_how_to_pay": "How to pay",
+    "terms_statement": "View statement",
     "qo_title": "Quick order",
     "qo_text": "Enter SKUs and quantities, or paste a list from a spreadsheet.",
     "qo_sku": "SKU",
@@ -470,6 +471,7 @@ th,td{padding:10px 8px;border-bottom:1px solid var(--wd-line);text-align:left;ve
 thead th{font-size:.8125em;font-weight:600;color:var(--wd-muted)}
 tbody th{font-weight:600}
 .inv{white-space:nowrap}
+.statement{margin-top:calc(var(--wd-gap)*.75)}
 .due{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .num{text-align:right;white-space:nowrap}
 .late{display:inline-block;padding:1px 8px;border-radius:999px;font-size:.75em;font-weight:700;color:var(--wd-red);background:color-mix(in srgb,var(--wd-red) 12%,transparent)}
@@ -1042,6 +1044,8 @@ th.num,td.num{text-align:right;padding-right:0}
                     h('td', { class: 'num' }, fmt(o.total)));
                 }))))
               : hasTerms ? h('p', { class: 'muted' }, t('terms_none_open')) : null,
+            // the printable statement: open invoices by age and payments received (the app's /statement page)
+            (hasTerms || invoices.length) && typeof context.proxy === 'string' ? h('p', { class: 'small statement' }, h('a', { href: `${context.proxy}/statement`, target: '_blank', rel: 'noopener' }, t('terms_statement'))) : null,
             howToPay && (hasTerms || invoices.length)
               ? h('div', { class: 'pay' }, h('h3', null, t('terms_how_to_pay')), h('p', null, howToPay))
               : null) : null)));

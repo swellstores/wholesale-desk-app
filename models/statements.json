@@ -1,0 +1,66 @@
+{
+  "description": "Monthly statements the app creates for companies with open invoices on terms, so the Monthly statement notification emails them.",
+  "label": "Statements",
+  "fields": {
+    "company_id": {
+      "type": "objectid",
+      "required": true
+    },
+    "company": {
+      "type": "link",
+      "model": "companies",
+      "key": "company_id"
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string",
+      "format": "email"
+    },
+    "period": {
+      "type": "string",
+      "description": "The month it's for, YYYY-MM"
+    },
+    "total": {
+      "type": "currency",
+      "description": "What the company owes on terms"
+    },
+    "overdue": {
+      "type": "currency",
+      "description": "What of it is past due"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "open_count": {
+      "type": "int",
+      "description": "How many invoices are open"
+    },
+    "received": {
+      "type": "currency",
+      "description": "Payments received in the last 90 days"
+    },
+    "statement_url": {
+      "type": "string",
+      "description": "A signed link to the printable statement"
+    },
+    "how_to_pay": {
+      "type": "string",
+      "description": "The store's How to pay text when the statement was made"
+    }
+  },
+  "events": {
+    "types": [
+      {
+        "id": "created"
+      },
+      {
+        "id": "updated"
+      },
+      {
+        "id": "deleted"
+      }
+    ]
+  }
+}
