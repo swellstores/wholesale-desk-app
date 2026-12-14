@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { cartLinesOf, checkQuickOrder, errorsOf, parseLine, parseQuickOrder, resolveSkus, roundingText, roundQuantity, summarize, unbuyable } from '../../functions/lib/quick-order';
+import { cartLinesOf, checkQuickOrder, errorsOf, parseLine, parseQuickOrder, resolveSkus, roundingSaid, roundingText, roundQuantity, summarize, unbuyable } from '../../functions/lib/quick-order';
 import { post as quickOrder } from '../../functions/storefront-quick-order';
 import { bridgeBody, buyerDb, fakeSwell, ids, requestFor, settingsWith, type Rec } from '../helpers/fake-swell';
 
@@ -50,25 +50,30 @@ describe('the line parser', () => {
       sku_3: 'OAT', qty_3: 2.5,
       lines: 'TEA-1 10000\nTEA-2 abc\nTEA-3 1 2\nTEA 4 -1',
     });
+    // each problem as a word of the block's (code and values) and its English
     expect(problems).toEqual([
-      { field: 'sku_1', text: 'ESP-1: enter a quantity from 1 to 9999' },
-      { field: 'sku_2', text: '"CUP 12" isn\'t a SKU' },
-      { field: 'sku_3', text: 'OAT: enter a quantity from 1 to 9999' },
-      { field: 'lines', text: 'Line 1: enter a quantity from 1 to 9999' },
-      { field: 'lines', text: 'Line 2: enter a quantity from 1 to 9999' },
-      { field: 'lines', text: 'Line 3: use a SKU and a quantity' },
-      { field: 'lines', text: 'Line 4: use a SKU and a quantity' },
+      { field: 'sku_1', code: 'qo_bad_qty', values: { sku: 'ESP-1' }, text: 'ESP-1: enter a quantity from 1 to 9999' },
+      { field: 'sku_2', code: 'qo_not_sku', values: { sku: 'CUP 12' }, text: '"CUP 12" isn\'t a SKU' },
+      { field: 'sku_3', code: 'qo_bad_qty', values: { sku: 'OAT' }, text: 'OAT: enter a quantity from 1 to 9999' },
+      { field: 'lines', code: 'qo_line_bad_qty', values: { line: 1 }, text: 'Line 1: enter a quantity from 1 to 9999' },
+      { field: 'lines', code: 'qo_line_bad_qty', values: { line: 2 }, text: 'Line 2: enter a quantity from 1 to 9999' },
+      { field: 'lines', code: 'qo_line_unreadable', values: { line: 3 }, text: 'Line 3: use a SKU and a quantity' },
+      { field: 'lines', code: 'qo_line_unreadable', values: { line: 4 }, text: 'Line 4: use a SKU and a quantity' },
+    ]);
+    expect(parseQuickOrder({ lines: 'x\n"A B" 2 3\nBAD^SKU 2' }).problems.map((p) => [p.code, p.values])).toEqual([
+      ['qo_line_unreadable', { line: 2 }],
+      ['qo_line_not_sku', { line: 3, sku: 'BAD^SKU' }],
     ]);
   });
 
   it('refuses a merged quantity over 9999 and more than 100 distinct SKUs', () => {
     expect(parseQuickOrder({ lines: 'ESP-1 9000\nesp-1 1000' }).problems).toEqual([
-      { field: 'lines', text: 'ESP-1: enter a quantity from 1 to 9999 (all lines together)' },
+      { field: 'lines', code: 'qo_total_qty', values: { sku: 'ESP-1' }, text: 'ESP-1: enter a quantity from 1 to 9999 (all lines together)' },
     ]);
     const lines = Array.from({ length: 101 }, (_, i) => `SKU-${i} 1`).join('\n');
     expect(parseQuickOrder({ lines })).toEqual({
       entries: [],
-      problems: [{ field: 'lines', text: 'Enter at most 100 different SKUs at a time (you entered 101)' }],
+      problems: [{ field: 'lines', code: 'qo_too_many', values: { max: 100, count: 101 }, text: 'Enter at most 100 different SKUs at a time (you entered 101)' }],
     });
     expect(parseQuickOrder({ lines: Array.from({ length: 100 }, (_, i) => `SKU-${i} 1`).join('\n') }).entries).toHaveLength(100);
   });
@@ -111,30 +116,32 @@ const catalog = (): Record<string, Rec[]> => ({
 
 describe('SKU resolution', () => {
   it('stock and purchase options as Swell\'s checkout sees them', () => {
-    expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock' })).toBe('is out of stock');
+    expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock' })).toBe('qo_out_of_stock');
     expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock', stock_purchasable: true })).toBeNull();
     expect(unbuyable({ stock_tracking: false, stock_status: 'out_of_stock' })).toBeNull();
     expect(unbuyable({ stock_tracking: true, stock_status: 'preorder' })).toBeNull();
     expect(unbuyable({ purchase_options: { standard: { active: true, price: 5 } } })).toBeNull();
     expect(unbuyable({ purchase_options: { standard: { price: 5 } } })).toBeNull();
-    expect(unbuyable({ purchase_options: { standard: { active: false }, subscription: { active: true } } })).toBe('is sold by subscription only');
+    expect(unbuyable({ purchase_options: { standard: { active: false }, subscription: { active: true } } })).toBe('qo_subscription_only');
+    expect(unbuyable({ stock_tracking: true, stock_status: 'discontinued' })).toBe('qo_discontinued');
   });
 
   it('resolves products and variants case-insensitively in at most 3 reads, and explains the rest', async () => {
     const fake = fakeSwell({ db: catalog() });
     const skus = ['esp-house-1k', 'TEE-S', 'tee', 'TEE-XXL', 'OLD-1', 'NOPE-9', 'GONE-1', 'SUB-1', 'BACK-1', 'DISC-1', 'ANY-1'];
     const out = await resolveSkus(fake.swell, skus);
+    const no = (code: string, sku: string, text: string) => ({ problem: { code, values: { sku }, text } });
     expect(Object.fromEntries(out)).toEqual({
       'esp-house-1k': { ok: { product_id: 'p00000000000000000000001', name: 'House espresso', min: 6, inc: 6 } },
       'tee-s': { ok: { product_id: 'p00000000000000000000004', variant_id: 'v00000000000000000000001', name: 'Tee – S', min: 0, inc: 0 } },
-      tee: { problem: 'tee comes in options: use the SKU of the one you want' },
-      'tee-xxl': { problem: 'TEE-XXL isn\'t available' },
-      'old-1': { problem: 'OLD-1 isn\'t in the catalog' }, // inactive products aren't read
-      'nope-9': { problem: 'NOPE-9 isn\'t in the catalog' },
-      'gone-1': { problem: 'GONE-1 is out of stock' },
-      'sub-1': { problem: 'SUB-1 is sold by subscription only' },
+      tee: no('qo_has_options', 'tee', 'tee comes in options: use the SKU of the one you want'),
+      'tee-xxl': no('qo_unavailable', 'TEE-XXL', 'TEE-XXL isn\'t available'),
+      'old-1': no('qo_not_found', 'OLD-1', 'OLD-1 isn\'t in the catalog'), // inactive products aren't read
+      'nope-9': no('qo_not_found', 'NOPE-9', 'NOPE-9 isn\'t in the catalog'),
+      'gone-1': no('qo_out_of_stock', 'GONE-1', 'GONE-1 is out of stock'),
+      'sub-1': no('qo_subscription_only', 'SUB-1', 'SUB-1 is sold by subscription only'),
       'back-1': { ok: { product_id: 'p00000000000000000000006', name: 'Back', min: 0, inc: 0 } },
-      'disc-1': { problem: 'DISC-1 is discontinued' },
+      'disc-1': no('qo_discontinued', 'DISC-1', 'DISC-1 is discontinued'),
       'any-1': { ok: { product_id: 'p00000000000000000000009', name: 'Any', min: 0, inc: 0 } },
     });
     const reads = fake.reads();
@@ -157,8 +164,12 @@ describe('SKU resolution', () => {
     expect(roundingText({ sku: 'CUP-12', from: 10, to: 12, min: 0, inc: 6 })).toBe('CUP-12 10 → 12 (sold in cases of 6)');
     expect(roundingText({ sku: 'ESP-1K', from: 4, to: 6, min: 6, inc: 6 })).toBe('ESP-1K 4 → 6 (minimum 6)');
     expect(roundingText({ sku: 'X', from: 2, to: 12, min: 10, inc: 4 })).toBe('X 2 → 12 (sold in cases of 4)');
+    expect(roundingSaid({ sku: 'CUP-12', from: 10, to: 12, min: 0, inc: 6 })).toEqual({ code: 'qo_round_case', values: { sku: 'CUP-12', from: 10, to: 12, inc: 6 }, text: 'CUP-12 10 → 12 (sold in cases of 6)' });
+    expect(roundingSaid({ sku: 'ESP-1K', from: 4, to: 6, min: 6, inc: 6 })).toEqual({ code: 'qo_round_min', values: { sku: 'ESP-1K', from: 4, to: 6, min: 6 }, text: 'ESP-1K 4 → 6 (minimum 6)' });
     const big = parseQuickOrder({ lines: 'ESP-HOUSE-1K 9998' }).entries;
-    expect(cartLinesOf(big, resolved).problems).toEqual([{ field: 'lines', text: 'ESP-HOUSE-1K: its case size takes it over 9999' }]);
+    expect(cartLinesOf(big, resolved).problems).toEqual([
+      { field: 'lines', code: 'qo_case_over_max', values: { sku: 'ESP-HOUSE-1K' }, text: 'ESP-HOUSE-1K: its case size takes it over 9999' },
+    ]);
   });
 });
 
@@ -223,12 +234,18 @@ describe('the quick order block\'s check', () => {
         { field: 'lines', sku: 'GONE-1', quantity: 1, problem: 'GONE-1 is out of stock' },
       ],
       errors: { sku_3: '"bad sku" isn\'t a SKU.', sku_2: 'NOPE-1 isn\'t in the catalog.', lines: 'GONE-1 is out of stock.' },
+      problems: [
+        { field: 'sku_3', code: 'qo_not_sku', values: { sku: 'bad sku' }, text: '"bad sku" isn\'t a SKU' },
+        { field: 'sku_2', code: 'qo_not_found', values: { sku: 'NOPE-1' }, text: 'NOPE-1 isn\'t in the catalog' },
+        { field: 'lines', code: 'qo_out_of_stock', values: { sku: 'GONE-1' }, text: 'GONE-1 is out of stock' },
+      ],
       lines: [
         { product_id: 'p00000000000000000000001', quantity: 6 },
         { product_id: 'p00000000000000000000004', variant_id: 'v00000000000000000000001', quantity: 2 },
       ],
       preview: [{ name: 'House espresso', quantity: 6 }, { name: 'Tee – S', quantity: 2 }],
       rounded: ['esp-house-1k 4 → 6 (minimum 6)'],
+      rounding: [{ code: 'qo_round_min', values: { sku: 'esp-house-1k', from: 4, to: 6, min: 6 }, text: 'esp-house-1k 4 → 6 (minimum 6)' }],
     });
     expect(fake.writes()).toEqual([]);
   });
@@ -249,7 +266,7 @@ describe('the quick order block\'s check', () => {
 
   it('nothing typed: nothing read', async () => {
     const fake = fakeSwell({ db: catalog() });
-    expect(await checkQuickOrder(fake.swell, { lines: '\n' })).toEqual({ entries: [], errors: {}, lines: [], preview: [], rounded: [] });
+    expect(await checkQuickOrder(fake.swell, { lines: '\n' })).toEqual({ entries: [], errors: {}, problems: [], lines: [], preview: [], rounded: [], rounding: [] });
     expect(fake.reads()).toEqual([]);
   });
 });

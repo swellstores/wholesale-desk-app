@@ -164,6 +164,26 @@
     "qo_review": "Your wholesale application is under review. Quick order opens once you're approved.",
     "qo_not_buyer": "Quick order is for approved wholesale buyers.",
     "qo_apply": "Apply for a wholesale account",
+    "qo_not_sku": "\"{sku}\" isn't a SKU",
+    "qo_bad_qty": "{sku}: enter a quantity from 1 to 9999",
+    "qo_line_unreadable": "Line {line}: use a SKU and a quantity",
+    "qo_line_not_sku": "Line {line}: \"{sku}\" isn't a SKU",
+    "qo_line_bad_qty": "Line {line}: enter a quantity from 1 to 9999",
+    "qo_total_qty": "{sku}: enter a quantity from 1 to 9999 (all lines together)",
+    "qo_too_many": "Enter at most {max} different SKUs at a time (you entered {count})",
+    "qo_has_options": "{sku} comes in options: use the SKU of the one you want",
+    "qo_discontinued": "{sku} is discontinued",
+    "qo_out_of_stock": "{sku} is out of stock",
+    "qo_subscription_only": "{sku} is sold by subscription only",
+    "qo_not_found": "{sku} isn't in the catalog",
+    "qo_unavailable": "{sku} isn't available",
+    "qo_case_over_max": "{sku}: its case size takes it over 9999",
+    "qo_round_case": "{sku} {from} → {to} (sold in cases of {inc})",
+    "qo_round_min": "{sku} {from} → {to} (minimum {min})",
+    "qo_and_more": {
+      "one": "and {count} more",
+      "other": "and {count} more"
+    },
     "po_label": "PO number",
     "po_hint": "Shows on your order and invoice.",
     "po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
@@ -878,6 +898,13 @@ tbody th{font-weight:600}
   const SKU_RE = /^[A-Za-z0-9][A-Za-z0-9._\-/#+]{0,63}$/;
   // The storefront cart's notices (context.cart's result.notice) in the block's words; any other refusal is qo_added_none
   const NOTICE_WORDS = { partial: 'qo_added_some', item_unavailable: 'qo_item_unavailable', quantity_unavailable: 'qo_quantity_unavailable', rate_limited: 'rate_limited', unavailable: 'failed', session_reset: 'failed' };
+  // What the app's check says (its problems and roundings: one of these words and its values) in the block's words; the
+  // app's English for anything else
+  const QO_SAID = ['qo_not_sku', 'qo_bad_qty', 'qo_line_unreadable', 'qo_line_not_sku', 'qo_line_bad_qty', 'qo_total_qty', 'qo_too_many', 'qo_has_options',
+    'qo_discontinued', 'qo_out_of_stock', 'qo_subscription_only', 'qo_not_found', 'qo_unavailable', 'qo_case_over_max', 'qo_round_case', 'qo_round_min'];
+  const saidText = (t, s) => (s && QO_SAID.includes(s.code) && s.values && typeof s.values === 'object' ? t(s.code, s.values) : s && typeof s.text === 'string' ? s.text : '');
+  // "a; b; c; and 4 more." (at most 3 by name)
+  const listText = (t, texts) => `${texts.slice(0, 3).join('; ')}${texts.length > 3 ? `; ${t('qo_and_more', { count: texts.length - 3 })}` : ''}.`;
 
   function mountQuickOrder(element, context) {
     const { box, t, alive, stop } = setup(element, context, 'qo_title');
@@ -979,10 +1006,17 @@ tbody th{font-weight:600}
       function show(check) {
         const errors = check.errors || {};
         const entries = Array.isArray(check.entries) ? check.entries : [];
+        // a field's problems in the block's words, when the app sends them one by one; else its English summary
+        const problems = Array.isArray(check.problems) ? check.problems : null;
+        const errorOf = (field) => {
+          if (!problems) return errors[field];
+          const texts = problems.filter((p) => p && p.field === field).map((p) => saidText(t, p)).filter(Boolean);
+          return texts.length ? listText(t, texts) : '';
+        };
         rows.forEach((r, i) => {
           const field = `sku_${i + 1}`;
           const entry = entries.find((e) => e && e.field === field);
-          const error = errors[field];
+          const error = errorOf(field);
           invalid(r.sku, Boolean(error));
           if (error) r.found.replaceChildren(error);
           else if (entry && entry.name) {
@@ -991,9 +1025,10 @@ tbody th{font-weight:600}
           r.found.classList.toggle('bad', Boolean(error));
         });
         const fromList = entries.filter((e) => e && e.field === 'lines' && !e.problem).length;
-        invalid(lines, Boolean(errors.lines));
+        const linesError = errorOf('lines');
+        invalid(lines, Boolean(linesError));
         linesFound.replaceChildren(...(fromList ? [icon('check'), h('span', null, t('qo_found', { count: fromList }))] : []));
-        linesErr.replaceChildren(errors.lines || '');
+        linesErr.replaceChildren(linesError || '');
         lines.setAttribute('aria-describedby', `${linesId}-hint ${linesId}-found ${linesId}-err`);
       }
 
@@ -1053,7 +1088,8 @@ tbody th{font-weight:600}
             rows.forEach((r) => { r.sku.value = ''; r.qty.value = ''; r.found.replaceChildren(); });
             lines.value = '';
             show({});
-            const rounded = Array.isArray(check.rounded) && check.rounded.length ? ` ${t('qo_rounded_list', { list: check.rounded.join('; ') })}` : '';
+            const rounding = Array.isArray(check.rounding) ? check.rounding.map((s) => saidText(t, s)) : Array.isArray(check.rounded) ? check.rounded : [];
+            const rounded = rounding.length ? ` ${t('qo_rounded_list', { list: rounding.join('; ') })}` : '';
             say('success', `${t('qo_added', { count: check.lines.length })}${rounded}`);
           } else say('error', t(status === 'error' || !result ? 'failed' : NOTICE_WORDS[result.notice] || (status === 'partial' ? 'qo_added_some' : 'qo_added_none')));
           return;

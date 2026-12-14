@@ -15,9 +15,35 @@ export interface Entry {
   quantity: number;
   field: string; // where its errors go: `lines` or the row's `sku_N`
 }
-export interface Problem { field: string; text: string }
+// What the app says about a quick order, as a word of swell.json storefront.text (the block words it in the page's
+// language) with its values, and its English text (for the action's messages and older blocks)
+export const QO_WORDS = {
+  qo_not_sku: '"{sku}" isn\'t a SKU',
+  qo_bad_qty: '{sku}: enter a quantity from 1 to 9999',
+  qo_line_unreadable: 'Line {line}: use a SKU and a quantity',
+  qo_line_not_sku: 'Line {line}: "{sku}" isn\'t a SKU',
+  qo_line_bad_qty: 'Line {line}: enter a quantity from 1 to 9999',
+  qo_total_qty: '{sku}: enter a quantity from 1 to 9999 (all lines together)',
+  qo_too_many: 'Enter at most {max} different SKUs at a time (you entered {count})',
+  qo_has_options: '{sku} comes in options: use the SKU of the one you want',
+  qo_discontinued: '{sku} is discontinued',
+  qo_out_of_stock: '{sku} is out of stock',
+  qo_subscription_only: '{sku} is sold by subscription only',
+  qo_not_found: '{sku} isn\'t in the catalog',
+  qo_unavailable: '{sku} isn\'t available',
+  qo_case_over_max: '{sku}: its case size takes it over 9999',
+  qo_round_case: '{sku} {from} → {to} (sold in cases of {inc})',
+  qo_round_min: '{sku} {from} → {to} (minimum {min})',
+} as const;
+export type QoWord = keyof typeof QO_WORDS;
+export type Values = Record<string, string | number>;
+export interface Said { code: QoWord; values: Values; text: string }
+export interface Problem extends Said { field: string }
 
-const qtyHint = 'enter a quantity from 1 to 9999';
+export function said(code: QoWord, values: Values): Said {
+  return { code, values, text: QO_WORDS[code].replace(/\{([a-z]+)\}/g, (m, k: string) => (k in values ? String(values[k]) : m)) };
+}
+const problem = (field: string, code: QoWord, values: Values): Problem => ({ field, ...said(code, values) });
 
 function parseQty(raw: unknown): number | null {
   if (raw === undefined || raw === null || raw === '') return 1; // an empty quantity means 1
@@ -57,11 +83,11 @@ export function parseQuickOrder(input: Obj): { entries: Entry[]; problems: Probl
     if (!sku) continue; // a quantity without a SKU is ignored
     const field = `sku_${n}`;
     if (!SKU_RE.test(sku)) {
-      problems.push({ field, text: `"${sku.slice(0, 64)}" isn't a SKU` });
+      problems.push(problem(field, 'qo_not_sku', { sku: sku.slice(0, 64) }));
       continue;
     }
     const qty = parseQty(input[`qty_${n}`]);
-    if (qty === null) problems.push({ field, text: `${sku}: ${qtyHint}` });
+    if (qty === null) problems.push(problem(field, 'qo_bad_qty', { sku }));
     else add(sku, qty, field);
   }
 
@@ -69,27 +95,27 @@ export function parseQuickOrder(input: Obj): { entries: Entry[]; problems: Probl
   lines.forEach((raw, i) => {
     const line = raw.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').trim();
     if (!line) return; // blank lines are skipped
-    const at = `Line ${i + 1}`;
+    const at = i + 1;
     const parsed = parseLine(line);
     if (!parsed) {
-      problems.push({ field: 'lines', text: `${at}: use a SKU and a quantity` });
+      problems.push(problem('lines', 'qo_line_unreadable', { line: at }));
       return;
     }
     if (!SKU_RE.test(parsed.sku)) {
-      problems.push({ field: 'lines', text: `${at}: "${parsed.sku.slice(0, 64)}" isn't a SKU` });
+      problems.push(problem('lines', 'qo_line_not_sku', { line: at, sku: parsed.sku.slice(0, 64) }));
       return;
     }
     const qty = parseQty(parsed.qty);
-    if (qty === null) problems.push({ field: 'lines', text: `${at}: ${qtyHint}` });
+    if (qty === null) problems.push(problem('lines', 'qo_line_bad_qty', { line: at }));
     else add(parsed.sku, qty, 'lines');
   });
 
   const entries = [...merged.values()];
   for (const e of entries) {
-    if (e.quantity > MAX_QTY) problems.push({ field: e.field, text: `${e.sku}: ${qtyHint} (all lines together)` });
+    if (e.quantity > MAX_QTY) problems.push(problem(e.field, 'qo_total_qty', { sku: e.sku }));
   }
   if (entries.length > MAX_SKUS) {
-    return { entries: [], problems: [{ field: 'lines', text: `Enter at most ${MAX_SKUS} different SKUs at a time (you entered ${entries.length})` }] };
+    return { entries: [], problems: [problem('lines', 'qo_too_many', { max: MAX_SKUS, count: entries.length })] };
   }
   return { entries, problems };
 }
@@ -102,7 +128,7 @@ export function summarize(texts: readonly string[], shown = 3): string {
 }
 
 // Problems → the action's errors: each field gets its own summary (`lines`, or a row's `sku_N`)
-export function errorsOf(problems: readonly Problem[]): ActionErrors {
+export function errorsOf(problems: readonly Pick<Problem, 'field' | 'text'>[]): ActionErrors {
   const byField = new Map<string, string[]>();
   for (const p of problems) byField.set(p.field, [...(byField.get(p.field) ?? []), p.text]);
   return Object.fromEntries([...byField].map(([field, texts]) => [field, summarize(texts)]));
@@ -115,25 +141,25 @@ export const PRODUCT_FIELDS = 'id,sku,name,active,quantity_min,quantity_inc,stoc
 export const VARIANT_FIELDS = 'id,sku,name,parent_id,active,archived';
 
 export interface Resolved { product_id: string; variant_id?: string; name: string; min: number; inc: number }
-export type Resolution = { ok: Resolved } | { problem: string };
+export type Resolution = { ok: Resolved } | { problem: Said };
 
 const positiveInt = (v: unknown): number => (isNum(v) && Number.isInteger(v) && v > 0 ? v : 0);
 
 // Why a product can't be bought by SKU, or null. Stock as Swell's checkout sees it: purchasable regardless when
 // stock_purchasable, else (with stock tracking) only available, preorder or backorder. A product with purchase
 // options must offer the standard (one-time) purchase.
-export function unbuyable(product: Obj): string | null {
+export function unbuyable(product: Obj): 'qo_discontinued' | 'qo_out_of_stock' | 'qo_subscription_only' | null {
   if (product.stock_purchasable !== true && product.stock_tracking === true) {
     const status = product.stock_status;
-    if (status === 'discontinued') return 'is discontinued';
-    if (typeof status === 'string' && status && !['available', 'preorder', 'backorder'].includes(status)) return 'is out of stock';
+    if (status === 'discontinued') return 'qo_discontinued';
+    if (typeof status === 'string' && status && !['available', 'preorder', 'backorder'].includes(status)) return 'qo_out_of_stock';
   }
   const po = product.purchase_options;
   if (isObj(po) && Object.keys(po).length) {
     const std = po.standard;
     const anyActive = Object.values(po).some((o) => isObj(o) && o.active === true);
     const standardOk = isObj(std) && (std.active === true || (!anyActive && std.active !== false));
-    if (!standardOk) return 'is sold by subscription only';
+    if (!standardOk) return 'qo_subscription_only';
   }
   return null;
 }
@@ -177,27 +203,27 @@ export async function resolveSkus(swell: Pick<SwellAPI, 'get'>, skus: readonly s
     const product = pick(products, sku);
     if (product) {
       if (hasVariantOptions(product)) {
-        out.set(key, { problem: `${sku} comes in options: use the SKU of the one you want` });
+        out.set(key, { problem: said('qo_has_options', { sku }) });
         continue;
       }
       const why = unbuyable(product);
-      out.set(key, why ? { problem: `${sku} ${why}` } : {
+      out.set(key, why ? { problem: said(why, { sku }) } : {
         ok: { product_id: String(product.id), name: String(product.name ?? sku), min: positiveInt(product.quantity_min), inc: positiveInt(product.quantity_inc) },
       });
       continue;
     }
     const variant = pick(variants, sku);
     if (!variant) {
-      out.set(key, { problem: `${sku} isn't in the catalog` });
+      out.set(key, { problem: said('qo_not_found', { sku }) });
       continue;
     }
     const parent = productsById.get(String(variant.parent_id ?? ''));
     if (variant.active !== true || variant.archived === true || !parent || parent.active !== true) {
-      out.set(key, { problem: `${sku} isn't available` });
+      out.set(key, { problem: said('qo_unavailable', { sku }) });
       continue;
     }
     const why = unbuyable(parent);
-    out.set(key, why ? { problem: `${sku} ${why}` } : {
+    out.set(key, why ? { problem: said(why, { sku }) } : {
       ok: {
         product_id: String(parent.id),
         variant_id: String(variant.id),
@@ -230,16 +256,16 @@ export function cartLinesOf(entries: readonly Entry[], resolved: Map<string, Res
   for (const e of entries) {
     const r = resolved.get(e.key);
     if (!r) {
-      problems.push({ field: e.field, text: `${e.sku} isn't in the catalog` });
+      problems.push(problem(e.field, 'qo_not_found', { sku: e.sku }));
       continue;
     }
     if ('problem' in r) {
-      problems.push({ field: e.field, text: r.problem });
+      problems.push({ field: e.field, ...r.problem });
       continue;
     }
     const quantity = roundQuantity(e.quantity, r.ok.min, r.ok.inc);
     if (quantity > MAX_QTY) {
-      problems.push({ field: e.field, text: `${e.sku}: its case size takes it over 9999` });
+      problems.push(problem(e.field, 'qo_case_over_max', { sku: e.sku }));
       continue;
     }
     if (quantity !== e.quantity) rounded.push({ sku: e.sku, from: e.quantity, to: quantity, min: r.ok.min, inc: r.ok.inc });
@@ -249,10 +275,12 @@ export function cartLinesOf(entries: readonly Entry[], resolved: Map<string, Res
 }
 
 // Why a quantity was rounded: "CUP-12 10 → 12 (sold in cases of 6)"
-export function roundingText(r: Rounding): string {
-  const why = r.inc > 0 && r.to % r.inc === 0 && (r.min <= 0 || r.to > r.min) ? `sold in cases of ${r.inc}` : `minimum ${r.min || r.inc}`;
-  return `${r.sku} ${r.from} → ${r.to} (${why})`;
+export function roundingSaid(r: Rounding): Said {
+  return r.inc > 0 && r.to % r.inc === 0 && (r.min <= 0 || r.to > r.min)
+    ? said('qo_round_case', { sku: r.sku, from: r.from, to: r.to, inc: r.inc })
+    : said('qo_round_min', { sku: r.sku, from: r.from, to: r.to, min: r.min || r.inc });
 }
+export const roundingText = (r: Rounding): string => roundingSaid(r).text;
 
 // ---------------------------------------------------------------------------------------------------------------
 // The quick order block's check, before anything goes to the cart
@@ -261,9 +289,11 @@ export interface CheckedEntry { field: string; sku: string; quantity: number; na
 export interface QuickOrderCheck {
   entries: CheckedEntry[]; // every SKU that could be read, with its product's name, or why it can't be added
   errors: ActionErrors; // per field (`sku_N` or `lines`), as the quick_order action would refuse them
+  problems: Problem[]; // the same, one by one, for the block to word in the page's language
   lines: CartLine[]; // what can be added, quantities rounded up
   preview: { name: string; quantity: number }[]; // the same lines, named, for the cart's own display
   rounded: string[];
+  rounding: Said[]; // the same, for the block to word
 }
 
 // The rows and pasted lines checked against the catalog, without adding anything: the block shows each product's name
@@ -274,16 +304,20 @@ export async function checkQuickOrder(swell: Pick<SwellAPI, 'get'>, input: Obj):
   const found = cartLinesOf(entries, resolved);
   const checked = entries.map((e): CheckedEntry => {
     const r = resolved.get(e.key);
-    if (!r || 'problem' in r) return { field: e.field, sku: e.sku, quantity: e.quantity, problem: r && 'problem' in r ? r.problem : `${e.sku} isn't in the catalog` };
+    if (!r || 'problem' in r) return { field: e.field, sku: e.sku, quantity: e.quantity, problem: (r && 'problem' in r ? r.problem : said('qo_not_found', { sku: e.sku })).text };
     const to = roundQuantity(e.quantity, r.ok.min, r.ok.inc);
-    if (to > MAX_QTY) return { field: e.field, sku: e.sku, quantity: e.quantity, problem: `${e.sku}: its case size takes it over 9999` };
+    if (to > MAX_QTY) return { field: e.field, sku: e.sku, quantity: e.quantity, problem: said('qo_case_over_max', { sku: e.sku }).text };
     return { field: e.field, sku: e.sku, quantity: e.quantity, name: r.ok.name, ...(to !== e.quantity ? { to } : {}) };
   });
+  const all = [...problems, ...found.problems];
+  const rounding = found.rounded.map(roundingSaid);
   return {
     entries: checked,
-    errors: errorsOf([...problems, ...found.problems]),
+    errors: errorsOf(all),
+    problems: all,
     lines: found.lines,
     preview: checked.filter((e) => !e.problem).map((e) => ({ name: (e.name as string).slice(0, MAX_PREVIEW_NAME), quantity: e.to ?? e.quantity })),
-    rounded: found.rounded.map(roundingText),
+    rounded: rounding.map((s) => s.text),
+    rounding,
   };
 }

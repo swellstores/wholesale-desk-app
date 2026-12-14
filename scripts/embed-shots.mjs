@@ -50,6 +50,12 @@ const SPANISH = {
   qo_title: 'Pedido rápido', qo_text: 'Escribe SKU y cantidades, o pega una lista de una hoja de cálculo.', qo_sku: 'SKU', qo_qty: 'Cantidad',
   qo_add_row: 'Agregar una fila', qo_paste: 'Pegar una lista', qo_submit: 'Agregar al carrito',
   qo_added: { one: 'Se agregó {count} línea a tu carrito.', other: 'Se agregaron {count} líneas a tu carrito.' },
+  qo_some: 'Algunas líneas no se pueden agregar. Cada una dice por qué.', qo_add_rest: { one: 'Agregar la otra línea', other: 'Agregar las otras {count} líneas' },
+  qo_out_of_stock: '{sku} está agotado', qo_not_found: '{sku} no está en el catálogo', qo_line_unreadable: 'Línea {line}: escribe un SKU y una cantidad',
+  qo_round_min: '{sku} {from} → {to} (mínimo {min})', qo_round_case: '{sku} {from} → {to} (en cajas de {inc})', qo_rounded_list: 'Redondeado: {list}.',
+  qo_and_more: { one: 'y {count} más', other: 'y {count} más' },
+  qo_rounded: 'redondeado a {to}', qo_paste_label: 'SKU y cantidades',
+  qo_paste_hint: 'Un SKU y una cantidad por línea, como CUP-12 24. También sirven columnas copiadas de una hoja de cálculo.',
   apply_title: 'Solicita una cuenta mayorista', apply_text: 'Cuéntanos sobre tu negocio. Revisamos cada solicitud y respondemos por correo.',
 };
 
@@ -103,20 +109,32 @@ const checked = {
     { field: 'sku_3', sku: 'OAT-B-12', quantity: 10, problem: 'OAT-B-12 is out of stock' },
   ],
   errors: { sku_3: 'OAT-B-12 is out of stock.' },
+  problems: [{ field: 'sku_3', code: 'qo_out_of_stock', values: { sku: 'OAT-B-12' }, text: 'OAT-B-12 is out of stock' }],
   lines: [{ product_id: 'p1', quantity: 6 }, { product_id: 'p2', quantity: 3 }],
   preview: [{ name: 'House espresso beans, 1 kg', quantity: 6 }, { name: 'Compostable cups, 12 oz – Case of 1,000', quantity: 3 }],
   rounded: ['ESP-HOUSE-1K 4 → 6 (minimum 6)'],
+  rounding: [{ code: 'qo_round_min', values: { sku: 'ESP-HOUSE-1K', from: 4, to: 6, min: 6 }, text: 'ESP-HOUSE-1K 4 → 6 (minimum 6)' }],
 };
-const allGood = { ...checked, entries: checked.entries.slice(0, 2), errors: {} };
+const allGood = { ...checked, entries: checked.entries.slice(0, 2), errors: {}, problems: [] };
+// an older app's check: its problems and roundings in English only
+const { problems: _p, rounding: _r, ...olderCheck } = checked;
+// five problems on the pasted list: three by name, then how many more
+const lineProblem = (line) => ({ field: 'lines', code: 'qo_line_unreadable', values: { line }, text: `Line ${line}: use a SKU and a quantity` });
+const manyProblems = {
+  entries: [], lines: [], preview: [], rounded: [], rounding: [],
+  errors: { lines: 'Line 1: use a SKU and a quantity; Line 2: use a SKU and a quantity; Line 3: use a SKU and a quantity; and 2 more.' },
+  problems: [1, 2, 3, 4, 5].map(lineProblem),
+};
 const pasted = {
   entries: [
     { field: 'lines', sku: 'ESP-HOUSE-1K', quantity: 24, name: 'House espresso beans, 1 kg' },
     { field: 'lines', sku: 'CUP-12-1000', quantity: 4, name: 'Compostable cups, 12 oz – Case of 1,000' },
     { field: 'lines', sku: 'LID-12', quantity: 4, name: 'Lids, 12 oz' },
   ],
-  errors: { lines: 'Line 4: "TEA 9 boxes" use a SKU and a quantity.' },
+  errors: { lines: 'Line 4: use a SKU and a quantity.' },
+  problems: [lineProblem(4)],
   lines: [{ product_id: 'p1', quantity: 24 }, { product_id: 'p2', quantity: 4 }, { product_id: 'p3', quantity: 4 }],
-  preview: [], rounded: [],
+  preview: [], rounded: [], rounding: [],
 };
 const fillRows = async (page, rows) => {
   for (const [i, [sku, qty]] of rows.entries()) {
@@ -205,13 +223,19 @@ const SHOTS = [
   ['qo-form', 'quick_order', 'content', {}, { 'GET /wholesale': buyer }, 900],
   ['qo-loading', 'quick_order', 'content', {}, { 'GET /wholesale': 'never' }, 900],
   ['qo-checked', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 900, async (page) => { await fillRows(page, THREE); }],
-  ['qo-some', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 900, async (page) => { await fillRows(page, THREE); await submit(page); }],
+  ['qo-some', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 900, async (page) => { await fillRows(page, THREE); await submit(page); }, { check: says('OAT-B-12 is out of stock.') }],
+  ['qo-some-older-app', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': olderCheck }, 900, async (page) => { await fillRows(page, THREE); await submit(page); }, { check: says('OAT-B-12 is out of stock.') }],
   ['qo-phone', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 358, async (page) => { await fillRows(page, THREE); await submit(page); }],
   ['qo-paste', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': pasted }, 900, async (page) => {
     await page.locator('#b summary').click();
     await page.locator('#b textarea[name=lines]').fill('ESP-HOUSE-1K\t24\nCUP-12-1000\t4\nLID-12\t4\nTEA 9 boxes');
     await page.locator('#b textarea[name=lines]').dispatchEvent('change');
-  }],
+  }, { check: says('Line 4: use a SKU and a quantity.') }],
+  ['qo-paste-many', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': manyProblems }, 900, async (page) => {
+    await page.locator('#b summary').click();
+    await page.locator('#b textarea[name=lines]').fill('a b c\nd e f\ng h i\nj k l\nm n o');
+    await page.locator('#b textarea[name=lines]').dispatchEvent('change');
+  }, { check: says('Line 3: use a SKU and a quantity; and 2 more.') }],
   ['qo-empty', 'quick_order', 'content', {}, { 'GET /wholesale': buyer }, 900, async (page) => { await submit(page); }],
   ['qo-added', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { cart: 'ok' }],
   ['qo-page-body', 'quick_order', 'content', { text: '' }, { 'GET /wholesale': buyer }, 900, null, { page: { type: 'app', body: true } }],
@@ -248,7 +272,13 @@ const SHOTS = [
   // the storefront's words for a Spanish page
   ['es-terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100, null, { ...spanish, in: 'account', check: says('5000,00 US$', '420,00 US$') }],
   ['es-quotes', 'wholesale_quotes', 'account', {}, { 'GET /quotes': quotes }, 1100, null, { ...spanish, in: 'account' }],
-  ['es-quick-order-added', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { ...spanish, cart: 'ok' }],
+  ['es-quick-order-added', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': allGood }, 900, async (page) => { await fillRows(page, THREE.slice(0, 2)); await submit(page); }, { ...spanish, cart: 'ok', check: says('Se agregaron 2 líneas a tu carrito. Redondeado: ESP-HOUSE-1K 4 → 6 (mínimo 6).') }],
+  ['es-quick-order-some', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': checked }, 900, async (page) => { await fillRows(page, THREE); await submit(page); }, { ...spanish, check: all(says('OAT-B-12 está agotado.', SPANISH.qo_some, 'Agregar las otras 2 líneas'), saysNot('out of stock')) }],
+  ['es-quick-order-many', 'quick_order', 'content', {}, { 'GET /wholesale': buyer, 'POST /quick-order': manyProblems }, 900, async (page) => {
+    await page.locator('#b summary').click();
+    await page.locator('#b textarea[name=lines]').fill('a b c\nd e f\ng h i\nj k l\nm n o');
+    await page.locator('#b textarea[name=lines]').dispatchEvent('change');
+  }, { ...spanish, check: says('Línea 3: escribe un SKU y una cantidad; y 2 más.') }],
   ['es-po', 'po_and_quote', 'cart', {}, { 'GET /cart': cartState }, 1100, null, { ...spanish, in: 'cart', cart: 'ok' }],
   // a newly placed block (its settings as Wave saves them): the storefront's words
   ['es-apply', 'wholesale_application', 'content', placed('wholesale_application'), { 'GET /wholesale': guest }, 1100, null, { ...spanish, check: says(SPANISH.apply_title, SPANISH.apply_text) }],

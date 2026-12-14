@@ -4,6 +4,7 @@
 // the storefront's words for the page when it gives them. embed.js is a plain script for the storefront's page, so its
 // words part (between "// <words>" and "// </words>") is read here as text and run on its own.
 import { describe, it, expect } from 'vitest';
+import { QO_WORDS } from '../../functions/lib/quick-order';
 
 const files = import.meta.glob(['../../frontend/public/embed.js', '../../swell.json'], { eager: true, query: '?raw', import: 'default' }) as Record<string, string>;
 const embed = files['../../frontend/public/embed.js'];
@@ -20,6 +21,8 @@ const { WORDS, wordsOf } = new Function(`${part}\nreturn { WORDS, wordsOf };`)()
 const code = embed.replace(part, '');
 // a quote's status word: t(`quote_${q.status}`) for each of STATUS
 const statusWords = (/const STATUS = \[([^\]]*)\]/.exec(code)?.[1].match(/[a-z]+/g) ?? []).map((s) => `quote_${s}`);
+// what the app's quick order check says, worded by its code: t(s.code, s.values) for each of QO_SAID
+const saidWords = [...(/const QO_SAID = \[([^\]]*)\]/.exec(code)?.[1].matchAll(/'([a-z][a-z0-9_]*)'/g) ?? [])].map((m) => m[1]);
 
 describe('the storefront blocks\' words', () => {
   it('the built-in English is swell.json\'s storefront.text words, exactly', () => {
@@ -31,6 +34,7 @@ describe('the storefront blocks\' words', () => {
     const asked = new Set<string>();
     for (const m of code.matchAll(/\bt\(\s*([^,)]*)/g)) for (const k of m[1].matchAll(/(?<![=!]==\s*)'([a-z][a-z0-9_]*)'/g)) asked.add(k[1]); // not a value compared
     for (const k of statusWords) asked.add(k);
+    for (const k of saidWords) asked.add(k);
     // the cart's notices, worded through a map
     for (const k of /const NOTICE_WORDS = \{([^}]*)\}/.exec(code)![1].matchAll(/'([a-z][a-z0-9_]*)'/g)) asked.add(k[1]);
     expect(asked.size).toBeGreaterThan(100);
@@ -41,6 +45,15 @@ describe('the storefront blocks\' words', () => {
     expect(statusWords).toHaveLength(6);
     const unused = Object.keys(text.words).filter((k) => !code.includes(`'${k}'`) && !statusWords.includes(k));
     expect(unused).toEqual([]);
+  });
+
+  it('the app\'s quick order check says only declared words, in the same English, and the block words each one', () => {
+    expect(saidWords).toEqual(Object.keys(QO_WORDS));
+    for (const [k, english] of Object.entries(QO_WORDS)) expect([k, text.words[k]]).toEqual([k, english]);
+    const t = wordsOf({});
+    expect(t('qo_round_case', { sku: 'CUP-12', from: 10, to: 12, inc: 6 })).toBe('CUP-12 10 → 12 (sold in cases of 6)');
+    expect(t('qo_line_not_sku', { line: 3, sku: 'A^B' })).toBe('Line 3: "A^B" isn\'t a SKU');
+    expect(t('qo_and_more', { count: 2 })).toBe('and 2 more');
   });
 
   it('built in: fills placeholders and picks English plural forms', () => {
