@@ -63,16 +63,16 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
     const entry = read() as BridgeEntry & { pages?: any[]; refusedPages?: any[] };
     expect(warnings).toEqual([]);
     expect(entry.refusedPages).toBeUndefined();
-    expect((entry.pages ?? []).map((p) => [p.id, p.path, p.requires, p.primary, p.block, p.role])).toEqual([
-      ['quotes', '/wholesale/quotes', 'account', 'quotes_page', null, null],
-      ['invoices', '/wholesale/invoices', 'account', 'invoices_page', null, null],
-      ['apply', '/wholesale/apply', 'none', null, 'wholesale_application', 'apply'],
+    expect((entry.pages ?? []).map((p) => [p.id, p.path, p.requires, p.primary, p.block])).toEqual([
+      ['quotes', '/wholesale/quotes', 'account', 'quotes_page', null],
+      ['invoices', '/wholesale/invoices', 'account', 'invoices_page', null],
+      ['apply', '/wholesale/apply', 'none', null, 'wholesale_application'],
     ]);
   });
 
-  it('offers the application page to Store access: open to anyone, no params, suggested by its role', () => {
+  it('declares the application page open to anyone, with no params', () => {
     const apply = (read() as BridgeEntry & { pages?: any[] }).pages!.find((p) => p.id === 'apply');
-    expect(apply).toMatchObject({ requires: 'none', params: [], role: 'apply', block: 'wholesale_application', data: [], index: true });
+    expect(apply).toMatchObject({ requires: 'none', params: [], block: 'wholesale_application', data: [], index: true });
   });
 
   it('reads the shoppers\' words: every word kept, each with a note for merchants', () => {

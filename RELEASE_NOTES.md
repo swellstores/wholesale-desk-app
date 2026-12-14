@@ -4,7 +4,7 @@ Sell to approved businesses with trade prices, quick orders, quotes and payment 
 - **Trade prices.** Price lists per customer group, with a percent off retail, per-SKU overrides and quantity tiers.
 - **Quick order and quotes.** Buyers add lines by SKU, or turn their cart into a quote request you price and send back.
 - **Payment terms and credit control.** Net terms with a credit limit per company, with reminders before, on and after the due date.
-- **Application page.** Businesses apply at /wholesale/apply, which shows in your theme's layout with no setup. Choose it in Store access as the page private stores link to for applying.
+- **Application page.** Businesses apply at /wholesale/apply, which shows in your theme's layout with no setup. If your store is private, set it to Everyone in Store access and point the Apply button at it.
 - **Blocks inside your account and cart sections.** Payment terms, Your quotes and Quick order go in the account page's own column, and PO number and quote in the cart summary above Checkout, in one click from the storefront editor.
 - **Your words, in every language.** The blocks' own words are in your storefront editor's Store text, under Wholesale Desk, to change and translate.
 - **Quick order adds like a product page.** The cart drawer or notification shows the lines as they're added, and the buyer is told why the cart refused any. Guests and customers who aren't buyers get a link to apply.

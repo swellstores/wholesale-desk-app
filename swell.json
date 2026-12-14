@@ -1489,8 +1489,7 @@
 				"id": "apply",
 				"label": "Apply for a wholesale account",
 				"path": "/wholesale/apply",
-				"block": "wholesale_application",
-				"role": "apply"
+				"block": "wholesale_application"
 			}
 		],
 		"text": {
