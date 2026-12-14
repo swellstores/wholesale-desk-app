@@ -117,6 +117,64 @@ describe('save_list', () => {
   });
 });
 
+describe('save_list from an order', () => {
+  const O1 = 'e00000000000000000000001';
+  const O2 = 'e00000000000000000000002';
+  const item = (product: string, quantity: number, more: Rec = {}) => ({ product_id: product, quantity, ...more });
+  beforeEach(() => {
+    fake.db['products:variants'] = [{ id: 'v00000000000000000000001', parent_id: 'p00000000000000000000004', sku: 'TEE-M', name: 'M', active: true }];
+    fake.db.products!.push({ id: 'p00000000000000000000009', name: 'Gift wrap', active: true });
+    fake.db.orders = [
+      {
+        id: O1, number: '1042', account_id: ids.account, items: [
+          item('p00000000000000000000001', 4, { product_name: 'House espresso' }),
+          item('p00000000000000000000002', 2),
+          item('p00000000000000000000002', 3),
+          item('p00000000000000000000005', 1),
+          item('p00000000000000000000008', 1),
+          item('p00000000000000000000009', 1, { product_name: 'Gift wrap' }),
+        ],
+      },
+      { id: O2, number: '1043', account_id: 'a00000000000000000000099', items: [item('p00000000000000000000002', 1)] },
+    ];
+  });
+
+  it('one of the buyer\'s orders as a new list: SKUs merged, out of stock kept, the rest left out and named', async () => {
+    const context = { appId: 'wholesale_desk', accountId: ids.account } as never;
+    const answer = await listAction(fake.swell as never, context, 'save', { order_id: O1, name: 'Order 1042', id: L1 }) as Rec;
+    expect(answer).toMatchObject({
+      message: { text: 'Saved "Order 1042". Rounded up: ESP-HOUSE-1K 4 → 6 (minimum 6). Left out: DISC-1 is discontinued; Gift wrap has no SKU.', tone: 'info' },
+      left_out: [
+        { code: 'qo_discontinued', values: { sku: 'DISC-1' }, text: 'DISC-1 is discontinued' },
+        { code: 'qo_no_sku', values: { name: 'Gift wrap' }, text: 'Gift wrap has no SKU' },
+      ],
+    });
+    const saved = fake.db[LISTS]!.find((l) => l.name === 'Order 1042')!;
+    expect(saved.lines).toEqual([
+      { sku: 'ESP-HOUSE-1K', name: 'House espresso', quantity: 6 },
+      { sku: 'CUP-12', name: 'Cups 12 oz', quantity: 5 },
+      { sku: 'GONE-1', name: '', quantity: 1 },
+    ]);
+    expect(fake.find(LISTS, L1)).toMatchObject({ name: 'weekly order' }); // always a new list
+  });
+
+  it('the action: named for the order when no name is given; a variant by its own SKU', async () => {
+    fake.db.orders![0]!.items = [item('p00000000000000000000004', 2, { variant_id: 'v00000000000000000000001' })];
+    const answer = await call('save_list', { order_id: O1 });
+    expect(answer).toMatchObject({ message: { text: 'Saved "Order 1042".', tone: 'success' }, reload: true });
+    expect(fake.db[LISTS]!.find((l) => l.name === 'Order 1042')!.lines).toEqual([{ sku: 'TEE-M', name: expect.any(String), quantity: 2 }]);
+  });
+
+  it('refuses another account\'s order, a name already taken, and an order with nothing to keep', async () => {
+    expect(await call('save_list', { order_id: O2, name: 'Theirs' })).toEqual({ errors: { _form: 'That order isn\'t one of yours.' } });
+    expect(await call('save_list', { order_id: 'nope', name: 'X' })).toEqual({ errors: { _form: 'That order isn\'t one of yours.' } });
+    expect(await call('save_list', { order_id: O1, name: 'kiosk' })).toEqual({ errors: { name: 'Your company already has a list named "kiosk".' } });
+    fake.db.orders![0]!.items = [item('p00000000000000000000009', 1, { product_name: 'Gift wrap' })];
+    expect(await call('save_list', { order_id: O1 })).toEqual({ errors: { _form: 'Nothing on this order can be saved as a list: Gift wrap has no SKU.' } });
+    expect(fake.db[LISTS]).toHaveLength(3);
+  });
+});
+
 describe('add_list and delete_list', () => {
   it('add_list: the lines that can be added go to the cart; the message names the rest', async () => {
     expect(await call('add_list', { id: L1 })).toEqual({

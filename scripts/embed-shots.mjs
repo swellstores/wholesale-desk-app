@@ -98,6 +98,12 @@ const listCheck = {
 };
 const listRefused = { errors: { lines: "ESP-HOUS-1K isn't in the catalog." }, problems: [{ field: 'lines', code: 'qo_not_found', values: { sku: 'ESP-HOUS-1K' }, text: "ESP-HOUS-1K isn't in the catalog" }] };
 const listSaved = { message: { text: 'Saved', tone: 'success' }, reload: true, rounding: [{ code: 'qo_round_case', values: { sku: 'CUP-12-1000', from: 3, to: 4, inc: 2 }, text: 'CUP-12-1000 3 → 4 (sold in cases of 2)' }] };
+const onOrder = { type: 'account', view: 'order', id: 'e00000000000000000000001', number: '1042' };
+const orderSaved = {
+  message: { text: 'Saved', tone: 'info' }, reload: true,
+  rounding: [{ code: 'qo_round_min', values: { sku: 'ESP-HOUSE-1K', from: 4, to: 6, min: 6 }, text: 'ESP-HOUSE-1K 4 → 6 (minimum 6)' }],
+  left_out: [{ code: 'qo_discontinued', values: { sku: 'DISC-1' }, text: 'DISC-1 is discontinued' }, { code: 'qo_no_sku', values: { name: 'Gift wrap' }, text: 'Gift wrap has no SKU' }],
+};
 const fillList = async (page) => {
   await page.locator('#b input[name=name]').fill('Saturday market');
   await page.locator('#b textarea[name=lines]').fill('ESP-HOUS-1K 12\nCUP-12-1000 3');
@@ -374,6 +380,12 @@ const SHOTS = [
   ['sl-none-added', 'saved_lists', 'content', {}, { 'GET /lists': lists, 'POST /lists/check': { ...listCheck, lines: [] } }, 900, async (page) => { await page.locator('#b button[aria-label="Add Weekly café order to your cart"]').click(); }, { cart: 'ok', check: says('Nothing on "Weekly café order" can be added to your cart: OAT-B-12 is out of stock.') }],
   ['sl-empty', 'saved_lists', 'account', {}, { 'GET /lists': { ...lists, lists: [] } }, 1100, null, { in: 'account', check: says('No saved lists yet.') }],
   ['sl-full', 'saved_lists', 'content', {}, { 'GET /lists': { ...lists, max_lists: 2 } }, 900, null, { check: all(says('Your company keeps 2 lists'), saysNot('New list')) }],
+  ['sl-order', 'saved_lists', 'account', {}, { 'GET /lists': lists }, 1100, null, { in: 'account', page: onOrder, check: all(says('Save this order as a list', 'Everyone who orders for your company'), async (page) => ((await page.locator('#b input[name=name]').inputValue()) === 'Order 1042' ? [] : ['name not prefilled'])) }],
+  ['sl-order-phone', 'saved_lists', 'account', {}, { 'GET /lists': lists }, 358, null, { in: 'account', page: onOrder }],
+  ['sl-order-saved', 'saved_lists', 'account', {}, { 'GET /lists': lists, 'POST /lists/save': orderSaved }, 1100, async (page) => { await page.locator('#b form button[type=submit]').click(); }, { in: 'account', page: onOrder, check: all(says('Saved as "Order 1042". Find it under Saved lists in your account. Rounded up: ESP-HOUSE-1K 4 → 6 (minimum 6). Left out: DISC-1 is discontinued; Gift wrap has no SKU.'), saysNot('List name')) }],
+  ['sl-order-taken', 'saved_lists', 'account', {}, { 'GET /lists': lists, 'POST /lists/save': [422, { errors: { name: 'Your company already has a list named "Order 1042".' } }] }, 1100, async (page) => { await page.locator('#b form button[type=submit]').click(); }, { in: 'account', page: onOrder, check: says('Your company already has a list named "Order 1042".') }],
+  ['sl-order-not-buyer', 'saved_lists', 'account', {}, { 'GET /lists': { approved: false, signed_in: true } }, 760, null, { in: 'account', page: onOrder, check: saysNot('Save this order', 'Something went wrong') }],
+  ['sl-order-overview', 'saved_lists', 'account', {}, { 'GET /lists': lists }, 900, null, { in: 'account', page: { type: 'account', view: 'orders' }, check: saysNot('Save this order', 'Saved lists') }],
   ['sl-loading', 'saved_lists', 'content', {}, { 'GET /lists': 'never' }, 760],
   ['sl-error', 'saved_lists', 'content', {}, { 'GET /lists': [500, { error: 'Something went wrong. Please try again.' }] }, 760],
   ['sl-guest', 'saved_lists', 'content', {}, { 'GET /lists': { approved: false, signed_in: false } }, 760, null, { check: async (page) => ((await shown(page)) ? ['a guest sees the block'] : []) }],

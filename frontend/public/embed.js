@@ -185,6 +185,8 @@
     "qo_case_over_max": "{sku}: its case size takes it over 9999",
     "qo_round_case": "{sku} {from} → {to} (sold in cases of {inc})",
     "qo_round_min": "{sku} {from} → {to} (minimum {min})",
+    "qo_no_sku": "{name} has no SKU",
+    "qo_more_lines": "{count} more lines: a list holds {max}",
     "qo_and_more": {
       "one": "and {count} more",
       "other": "and {count} more"
@@ -232,6 +234,9 @@
     "sl_deleting": "Deleting…",
     "sl_deleted": "Deleted \"{name}\".",
     "sl_full": "Your company keeps {max} lists, the most it can. Delete one to make another.",
+    "sl_order_title": "Save this order as a list",
+    "sl_order_name": "Order {number}",
+    "sl_left_out": "Left out: {list}",
     "vg_title": "Bulk order",
     "vg_text": "Enter a quantity for each option you want, then add them all to your cart at once.",
     "vg_qty_named": "Quantity of {name}",
@@ -1587,7 +1592,8 @@ th.num,td.num{text-align:right;padding-right:0}
   // What the app's check says (its problems and roundings: one of these words and its values) in the block's words; the
   // app's English for anything else
   const QO_SAID = ['qo_not_sku', 'qo_bad_qty', 'qo_line_unreadable', 'qo_line_not_sku', 'qo_line_bad_qty', 'qo_total_qty', 'qo_too_many', 'qo_has_options',
-    'qo_discontinued', 'qo_out_of_stock', 'qo_subscription_only', 'qo_not_found', 'qo_unavailable', 'qo_case_over_max', 'qo_round_case', 'qo_round_min'];
+    'qo_discontinued', 'qo_out_of_stock', 'qo_subscription_only', 'qo_not_found', 'qo_unavailable', 'qo_case_over_max', 'qo_round_case', 'qo_round_min',
+    'qo_no_sku', 'qo_more_lines'];
   const saidText = (t, s) => (s && QO_SAID.includes(s.code) && s.values && typeof s.values === 'object' ? t(s.code, s.values) : s && typeof s.text === 'string' ? s.text : '');
   // "a; b; c; and 4 more." (at most 3 by name)
   const listText = (t, texts) => `${texts.slice(0, 3).join('; ')}${texts.length > 3 ? `; ${t('qo_and_more', { count: texts.length - 3 })}` : ''}.`;
@@ -1903,11 +1909,81 @@ th.num,td.num{text-align:right;padding-right:0}
 
   // ---------- Saved lists ----------
 
+  // The Saved lists block on an order in the account (context.page {view: 'order', id, number}): the order saved as a
+  // new list, named "Order <number>" unless the buyer changes it. Lines that can't be on a list are left out and named
+  // once it's saved. Nothing for anyone but an approved buyer.
+  function saveOrder(box, context, t, alive) {
+    const page = context.page;
+    const worded = (list) => (Array.isArray(list) ? list.map((s) => saidText(t, s)).filter(Boolean) : []);
+    function load() {
+      loading(box, t);
+      call(context, '/lists').then(
+        (v) => alive() && (v && v.approved === true ? render() : box.replaceChildren()),
+        (err) => alive() && failed(box, t, err, load),
+      );
+    }
+    function render() {
+      const sk = fieldKit(t);
+      const button = h('button', { type: 'submit', class: 'btn' }, t('sl_save'));
+      const status = h('div', { class: 'status', role: 'status', 'aria-live': 'polite' });
+      const form = h('form', { novalidate: true },
+        sk.note,
+        sk.field('name', t('sl_name'), { required: true, max: 80, auto: 'off', value: page.number ? t('sl_order_name', { number: page.number }) : '' }),
+        h('div', { class: 'btns' }, button));
+      box.replaceChildren(h('div', { class: 'card' },
+        h(headingTag(context), null, t('sl_order_title')),
+        h('p', { class: 'lead' }, t('qo_save_hint')),
+        status,
+        form));
+      let working = false;
+      form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (working) return;
+        sk.clear();
+        const name = sk.values().name.trim();
+        if (!name) return sk.refused({ name: t('sl_name_empty') });
+        working = true;
+        const label = Array.from(button.childNodes);
+        button.disabled = true;
+        button.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('sl_saving'));
+        try {
+          const answer = await call(context, '/lists/save', { order_id: page.id, name });
+          if (!alive()) return;
+          if (answer.errors) {
+            const texts = worded(answer.problems);
+            if (answer.errors.name) sk.refused({ name: answer.errors.name });
+            else sk.refused({ _form: texts.length ? t('sl_not_saved', { list: listText(t, texts) }) : answer.errors._form || t('failed') });
+            return;
+          }
+          const rounding = worded(answer.rounding);
+          const left = worded(answer.left_out);
+          form.remove();
+          status.replaceChildren(h('div', { class: `note ${left.length ? 'info' : 'success'}` }, h('p', null, [
+            t('qo_saved', { name }),
+            rounding.length ? t('qo_rounded_list', { list: rounding.join('; ') }) : '',
+            left.length ? t('sl_left_out', { list: listText(t, left) }) : '',
+          ].filter(Boolean).join(' '))));
+        } catch (err) {
+          if (alive()) sk.refused({ _form: err.message });
+        } finally {
+          button.disabled = false;
+          button.replaceChildren(...label);
+          working = false;
+        }
+      });
+    }
+    load();
+  }
+
   // The signed-in buyer's company's saved lists: named lists of SKUs and quantities that every buyer in the company
   // uses and changes. A list goes to the cart in one step (checked first, as quick order checks its rows), shows its
   // items, and opens to change or delete. Nothing for anyone else.
   function mountLists(element, context) {
     const { box, t, alive, stop } = setup(element, context, 'sl_title');
+    if (inAccount(context) && context.page.view === 'order') {
+      if (typeof context.page.id === 'string' && !isSample(context)) saveOrder(box, context, t, alive);
+      return stop;
+    }
     if (!accountOverview(context)) return stop;
     const props = context.props || {};
     const locale = localeOf(context);

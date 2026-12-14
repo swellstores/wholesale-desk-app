@@ -5,8 +5,9 @@ import { formError, message, refuse, type ActionAnswer } from './bridge';
 import type { Buyer } from './companies';
 import {
   MAX_QTY, MAX_SKUS, cartLinesOf, checkQuickOrder, errorsOf, parseQuickOrder, resolveSkus, roundQuantity, roundingSaid, said, summarize,
-  type Problem, type QuickOrderCheck, type Rounding, type Said,
+  type Entry, type Problem, type QuickOrderCheck, type Rounding, type Said,
 } from './quick-order';
+import { cartItems, quoteItemsOf } from './quotes';
 import type { StoreApi } from './store-api';
 import { LISTS, isObj, isRecordId, oneLine, resultsOf, type Obj } from './util';
 
@@ -19,7 +20,7 @@ export interface ListSummary { id: string; name: string; line_count: number; uni
 export interface SavedList extends ListSummary { lines: ListLine[] }
 export interface ListsData { approved: true; company: string | null; lists: ListSummary[] | SavedList[]; max_lists: number; max_lines: number }
 // The block's answers also carry the problems and roundings one by one, to word them in the page's language
-export type ListAnswer = ActionAnswer & { problems?: Problem[]; rounding?: Said[] };
+export type ListAnswer = ActionAnswer & { problems?: Problem[]; rounding?: Said[]; left_out?: Said[] };
 
 const GONE = formError('That list was deleted. Reload the page to see your company\'s lists.');
 
@@ -72,15 +73,48 @@ export async function listsData(api: Pick<StoreApi, 'get'>, buyer: Buyer, withLi
   };
 }
 
+// One of the signed-in buyer's own orders, or null
+async function readOrder(api: Pick<StoreApi, 'get'>, buyer: Buyer, id: string): Promise<Obj | null> {
+  if (!isRecordId(id)) return null;
+  const order = await api.get(`/orders/${id}`, { fields: 'id,number,account_id,items' });
+  return isObj(order) && String(order.account_id) === String(buyer.accountId) ? order : null;
+}
+
+// An order's lines as a list's entries (a SKU on several lines once, its quantities added up), and the lines it can't
+// keep: one without a SKU, and any after the first 100 SKUs
+async function orderEntries(api: Pick<StoreApi, 'get'>, order: Obj): Promise<{ entries: Entry[]; left: Problem[] }> {
+  const items = await quoteItemsOf(api, cartItems(order));
+  const merged = new Map<string, Entry>();
+  const left: Problem[] = [];
+  for (const it of items) {
+    if (!it.sku) {
+      left.push({ field: 'lines', ...said('qo_no_sku', { name: [it.product_name, it.variant_name].filter(Boolean).join(' – ') || it.product_id }) });
+      continue;
+    }
+    const key = it.sku.toLowerCase();
+    const seen = merged.get(key);
+    if (seen) seen.quantity = Math.min(seen.quantity + it.quantity, MAX_QTY);
+    else merged.set(key, { sku: it.sku, key, quantity: Math.min(it.quantity, MAX_QTY), field: 'lines' });
+  }
+  const entries = [...merged.values()];
+  if (entries.length > MAX_LIST_LINES) left.push({ field: 'lines', ...said('qo_more_lines', { count: entries.length - MAX_LIST_LINES, max: MAX_LIST_LINES }) });
+  return { entries: entries.slice(0, MAX_LIST_LINES), left };
+}
+
 // A list as quick order's pasted lines
 const textOf = (list: Obj): string => linesOf(list).map((l) => `${l.sku}\t${l.quantity}`).join('\n');
 
 // save_list {id?, name, lines} (or quick order's rows, sku_N/qty_N): each SKU must be one the buyer can order; out of
 // stock is fine, it may be back by the next order. Quantities are rounded up to the product's minimum and case size.
+// save_list {order_id, name?} saves one of the buyer's own orders as a new list (named "Order <number>" when no name
+// is given): its lines that can't be on a list are left out and named (left_out), rather than refusing the list.
 export async function saveList(api: StoreApi, buyer: Buyer, input: Obj): Promise<ListAnswer> {
   const companyId = String(buyer.company.id);
-  const id = oneLine(input.id, 40);
-  const name = oneLine(input.name, MAX_NAME);
+  const orderId = oneLine(input.order_id, 40);
+  const order = orderId ? await readOrder(api, buyer, orderId) : null;
+  if (orderId && !order) return formError('That order isn\'t one of yours.');
+  const id = order ? '' : oneLine(input.id, 40);
+  const name = oneLine(input.name, MAX_NAME) || (order ? oneLine(`Order ${order.number ?? ''}`, MAX_NAME) : '');
   const lists = await companyLists(api, companyId);
   const current = id ? lists.find((l) => String(l.id) === id) ?? null : null;
   if (id && !current) return GONE;
@@ -88,11 +122,11 @@ export async function saveList(api: StoreApi, buyer: Buyer, input: Obj): Promise
   if (lists.some((l) => l !== current && nameOf(l).toLowerCase() === name.toLowerCase())) return refuse({ name: `Your company already has a list named "${name}".` });
   if (!current && lists.length >= MAX_LISTS) return formError(`Your company keeps ${MAX_LISTS} lists, the most it can. Delete one to save another.`);
 
-  const { entries, problems } = parseQuickOrder(input);
+  const { entries, problems, left } = order ? { ...(await orderEntries(api, order)), problems: [] } : { ...parseQuickOrder(input), left: [] };
   if (problems.length) return { ...refuse(errorsOf(problems)), problems };
-  if (!entries.length) return refuse({ lines: 'Enter at least one SKU and quantity.' });
+  if (!order && !entries.length) return refuse({ lines: 'Enter at least one SKU and quantity.' });
 
-  const resolved = await resolveSkus(api, entries.map((e) => e.sku), buyer.account.group);
+  const resolved = entries.length ? await resolveSkus(api, entries.map((e) => e.sku), buyer.account.group) : new Map();
   const lines: ListLine[] = [];
   const found: Problem[] = [];
   const rounded: Rounding[] = [];
@@ -111,14 +145,18 @@ export async function saveList(api: StoreApi, buyer: Buyer, input: Obj): Promise
     if (quantity !== e.quantity) rounded.push({ sku: e.sku, from: e.quantity, to: quantity, min: r.ok.min, inc: r.ok.inc });
     lines.push({ sku: e.sku, name: r.ok.name.slice(0, 200), quantity });
   }
-  if (found.length) return { ...refuse(errorsOf(found)), problems: found };
+  if (found.length && !order) return { ...refuse(errorsOf(found)), problems: found };
+  const leftOut = [...found, ...left];
+  if (!lines.length) return { ...formError(`Nothing on this order can be saved as a list: ${summarize(leftOut.map((p) => p.text))}`), problems: leftOut };
 
   const fields = { name, lines, updated_by: buyer.accountId, updated_by_name: firstName(buyer.account) };
   if (current) await api.put(`${LISTS}/${current.id}`, { $set: fields });
   else await api.post(LISTS, { company_id: companyId, ...fields, created_by: buyer.accountId });
   const rounding = rounded.map(roundingSaid);
   const roundedText = rounding.length ? ` Rounded up: ${summarize(rounding.map((s) => s.text))}` : '';
-  return { message: message(`Saved "${name}".${roundedText}`), reload: true, rounding };
+  const leftText = leftOut.length ? ` Left out: ${summarize(leftOut.map((p) => p.text))}` : '';
+  const leftSaid = leftOut.map(({ code, values, text }) => ({ code, values, text }));
+  return { message: message(`Saved "${name}".${roundedText}${leftText}`, leftOut.length ? 'info' : 'success'), reload: true, rounding, ...(leftSaid.length ? { left_out: leftSaid } : {}) };
 }
 
 // delete_list {id}

@@ -34,6 +34,8 @@ export const QO_WORDS = {
   qo_case_over_max: '{sku}: its case size takes it over 9999',
   qo_round_case: '{sku} {from} → {to} (sold in cases of {inc})',
   qo_round_min: '{sku} {from} → {to} (minimum {min})',
+  qo_no_sku: '{name} has no SKU',
+  qo_more_lines: '{count} more lines: a list holds {max}',
 } as const;
 export type QoWord = keyof typeof QO_WORDS;
 export type Values = Record<string, string | number>;

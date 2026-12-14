@@ -797,12 +797,17 @@
 			{
 				"id": "save_list",
 				"label": "Save a list",
-				"description": "Saves a named list of SKUs and quantities for the signed-in buyer's company: a new list, or the list with id. Each SKU must be one the buyer can order; quantities are rounded up to case sizes.",
+				"description": "Saves a named list of SKUs and quantities for the signed-in buyer's company: a new list, or the list with id. Each SKU must be one the buyer can order; quantities are rounded up to case sizes. With order_id: one of the buyer's own orders as a new list, leaving out lines that can't be on it.",
 				"function": "storefront-lists",
 				"requires": "account",
 				"fields": [
 					{
 						"id": "id",
+						"type": "hidden",
+						"max": 24
+					},
+					{
+						"id": "order_id",
 						"type": "hidden",
 						"max": 24
 					},
@@ -1115,7 +1120,7 @@
 				{
 					"id": "saved_lists",
 					"label": "Saved lists",
-					"description": "An approved buyer's saved lists, shared with their company: add a whole list to the cart, see what's on it, and make, change or delete lists. Hidden for everyone else.",
+					"description": "An approved buyer's saved lists, shared with their company: add a whole list to the cart, see what's on it, and make, change or delete lists. On an order in the account, it saves that order as a list. Hidden for everyone else.",
 					"icon": "bookmark",
 					"pages": [
 						"account",
@@ -1422,7 +1427,7 @@
 					"id": "po_and_quote",
 					"label": "PO number and quote",
 					"description": "On the cart, for approved buyers: a PO number for their order, and a button to request a quote for the cart instead of checking out. Hidden for everyone else.",
-					"icon": "file-text",
+					"icon": "cart",
 					"pages": [
 						"cart"
 					],
@@ -1649,6 +1654,8 @@
 				"qo_case_over_max": "{sku}: its case size takes it over 9999",
 				"qo_round_case": "{sku} {from} → {to} (sold in cases of {inc})",
 				"qo_round_min": "{sku} {from} → {to} (minimum {min})",
+				"qo_no_sku": "{name} has no SKU",
+				"qo_more_lines": "{count} more lines: a list holds {max}",
 				"qo_and_more": {
 					"one": "and {count} more",
 					"other": "and {count} more"
@@ -1696,6 +1703,9 @@
 				"sl_deleting": "Deleting…",
 				"sl_deleted": "Deleted \"{name}\".",
 				"sl_full": "Your company keeps {max} lists, the most it can. Delete one to make another.",
+				"sl_order_title": "Save this order as a list",
+				"sl_order_name": "Order {number}",
+				"sl_left_out": "Left out: {list}",
 				"vg_title": "Bulk order",
 				"vg_text": "Enter a quantity for each option you want, then add them all to your cart at once.",
 				"vg_qty_named": "Quantity of {name}",
@@ -1957,6 +1967,8 @@
 				"qo_case_over_max": "Quick order: rounding up to the case size takes the quantity over 9999",
 				"qo_round_case": "Quick order: a quantity rounded up to a multiple of the case size, in “Rounded up: …”",
 				"qo_round_min": "Quick order: a quantity rounded up to the minimum, in “Rounded up: …”",
+				"qo_no_sku": "Saved lists: an order’s line left out of the list because its product has no SKU; {name} is the product",
+				"qo_more_lines": "Saved lists: an order’s lines left out because a list holds at most {max} SKUs",
 				"qo_and_more": "Quick order: ends a row’s or the pasted list’s problems when there are more than 3",
 				"qo_save": "Quick order: opens a form to keep the rows as one of the company’s saved lists",
 				"qo_save_title": "Quick order: the heading of the Save as list form",
@@ -1992,6 +2004,9 @@
 				"sl_deleting": "Saved lists: while the list is deleted",
 				"sl_deleted": "Saved lists: after a list is deleted",
 				"sl_full": "Saved lists: when the company has the most lists it can keep",
+				"sl_order_title": "Saved lists, on an order in the account: the heading",
+				"sl_order_name": "Saved lists, on an order in the account: the list name it suggests; {number} is the order number",
+				"sl_left_out": "Saved lists, on an order in the account: after the list is saved, the order’s lines that couldn’t go on it",
 				"vg_title": "Bulk order grid: the block’s heading",
 				"vg_text": "Bulk order grid: under the heading",
 				"vg_qty_named": "Bulk order grid: a quantity box, read aloud by screen readers; {name} is the option, like Navy / M",
