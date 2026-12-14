@@ -7,6 +7,7 @@
 // them; the company remembers each copy's address id to change or remove it.
 import { formError, message, refuse, type ActionAnswer } from './bridge';
 import { companyOfAccount, isApprovedBuyer, memberOf, readAccount, readCompany, wholesaleOf, type Buyer } from './companies';
+import { repContact, repOf, type RepContact } from './reps';
 import type { StoreApi } from './store-api';
 import { APP_ID, COMPANIES, DAY_MS, INVITES, errorText, isObj, isRecordId, mapLimit, oneLine, resultsOf, type Obj } from './util';
 
@@ -46,6 +47,7 @@ export interface CompanyData {
   country: string | null; // the store's country: the location form's first choice
   max_members: number;
   max_locations: number;
+  rep: RepContact | null; // the company's sales rep: the buyers' contact
 }
 
 const membersOf = (company: Obj): Obj[] => (Array.isArray(company.members) ? company.members.filter(isObj) : []);
@@ -88,9 +90,10 @@ export async function companyData(api: Pick<StoreApi, 'get'>, buyer: Buyer, stor
   const { company } = buyer;
   const admin = isAdmin(buyer);
   const ids = memberIdsOf(company).filter(isRecordId);
-  const [accounts, invites] = await Promise.all([
+  const [accounts, invites, rep] = await Promise.all([
     ids.length ? api.get('/accounts', { where: { id: { $in: ids } }, fields: 'id,first_name,last_name,email', limit: ids.length }) : null,
     admin ? api.get(INVITES, { where: pendingWhere(String(company.id), now), fields: 'id,email,role,date_created,date_expires', sort: 'date_created asc', limit: MAX_MEMBERS }) : null,
+    repOf(api, company.rep_id).catch(() => null),
   ]);
   const byId = new Map(resultsOf(accounts).map((a) => [String(a.id), a]));
   const roles = new Map(membersOf(company).map((m) => [String(m.account_id), roleOf(m.role)]));
@@ -111,6 +114,7 @@ export async function companyData(api: Pick<StoreApi, 'get'>, buyer: Buyer, stor
     country: storeCountryOf(store),
     max_members: MAX_MEMBERS,
     max_locations: MAX_LOCATIONS,
+    rep: repContact(rep),
   };
 }
 

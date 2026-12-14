@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { SwellButton, SwellStatus, SwellSwitch } from "@swell/swell-ui/react";
+import { SwellButton, SwellSelect, SwellSelectOption, SwellStatus, SwellSwitch } from "@swell/swell-ui/react";
 import { api, Badge, DateField, Dialog, Empty, formatDate, Loading, money, Panel, Shell, Stat, TextArea, TextField, useApi, useNotice } from "./shared";
 import { QUOTE_STATUS } from "./quotes";
 
@@ -13,6 +13,7 @@ interface Detail {
   invoices: Invoice[];
   quotes: { id: string; number: string; status: string; total: number | null; currency: string; date_created: string }[];
   defaults: { net_days: number; terms_method: string | null };
+  reps: { id: string; name: string; email: string }[];
 }
 
 // Ship-to locations the company's admins keep on the storefront; each buyer's address book has a copy
@@ -216,7 +217,7 @@ export default function CompanyPage({ id }: { id?: string }) {
 
         <div className="stack" style={{ gap: 20 }}>
           <Panel title="Details">
-            <CompanyDetails company={c} onSave={(body, done) => save(body, done)} />
+            <CompanyDetails company={c} reps={data.reps} onSave={(body, done) => save(body, done)} />
           </Panel>
           <Panel title="Tax exemption" actions={c.tax_exempt ? <Badge type="success">Exempt</Badge> : undefined}>
             <Exemption company={c} onSave={(body, done) => save(body, done)} />
@@ -343,17 +344,34 @@ function PaymentDialog({ open, onClose, invoices, onDone }: { open: boolean; onC
   );
 }
 
-function CompanyDetails({ company, onSave }: { company: Record<string, any>; onSave: (body: Record<string, unknown>, done: string) => void }) {
+const valueOf = (e: { currentTarget: unknown }) => (e.currentTarget as { value: string }).value;
+
+function CompanyDetails({ company, reps, onSave }: { company: Record<string, any>; reps: Detail["reps"]; onSave: (body: Record<string, unknown>, done: string) => void }) {
   const [group, setGroup] = useState(company.group || "");
   const [notes, setNotes] = useState(company.notes || "");
   const [email, setEmail] = useState(company.contact_email || "");
+  const [rep, setRep] = useState(company.rep_id || "");
   return (
     <>
       <TextField label="Customer group" hint="Its buyers move to this group and get its prices." value={group} onChange={setGroup} />
       <TextField label="Contact email" type="email" hint="Terms and reminder emails go here." value={email} onChange={setEmail} />
+      {reps.length > 0 ? (
+        <SwellSelect size="small" label="Sales rep" hint="The buyers' contact, emailed about this company's quote requests and overdue invoices." value={rep} onChange={(e) => setRep(valueOf(e))}>
+          <SwellSelectOption value="">No sales rep</SwellSelectOption>
+          {reps.map((r) => (
+            <SwellSelectOption key={r.id} value={r.id} hint={r.email}>
+              {r.name}
+            </SwellSelectOption>
+          ))}
+        </SwellSelect>
+      ) : (
+        <p className="small muted">
+          Sales rep: add your reps under <a href="/reps">Sales reps</a> to choose one here.
+        </p>
+      )}
       <TextArea label="Internal notes" value={notes} onChange={setNotes} />
       <div>
-        <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => onSave({ group, notes, contact_email: email }, "Saved.")}>
+        <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => onSave({ group, notes, contact_email: email, ...(reps.length ? { rep_id: rep || null } : {}) }, "Saved.")}>
           Save details
         </SwellButton>
       </div>

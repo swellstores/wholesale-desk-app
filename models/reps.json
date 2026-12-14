@@ -1,0 +1,25 @@
+{
+  "description": "Sales reps: the people at the store who look after wholesale companies. A company's rep is its buyers' contact and gets an email when the company requests a quote, an invoice of its goes overdue, or a business they invited applies.",
+  "label": "Sales reps",
+  "name_pattern": "{name}",
+  "fields": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "email": {
+      "type": "string",
+      "format": "email",
+      "required": true,
+      "description": "Where the rep's emails go; shown to buyers"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Shown to buyers, if given"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "The rep's own dashboard login (a store user id), set by the rep with This is me, for the Companies page's My accounts tab"
+    }
+  }
+}

@@ -17,10 +17,18 @@ describe('Wholesale info', () => {
       minimums: [{ group: 'trade', amount: { amount: 150, currency: 'USD', formatted: '$150.00' } }, { group: 'distributor', amount: { amount: 1000, currency: 'USD', formatted: '$1,000.00' } }],
       first_order_minimums: [{ group: 'trade', amount: { amount: 300, currency: 'USD', formatted: '$300.00' } }],
       approval_group: 'trade', net_days: 30, lead_time: 'Ships within 3 business days', contact_email: 'trade@harbor.com',
-      signed_in: false, approved: false, under_review: false,
+      signed_in: false, approved: false, under_review: false, rep: null,
     });
     expect(fake.reads('/accounts')).toEqual([]);
     expect(fake.reads(APPLICATIONS)).toEqual([]);
+  });
+
+  it('an approved buyer\'s sales rep, their contact; nothing for a deleted rep', async () => {
+    const rep = { id: 'e00000000000000000000001', name: 'Jordan Lee', email: 'jordan@harbor-roasters.com', phone: '+1 503 555 0170', user_id: 'user:staff1' };
+    const fake = fakeSwell({ settings, db: { ...buyerDb({ company: { rep_id: rep.id } }), 'apps/wholesale_desk/reps': [rep] } });
+    expect((await wholesaleInfo(fake.swell as never, context(ids.account))).rep).toEqual({ name: 'Jordan Lee', email: 'jordan@harbor-roasters.com', phone: '+1 503 555 0170' });
+    const deleted = fakeSwell({ settings, db: buyerDb({ company: { rep_id: rep.id } }) });
+    expect((await wholesaleInfo(deleted.swell as never, context(ids.account))).rep).toBeNull();
   });
 
   it('an approved buyer; an applicant under review; a declined applicant may apply again', async () => {

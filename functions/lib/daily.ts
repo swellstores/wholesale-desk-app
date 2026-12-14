@@ -4,7 +4,8 @@ import { OPEN_TERMS, OPEN_TERMS_FIELDS, wholesaleOf } from './companies';
 import type { TermsSettings } from './settings';
 import { baseAmount, owed } from './money';
 import { APP_ID, APPLICATIONS, COMPANIES, DAY_MS, QUOTES, REMINDERS, errorText, isNum, isRecordId, mapLimit, resultsOf, round2, type Obj } from './util';
-import { swellPost, swellPut } from './write';
+import { notifyRep } from './reps';
+import { functionsApi, swellPost, swellPut } from './write';
 
 export const PAGE = 100;
 const CONCURRENCY = 5;
@@ -96,10 +97,11 @@ export async function sendReminders(swell: SwellAPI, ctx: ReminderCtx): Promise<
     const companyIds = [...new Set(due.map((x) => String(wholesaleOf(x.order).company_id ?? '')).filter(isRecordId))];
     const [accounts, companies] = await Promise.all([
       accountIds.length ? swell.get('/accounts', { where: { id: { $in: accountIds } }, fields: 'id,email', limit: accountIds.length }) : null,
-      companyIds.length ? swell.get(COMPANIES, { where: { id: { $in: companyIds } }, fields: 'id,reminders_paused', limit: companyIds.length }) : null,
+      companyIds.length ? swell.get(COMPANIES, { where: { id: { $in: companyIds } }, fields: 'id,name,reminders_paused,rep_id', limit: companyIds.length }) : null,
     ]);
     const emails = new Map(resultsOf(accounts).map((a) => [String(a.id), typeof a.email === 'string' ? a.email : '']));
     const paused = new Set(resultsOf(companies).filter((c) => c.reminders_paused === true).map((c) => String(c.id)));
+    const companyById = new Map(resultsOf(companies).map((c) => [String(c.id), c]));
     // a hold notice names how many of the company's invoices are past the hold
     const holdCount = new Map<string, number>();
     for (const x of due) if (x.kind === 'hold') {
@@ -133,6 +135,16 @@ export async function sendReminders(swell: SwellAPI, ctx: ReminderCtx): Promise<
         });
         await swellPut(swell, `/orders/${order.id}`, ctx.appValues({ reminder_sent: kind }));
         sent += 1;
+        // the company's sales rep hears when an invoice goes overdue (once: the order is marked)
+        if (kind === 'overdue') {
+          await notifyRep(functionsApi(swell), companyById.get(String(w.company_id ?? '')) ?? null, {
+            kind: 'overdue',
+            number: typeof w.invoice_number === 'string' ? w.invoice_number : `${terms.invoice_prefix}${String(order.number ?? '')}`,
+            amount: owed(order),
+            ...(typeof order.currency === 'string' ? { currency: order.currency } : {}),
+            ...(typeof w.date_due === 'string' ? { date_due: w.date_due } : {}),
+          });
+        }
       } catch (err) {
         console.error(`wholesale: daily: reminder for order ${order.id} failed: ${errorText(err)}`);
       }

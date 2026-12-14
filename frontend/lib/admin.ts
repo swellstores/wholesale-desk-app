@@ -209,10 +209,18 @@ export async function newQuote(backend: SwellBackendAPI, context: SwellRequestCo
 // ---------------------------------------------------------------------------------------------------------------
 // Companies
 
-export async function listCompanies(backend: SwellBackendAPI, context: SwellRequestContext, params: URLSearchParams) {
+export async function listCompanies(backend: SwellBackendAPI, context: SwellRequestContext, params: URLSearchParams, user = "admin") {
   const p = pathsOf(context);
   const tab = params.get("tab") || "all";
   const where: Obj = {};
+  const reps = await allReps(backend, context);
+  const mine = reps.find((r) => user !== "admin" && r.user_id === user) ?? null;
+  // My accounts without a linked rep: nothing (rep_id null would be every company without a rep)
+  if (tab === "mine" && !mine) return { results: [], count: 0, page: 1, pages: 1, my_rep: null, rep: null };
+  if (tab === "mine") where.rep_id = mine!.id;
+  // ?rep=<id>: one rep's companies (the Sales reps page links here)
+  const repFilter = reps.find((r) => r.id === params.get("rep")) ?? null;
+  if (repFilter && tab !== "mine") where.rep_id = repFilter.id;
   if (tab === "terms") where.net_days = { $gt: 0 };
   if (tab === "paused") where.terms_hold = true;
   if (tab === "exempt") where.tax_exempt = true;
@@ -220,7 +228,7 @@ export async function listCompanies(backend: SwellBackendAPI, context: SwellRequ
   const search = searchOf(params);
   if (search) where.name = { $regex: escapeRegex(search), $options: "i" };
   const page = pageOf(params);
-  const list = await backend.get(p.companies, { where, sort: "name asc", limit: PAGE, page, fields: "id,name,group,net_days,credit_limit,credit_used,terms_hold,tax_exempt,member_ids,approved_at" });
+  const list = await backend.get(p.companies, { where, sort: "name asc", limit: PAGE, page, fields: "id,name,group,net_days,credit_limit,credit_used,terms_hold,tax_exempt,member_ids,approved_at,rep_id" });
   const companies = resultsOf(list);
   // overdue per company, from open orders on terms
   const ids = companies.map((c) => String(c.id));
@@ -234,8 +242,14 @@ export async function listCompanies(backend: SwellBackendAPI, context: SwellRequ
   }
   const count = isObj(list) ? Number(list.count) || 0 : 0;
   return {
-    results: companies.map((c) => ({ ...c, buyers: Array.isArray(c.member_ids) ? c.member_ids.length : 0, member_ids: undefined, overdue: overdue.get(String(c.id)) ?? 0, terms: termsOf(c) })),
+    results: companies.map((c) => ({
+      ...c, buyers: Array.isArray(c.member_ids) ? c.member_ids.length : 0, member_ids: undefined, overdue: overdue.get(String(c.id)) ?? 0, terms: termsOf(c),
+      rep: reps.find((r) => r.id === c.rep_id)?.name ?? null,
+    })),
     count, page, pages: Math.max(1, Math.ceil(count / PAGE)),
+    // the signed-in store user's own rep record, for the My accounts tab
+    my_rep: mine ? { id: mine.id, name: mine.name } : null,
+    rep: repFilter && tab !== "mine" ? { id: repFilter.id, name: repFilter.name } : null,
   };
 }
 
@@ -245,11 +259,12 @@ export async function getCompany(backend: SwellBackendAPI, context: SwellRequest
   const company = (isObj(record) && record.id ? record : await backend.get(`${p.companies}/${requireId(id, "company")}`)) as Obj | null;
   if (!isObj(company) || !company.id) fail("Unknown company", 404);
   const memberIds: string[] = Array.isArray(company!.member_ids) ? company!.member_ids.map(String) : [];
-  const [members, orders, quotes, settings] = await Promise.all([
+  const [members, orders, quotes, settings, reps] = await Promise.all([
     memberIds.length ? backend.get("/accounts", { where: { id: { $in: memberIds } }, fields: "id,name,first_name,last_name,email,group,date_last_order", limit: memberIds.length }) : null,
     openTermsOrders(backend, context.appId, { [`$app.${context.appId}.company_id`]: company!.id }),
     backend.get(p.quotes, { where: { company_id: company!.id }, fields: "id,number,status,total,currency,date_created", sort: "date_created desc", limit: 10 }),
     settingsOf(backend),
+    allReps(backend, context),
   ]);
   const roles = new Map((Array.isArray(company!.members) ? company!.members : []).filter(isObj).map((m: Obj) => [String(m.account_id), m.role]));
   const used = round2(orders.reduce((s, o) => s + baseAmount(o, owed(o)), 0));
@@ -265,6 +280,7 @@ export async function getCompany(backend: SwellBackendAPI, context: SwellRequest
     })),
     quotes: resultsOf(quotes),
     defaults: { net_days: settings.default_net_days, terms_method: settings.terms_method },
+    reps: reps.map((r) => ({ id: r.id, name: r.name, email: r.email })),
   };
 }
 
@@ -296,6 +312,11 @@ export async function updateCompany(backend: SwellBackendAPI, context: SwellRequ
   }
   if ("notes" in body) update.notes = String(body.notes || "").slice(0, 4000);
   if ("contact_email" in body) update.contact_email = String(body.contact_email || "").trim().toLowerCase().slice(0, 254);
+  if ("rep_id" in body) {
+    const rep = body.rep_id ? String(body.rep_id) : null;
+    if (rep && !(ID.test(rep) && (await allReps(backend, context)).some((r) => r.id === rep))) fail("That sales rep was deleted. Reload the page to see the current reps.");
+    update.rep_id = rep;
+  }
   if (isObj(body.certificate)) {
     const c = body.certificate;
     update.certificate = {
@@ -709,10 +730,13 @@ export async function inviteBusinesses(backend: SwellBackendAPI, context: SwellR
   const now = Date.now();
   const pending = good.length ? resultsOf(await backend.get(p.invites, { where: { kind: "business", status: "pending", email: { $in: good.map((g) => g.email) } }, fields: "id", limit: 1000 })) : [];
   for (const old of pending) await backend.put(`${p.invites}/${old.id}`, { status: "canceled" });
+  // the inviting store user's sales rep becomes the company's
+  const rep = user !== "admin" ? (await allReps(backend, context)).find((r) => r.user_id === user) : undefined;
   for (const { row: _row, ...g } of good) {
     await backend.post(p.invites, {
       kind: "business",
       ...g,
+      ...(rep ? { rep_id: rep.id } : {}),
       staff: user,
       token: newToken(),
       status: "pending",
@@ -741,4 +765,81 @@ export async function changeInvite(backend: SwellBackendAPI, context: SwellReque
     return { done: true };
   }
   fail("Cancel or resend.");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sales reps: the store's people who look after companies (functions/lib/reps.ts emails them). Each can link their own
+// dashboard login (This is me) for the Companies page's My accounts tab; a login is linked to one rep at most.
+
+export const MAX_REPS = 100;
+export interface Rep { id: string; name: string; email: string; phone: string; user_id: string | null }
+
+async function allReps(backend: SwellBackendAPI, context: SwellRequestContext): Promise<Rep[]> {
+  const list = await backend.get(pathsOf(context).reps, { fields: "id,name,email,phone,user_id", sort: "name asc", limit: MAX_REPS });
+  return resultsOf(list).map((r) => ({
+    id: String(r.id), name: String(r.name ?? ""), email: String(r.email ?? ""), phone: typeof r.phone === "string" ? r.phone : "",
+    user_id: typeof r.user_id === "string" && r.user_id ? r.user_id : null,
+  }));
+}
+
+// The reps by name: how many companies each looks after, and which is the signed-in user
+export async function listReps(backend: SwellBackendAPI, context: SwellRequestContext, user: string) {
+  const [reps, assigned] = await Promise.all([
+    allReps(backend, context),
+    backend.get(pathsOf(context).companies, { where: { rep_id: { $ne: null } }, fields: "id,rep_id", limit: 1000 }),
+  ]);
+  const counts = new Map<string, number>();
+  for (const c of resultsOf(assigned)) counts.set(String(c.rep_id), (counts.get(String(c.rep_id)) ?? 0) + 1);
+  return {
+    results: reps.map(({ user_id, ...r }) => ({ ...r, companies: counts.get(r.id) ?? 0, me: user !== "admin" && user_id === user, linked: Boolean(user_id) })),
+    can_link: user !== "admin",
+    max: MAX_REPS,
+  };
+}
+
+// {name, email, phone}: a new rep (id null) or changes to one; {me: true|false}: link or unlink the signed-in user
+export async function saveRep(backend: SwellBackendAPI, context: SwellRequestContext, id: string | null, body: Obj, user: string) {
+  const p = pathsOf(context);
+  const reps = await allReps(backend, context);
+  const rep = id ? reps.find((r) => r.id === requireId(id, "sales rep")) : null;
+  if (id && !rep) fail("That sales rep was deleted. Reload the page to see the current reps.", 404);
+  if ("me" in body) {
+    if (!rep) fail("Choose a sales rep.");
+    if (user === "admin") fail("Your dashboard login couldn't be read. Reload the page and try again.");
+    if (body.me === true) {
+      for (const other of reps) if (other.user_id === user && other.id !== rep!.id) await backend.put(`${p.reps}/${other.id}`, { user_id: null });
+      await backend.put(`${p.reps}/${rep!.id}`, { user_id: user });
+    } else if (rep!.user_id === user) {
+      await backend.put(`${p.reps}/${rep!.id}`, { user_id: null });
+    }
+    return listReps(backend, context, user);
+  }
+  const name = String(body.name ?? "").trim().slice(0, 100);
+  const email = String(body.email ?? "").trim().toLowerCase().slice(0, 254);
+  const phone = String(body.phone ?? "").trim().slice(0, 40);
+  if (!name) fail("Enter the rep's name.");
+  if (!EMAIL_RE.test(email)) fail("Enter the rep's email address, like jordan@example.com.");
+  if (reps.some((r) => r.id !== rep?.id && r.email.toLowerCase() === email)) fail(`${email} is already a sales rep.`);
+  if (!rep && reps.length >= MAX_REPS) fail(`You can have up to ${MAX_REPS} sales reps.`);
+  if (rep) await backend.put(`${p.reps}/${rep.id}`, { name, email, phone: phone || null });
+  else await backend.post(p.reps, { name, email, ...(phone ? { phone } : {}) });
+  return listReps(backend, context, user);
+}
+
+// Deletes a rep: its companies and pending invitations are left without one
+export async function deleteRep(backend: SwellBackendAPI, context: SwellRequestContext, id: string, user: string) {
+  const p = pathsOf(context);
+  requireId(id, "sales rep");
+  for (const [path, where] of [[p.companies, { rep_id: id }], [p.invites, { rep_id: id, status: "pending" }]] as const) {
+    // every id first: a read right after a write can still return the old record
+    const ids: string[] = [];
+    for (let page = 1; ; page++) {
+      const found = resultsOf(await backend.get(path, { where, fields: "id", sort: "id asc", limit: 100, page }));
+      ids.push(...found.map((r) => String(r.id)));
+      if (found.length < 100) break;
+    }
+    for (const rid of ids) await backend.put(`${path}/${rid}`, { rep_id: null });
+  }
+  await backend.delete(`${p.reps}/${id}`);
+  return listReps(backend, context, user);
 }

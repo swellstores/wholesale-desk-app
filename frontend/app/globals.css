@@ -115,6 +115,9 @@ p {
 .spread {
   justify-content: space-between;
 }
+.nowrap {
+  white-space: nowrap;
+}
 .stack {
   display: grid;
   gap: 12px;

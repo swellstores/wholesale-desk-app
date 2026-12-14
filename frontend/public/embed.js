@@ -271,6 +271,7 @@
     "info_prices_busy": "Preparing…",
     "info_prices_hint": "Your prices with SKUs, minimums and case sizes, as a spreadsheet (CSV).",
     "info_prices_file": "price-list",
+    "rep_title": "Your sales rep:",
     "co_title": "Your company",
     "co_buyers": "Buyers",
     "co_admin": "Admin",
@@ -513,6 +514,8 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
 .items>summary .icon{width:16px;height:16px}
 .items table{margin-top:6px;font-size:.9375em}.items th,.items td{padding:8px 8px 8px 0}.items tbody tr:last-child td{border-bottom:0}
 th.num,td.num{text-align:right;padding-right:0}
+/* a company's sales rep */
+.rep{margin:0;overflow-wrap:anywhere}.rep a[href^="tel:"]{white-space:nowrap}
 /* bulk order grid */
 .vg{width:auto;min-width:100%}
 .vg th[scope=row]{font-weight:600;white-space:nowrap;padding-right:16px;vertical-align:middle}
@@ -539,6 +542,18 @@ th.num,td.num{text-align:right;padding-right:0}
     pin: [['path', { d: 'M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0113 0c0 5.4-6.5 11-6.5 11z' }], ['circle', { cx: 12, cy: 10, r: 2.5 }]],
     download: [['path', { d: 'M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19.5h14' }]],
   };
+
+  // A company's sales rep, the buyer's contact: name, email and phone (each a link)
+  function repLine(t, rep, small) {
+    if (!rep || typeof rep.name !== 'string' || typeof rep.email !== 'string' || !/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(rep.email)) return null;
+    const phone = typeof rep.phone === 'string' ? rep.phone.trim() : '';
+    const dial = phone.replace(/[^\d+]/g, '');
+    return h('p', { class: small ? 'rep small' : 'rep' },
+      h('span', { class: 'muted' }, t('rep_title')), ' ',
+      h('strong', null, rep.name), h('span', { class: 'sep', 'aria-hidden': 'true' }, ' · '),
+      h('a', { href: `mailto:${rep.email}` }, rep.email),
+      phone ? [h('span', { class: 'sep', 'aria-hidden': 'true' }, ' · '), dial.length >= 5 ? h('a', { href: `tel:${dial}` }, phone) : phone] : null);
+  }
 
   // A small element builder: h('p', {class: 'x'}, 'text', child, [children]). Text is always set as text, never HTML.
   function h(tag, attrs, ...children) {
@@ -1119,7 +1134,7 @@ th.num,td.num{text-align:right;padding-right:0}
           h('p', { class: 'lead' }, text(props, 'text', t('info_text')))),
         facts.length ? h('dl', { class: 'facts info' }, facts) : null,
         next,
-        email ? h('p', { class: 'small muted' }, t('info_contact'), ' ', h('a', { href: `mailto:${email}` }, email)) : null));
+        (v.approved === true && repLine(t, v.rep, true)) || (email ? h('p', { class: 'small muted' }, t('info_contact'), ' ', h('a', { href: `mailto:${email}` }, email)) : null)));
     }
 
     if (isSample(context)) render(context.sample);
@@ -1398,6 +1413,7 @@ th.num,td.num{text-align:right;padding-right:0}
 
       box.replaceChildren(h('div', { class: 'card' },
         h('div', null, h('h2', null, text(props, 'heading', t('co_title'))), v.company ? h('p', { class: 'muted' }, v.company) : null),
+        repLine(t, v.rep),
         status,
         h('div', { class: 'company' },
           h('div', { class: 'wd', style: 'gap:12px' },

@@ -50,6 +50,7 @@ const NAV = [
   { href: "/companies", label: "Companies" },
   { href: "/invoices", label: "Invoices on terms" },
   { href: "/prices", label: "Group prices" },
+  { href: "/reps", label: "Sales reps" },
 ];
 
 export function Shell({ title, current, actions, back, children }: { title: string; current: string; actions?: ReactNode; back?: { href: string; label: string }; children: ReactNode }) {

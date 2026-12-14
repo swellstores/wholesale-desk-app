@@ -119,6 +119,17 @@ describe('the store\'s invitation: approval', () => {
     expect(fake.find(INVITES, INVITE_ID)!.account_id).toBe(fake.db.accounts![0]!.id);
   });
 
+  it('the inviting user\'s sales rep becomes the company\'s rep and hears the invitation was accepted', async () => {
+    const rep = { id: 'e00000000000000000000009', name: 'Jordan Lee', email: 'jordan@harbor-roasters.com' };
+    const application = { id: 'e30000000000000000000001', status: 'approved', email: 'jo@pineandrye.com', first_name: 'Jo', last_name: 'Rivera', company: 'Pine & Rye Bakery', group: 'wholesale-plus', invite_id: INVITE_ID };
+    const fake = fakeSwell({ settings: settingsWith(), db: { [APPS]: [application], [INVITES]: [invite({ status: 'accepted', rep_id: rep.id })], 'apps/wholesale_desk/reps': [rep] } });
+    await applicationEvents(requestFor(fake, application));
+    const [company] = fake.db[COMPANIES]!;
+    expect(company).toMatchObject({ rep_id: rep.id });
+    expect(fake.writes(`/${COMPANIES}/${company!.id}`)[0]!.data).toMatchObject({ rep_id: rep.id, $user: 'user:staff1' });
+    expect(fake.db['apps/wholesale_desk/rep-notices']).toEqual([expect.objectContaining({ kind: 'application', rep_email: 'jordan@harbor-roasters.com', company_name: 'Pine & Rye Bakery', buyer_name: 'Jo Rivera' })]);
+  });
+
   it('without terms, or for an account already in a company, the company is left alone', async () => {
     const application = { id: 'e30000000000000000000001', status: 'approved', email: 'maya@harbor.com', company: 'Harbor', invite_id: INVITE_ID };
     const fake = fakeSwell({ settings: settingsWith(), db: { ...buyerDb({ company: { net_days: null, credit_limit: null } }), [APPS]: [application], [INVITES]: [invite({ status: 'accepted', net_days: 30, credit_limit: 2500 })] } });
@@ -159,6 +170,16 @@ describe('the store\'s invitation: the Wholesale admin', () => {
       ],
     });
     expect(fake.db[INVITES] ?? []).toHaveLength(0);
+  });
+
+  it('the sending user\'s linked sales rep goes on each invitation', async () => {
+    const rep = { id: 'e00000000000000000000009', name: 'Jordan Lee', email: 'jordan@harbor-roasters.com', user_id: 'user:staff1' };
+    const fake = backend({ 'apps/wholesale_desk/reps': [rep] });
+    await inviteBusinesses(fake.swell as never, context, { rows: [{ email: 'jo@pineandrye.com' }] }, 'user:staff1');
+    expect(fake.db[INVITES]![0]).toMatchObject({ email: 'jo@pineandrye.com', rep_id: rep.id });
+    const other = backend({ 'apps/wholesale_desk/reps': [rep] });
+    await inviteBusinesses(other.swell as never, context, { rows: [{ email: 'jo@pineandrye.com' }] }, 'user:staff2');
+    expect(other.db[INVITES]![0]!.rep_id).toBeUndefined();
   });
 
   it('sends: one invitation a good row, with a token and 30 days; a pending one to the same email is replaced', async () => {

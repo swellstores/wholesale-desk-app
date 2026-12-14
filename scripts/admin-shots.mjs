@@ -25,7 +25,7 @@ const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
 const COMPANY = {
   id: 'd00000000000000000000001', name: 'Harbor Street Café', contact_email: 'maya@harborstreetcafe.com', group: 'trade', approved_at: day(-40), net_days: 30, credit_limit: 5000,
   credit_used: 1240, terms_hold: false, reminders_paused: false, tax_exempt: true, terms_granted_at: day(-38), terms_granted_by: 'user:6735c0a1e1b2c3d4e5f60a01', notes: 'Two sites. Ships Tuesdays.',
-  certificate: { permit: 'SR-229104', states: 'OR, WA', expires: day(210) }, member_ids: ['a1', 'a2'],
+  certificate: { permit: 'SR-229104', states: 'OR, WA', expires: day(210) }, member_ids: ['a1', 'a2'], rep_id: 'e00000000000000000000001',
   locations: [
     { id: 'loc_main', name: 'Main café', address1: '120 Harbor Street', city: 'Portland', state: 'ME', zip: '04101', country: 'US' },
     { id: 'loc_pier', name: 'Pier kiosk', address1: '2 Commercial Wharf', address2: 'Unit 4', city: 'Portland', state: 'ME', zip: '04101', country: 'US' },
@@ -77,17 +77,26 @@ const API = {
   '/quotes/b1': { quote: QUOTE, company: { id: COMPANY.id, name: COMPANY.name, group: 'trade' } },
   '/companies': {
     results: [
-      { ...COMPANY, buyers: 2, overdue: 420, terms: { eligible: true } },
-      { id: 'd2', name: 'Pike Grocers', group: 'trade', net_days: 15, credit_limit: 2500, credit_used: 980, buyers: 1, overdue: 0, terms: { eligible: true } },
-      { id: 'd3', name: 'North Fork Hotel', group: 'trade', net_days: null, credit_limit: null, credit_used: 0, buyers: 3, overdue: 0, terms: { eligible: false } },
-      { id: 'd4', name: 'Alder Kitchen', group: 'distributor', net_days: 30, credit_limit: 10000, credit_used: 0, terms_hold: true, buyers: 1, overdue: 0, terms: { eligible: false } },
-    ], count: 4, page: 1, pages: 1,
+      { ...COMPANY, buyers: 2, overdue: 420, terms: { eligible: true }, rep: 'Jordan Lee' },
+      { id: 'd2', name: 'Pike Grocers', group: 'trade', net_days: 15, credit_limit: 2500, credit_used: 980, buyers: 1, overdue: 0, terms: { eligible: true }, rep: 'Priya Shah' },
+      { id: 'd3', name: 'North Fork Hotel', group: 'trade', net_days: null, credit_limit: null, credit_used: 0, buyers: 3, overdue: 0, terms: { eligible: false }, rep: 'Jordan Lee' },
+      { id: 'd4', name: 'Alder Kitchen', group: 'distributor', net_days: 30, credit_limit: 10000, credit_used: 0, terms_hold: true, buyers: 1, overdue: 0, terms: { eligible: false }, rep: null },
+    ], count: 4, page: 1, pages: 1, my_rep: { id: 'e00000000000000000000001', name: 'Jordan Lee' }, rep: null,
+  },
+  '/reps': {
+    results: [
+      { id: 'e00000000000000000000001', name: 'Jordan Lee', email: 'jordan@harborroasters.com', phone: '+1 503 555 0170', companies: 2, me: true, linked: true },
+      { id: 'e00000000000000000000002', name: 'Priya Shah', email: 'priya@harborroasters.com', phone: '', companies: 1, me: false, linked: true },
+      { id: 'e00000000000000000000003', name: 'Sam Ortiz', email: 'sam.ortiz@harborroasters.com', phone: '+1 503 555 0193', companies: 0, me: false, linked: false },
+    ],
+    can_link: true, max: 100,
   },
   [`/companies/${COMPANY.id}`]: {
     company: COMPANY, terms: { eligible: true, netDays: 30, limit: 5000, hold: false, used: 1240, available: 3760 },
     members: [{ id: 'a1', first_name: 'Maya', last_name: 'Okafor', email: 'maya@harborstreetcafe.com', role: 'admin' }, { id: 'a2', first_name: 'Theo', last_name: 'Blake', email: 'theo@harborstreetcafe.com', role: 'buyer' }],
     invoices: INVOICES, quotes: [{ id: 'b1', number: 'Q-1006', status: 'requested', total: null, currency: 'USD', date_created: day(-1) }, { id: 'b9', number: 'Q-1001', status: 'ordered', total: 1190, currency: 'USD', date_created: day(-28) }],
     defaults: { net_days: 30, terms_method: 'net_terms' },
+    reps: [{ id: 'e00000000000000000000001', name: 'Jordan Lee', email: 'jordan@harborroasters.com' }, { id: 'e00000000000000000000002', name: 'Priya Shah', email: 'priya@harborroasters.com' }],
   },
   '/invoices': {
     results: [
@@ -146,10 +155,18 @@ const PAGES = [
   { name: 'quote-sent', path: '/quotes/b1', api: { '/quotes/b1': { quote: { ...QUOTE, status: 'accepted', total: 852, reply: 'Happy to do $19.50 on the beans at 24 and up.', date_quoted: day(-1), date_expires: day(13), items: QUOTE.items.map((it, i) => ({ ...it, price_quoted: i ? 96 : 19.5 })) }, company: { id: COMPANY.id, name: COMPANY.name, group: 'trade' } } } },
   { name: 'companies', path: '/companies' },
   { name: 'companies-empty', path: '/companies', api: { '/companies': empty } },
+  { name: 'companies-mine', path: '/companies?tab=mine', api: { '/companies': { ...API['/companies'], results: API['/companies'].results.filter((c) => c.rep === 'Jordan Lee'), count: 2 } } },
+  { name: 'companies-mine-unlinked', path: '/companies?tab=mine', api: { '/companies': { ...empty, my_rep: null, rep: null } } },
+  { name: 'companies-rep', path: '/companies?rep=e00000000000000000000002', api: { '/companies': { ...API['/companies'], results: API['/companies'].results.filter((c) => c.rep === 'Priya Shah'), count: 1, rep: { id: 'e00000000000000000000002', name: 'Priya Shah' } } } },
   { name: 'company', path: `/companies/${COMPANY.id}` },
-  { name: 'company-no-terms', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { company: { ...COMPANY, net_days: null, credit_limit: null, credit_used: 0, tax_exempt: false, certificate: null, terms_granted_at: null, notes: '', log: [] }, terms: { eligible: false, netDays: null, limit: null, hold: false, used: 0, available: null }, members: [{ id: 'a1', first_name: 'Maya', last_name: 'Okafor', email: 'maya@harborstreetcafe.com', role: 'admin' }], invoices: [], quotes: [], defaults: { net_days: 30, terms_method: null } } } },
+  { name: 'company-no-terms', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { company: { ...COMPANY, net_days: null, credit_limit: null, credit_used: 0, tax_exempt: false, certificate: null, terms_granted_at: null, notes: '', log: [] }, terms: { eligible: false, netDays: null, limit: null, hold: false, used: 0, available: null }, members: [{ id: 'a1', first_name: 'Maya', last_name: 'Okafor', email: 'maya@harborstreetcafe.com', role: 'admin' }], invoices: [], quotes: [], defaults: { net_days: 30, terms_method: null }, reps: [] } } },
   { name: 'company-terms', path: `/companies/${COMPANY.id}`, act: async (page) => { await page.locator('swell-button', { hasText: 'Change terms' }).click(); await page.waitForSelector('dialog[open] swell-input'); } },
   { name: 'company-pay', path: `/companies/${COMPANY.id}#pay`, act: async (page) => { await page.waitForSelector('dialog[open] .cell-input'); await page.locator('dialog[open] button.link').first().click(); } },
+  { name: 'reps', path: '/reps' },
+  { name: 'reps-empty', path: '/reps', api: { '/reps': { results: [], can_link: true, max: 100 } } },
+  { name: 'reps-edit', path: '/reps', act: async (page) => { await page.locator('table.data swell-button', { hasText: 'Edit' }).first().click(); await page.waitForSelector('dialog[open] swell-input'); } },
+  { name: 'reps-delete', path: '/reps', act: async (page) => { await page.locator('table.data swell-button', { hasText: 'Delete' }).first().click(); await page.waitForSelector('dialog[open] swell-button'); } },
+  { name: 'reps-loading', path: '/reps', slow: true },
   { name: 'invoices', path: '/invoices' },
   { name: 'invoices-empty', path: '/invoices', api: { '/invoices': { results: [], aging: { current: 0, d1_30: 0, d31_60: 0, d60: 0, total: 0, overdue: 0 } } } },
   { name: 'prices', path: '/prices' },

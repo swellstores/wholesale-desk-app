@@ -6,9 +6,9 @@ import { Badge, Empty, Loading, money, Pager, Shell, Tabs, TextField, useApi, us
 
 interface Company {
   id: string; name: string; group: string; net_days: number | null; credit_limit: number | null; credit_used?: number;
-  terms_hold?: boolean; tax_exempt?: boolean; buyers: number; overdue: number; terms: { eligible: boolean };
+  terms_hold?: boolean; tax_exempt?: boolean; buyers: number; overdue: number; terms: { eligible: boolean }; rep: string | null;
 }
-interface List { results: Company[]; count: number; page: number; pages: number }
+interface List { results: Company[]; count: number; page: number; pages: number; my_rep: { id: string; name: string } | null; rep: { id: string; name: string } | null }
 
 export default function CompaniesPage() {
   const [params, setParams] = useQueryState();
@@ -23,6 +23,8 @@ export default function CompaniesPage() {
         onChange={(v) => setParams({ tab: v })}
         options={[
           { value: "all", label: "All" },
+          // the signed-in store user's companies, once they've chosen This is me on Sales reps
+          ...(data?.my_rep || tab === "mine" ? [{ value: "mine", label: "My accounts" }] : []),
           { value: "terms", label: "On terms" },
           { value: "no_terms", label: "No terms" },
           { value: "paused", label: "Paused" },
@@ -41,11 +43,29 @@ export default function CompaniesPage() {
           Search
         </SwellButton>
       </form>
+      {data?.rep && (
+        <p className="row">
+          <span>
+            {data.rep.name}&apos;s companies.
+          </span>
+          <a href="/companies" onClick={(e) => { e.preventDefault(); setParams({ rep: null }); }}>
+            Show every rep&apos;s
+          </a>
+        </p>
+      )}
       {!data ? (
         <Loading error={error} />
       ) : !data.results.length ? (
         <div className="table-wrap">
-          <Empty>{params.get("search") ? "No company matches that search." : "No companies here. Approving an application makes one."}</Empty>
+          <Empty>
+            {params.get("search")
+              ? "No company matches that search."
+              : tab === "mine"
+                ? data.my_rep
+                  ? `No companies have ${data.my_rep.name} as their sales rep yet. Choose the rep on a company's page.`
+                  : "Choose This is me on your own row under Sales reps to see your companies here."
+                : "No companies here. Approving an application makes one."}
+          </Empty>
         </div>
       ) : (
         <div className="table-wrap">
@@ -54,6 +74,7 @@ export default function CompaniesPage() {
               <tr>
                 <th>Company</th>
                 <th>Group</th>
+                <th>Sales rep</th>
                 <th className="num">Buyers</th>
                 <th>Terms</th>
                 <th className="num">Limit</th>
@@ -71,6 +92,7 @@ export default function CompaniesPage() {
                     {c.tax_exempt && <span className="sub">Tax exempt</span>}
                   </td>
                   <td>{c.group}</td>
+                  <td>{c.rep ?? <span className="muted">–</span>}</td>
                   <td className="num">{c.buyers}</td>
                   <td>
                     {c.terms_hold ? <Badge type="warning">Paused</Badge> : c.terms.eligible ? `Net ${c.net_days}` : <span className="muted">None</span>}

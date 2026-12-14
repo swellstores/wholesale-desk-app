@@ -1,0 +1,21 @@
+{
+  "collection": "rep-notices",
+  "label": "Sales rep notice",
+  "description": "Tells a company's sales rep that it requested a quote, that one of its invoices is overdue, or that a business they invited applied and was approved.",
+  "method": "email",
+  "contact": "rep_email",
+  "event": "created",
+  "subject": "{% if kind == 'quote' %}Quote request from {{ company_name }}{% elsif kind == 'overdue' %}{{ company_name }}: invoice {{ number }} is overdue{% else %}{{ company_name }} accepted your invitation{% endif %}",
+  "sample": {
+    "id": "6735c0a1e1b2c3d4e5f60c11",
+    "kind": "quote",
+    "rep_email": "jordan@harborroasters.com",
+    "rep_name": "Jordan Lee",
+    "company_id": "6735c0a1e1b2c3d4e5f60c01",
+    "company_name": "Harbor Street Café",
+    "buyer_name": "Maya Okafor",
+    "number": "1042",
+    "amount": 1840,
+    "currency": "USD"
+  }
+}

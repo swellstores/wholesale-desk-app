@@ -373,7 +373,12 @@
 					],
 					"country": "US",
 					"max_members": 50,
-					"max_locations": 20
+					"max_locations": 20,
+					"rep": {
+						"name": "Jordan Lee",
+						"email": "jordan@harborroasters.com",
+						"phone": "+1 503 555 0170"
+					}
 				}
 			},
 			{
@@ -1730,6 +1735,7 @@
 				"info_prices_busy": "Preparing…",
 				"info_prices_hint": "Your prices with SKUs, minimums and case sizes, as a spreadsheet (CSV).",
 				"info_prices_file": "price-list",
+				"rep_title": "Your sales rep:",
 				"co_title": "Your company",
 				"co_buyers": "Buyers",
 				"co_admin": "Admin",
@@ -2020,6 +2026,7 @@
 				"info_prices_busy": "Wholesale info: the price list button while the file is made",
 				"info_prices_hint": "Wholesale info: under the price list button",
 				"info_prices_file": "Wholesale info: the downloaded file’s name, without .csv; letters, numbers and hyphens",
+				"rep_title": "Your company and Wholesale info: before the name, email and phone of the buyer’s sales rep",
 				"co_title": "Your company: the block’s heading",
 				"co_buyers": "Your company: the heading above the company’s buyers",
 				"co_admin": "Your company: a buyer who can invite colleagues and change locations",

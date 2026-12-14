@@ -39,6 +39,13 @@ const company = (fake: Fake) => fake.find(COMPANIES.slice(1), ids.company)!;
 const invites = (fake: Fake) => fake.db[INVITES.slice(1)] ?? [];
 
 describe('the company data', () => {
+  it('names the company\'s sales rep for every buyer (never the rep\'s login)', async () => {
+    const rep = { id: 'e00000000000000000000009', name: 'Jordan Lee', email: 'jordan@harbor-roasters.com', user_id: 'user:staff1' };
+    const fake = harbor({ company: { rep_id: rep.id }, db: { 'apps/wholesale_desk/reps': [rep] } });
+    expect((await companyData(fake.swell as never, await buyerOf(fake, PAT), null, NOW)).rep).toEqual({ name: 'Jordan Lee', email: 'jordan@harbor-roasters.com' });
+    expect((await companyData(harbor().swell as never, await buyerOf(harbor()), null, NOW)).rep).toBeNull();
+  });
+
   it('an admin sees every buyer\'s email and the open invitations; a buyer sees names only', async () => {
     const fake = harbor({ company: { locations: [main] }, db: { [INVITES.slice(1)]: [
       { id: 'e00000000000000000000001', company_id: ids.company, email: 'sam@harbor.com', role: 'buyer', status: 'pending', date_created: '2026-12-10T00:00:00.000Z', date_expires: '2026-12-24T00:00:00.000Z' },

@@ -106,6 +106,18 @@ describe('storefront-request-quote', () => {
     expect(typed.db[QUOTES]![0]).toMatchObject({ po_number: 'PO-TYPED-1' });
   });
 
+  it('the company\'s sales rep gets a notice of the request; without a rep, none', async () => {
+    const rep = { id: 'e00000000000000000000001', name: 'Jordan Lee', email: 'jordan@harbor-roasters.com' };
+    const fake = fakeSwell({ settings: settingsWith(), db: { ...catalog(), ...buyerDb({ account: { first_name: 'Maya', last_name: 'Okafor' }, company: { rep_id: rep.id } }), carts: [cart()], 'apps/wholesale_desk/reps': [rep] } });
+    await requestQuote(requestFor(fake, call(), { ...session, cart_id: ids.cart }));
+    expect(fake.db['apps/wholesale_desk/rep-notices']).toEqual([expect.objectContaining({
+      kind: 'quote', rep_email: 'jordan@harbor-roasters.com', company_name: 'Harbor Street Café', buyer_name: 'Maya Okafor', number: 'Q-1001', amount: 900, currency: 'USD',
+    })]);
+    const none = fakeSwell({ settings: settingsWith(), db: db([cart()]) });
+    await requestQuote(requestFor(none, call(), { ...session, cart_id: ids.cart }));
+    expect(none.db['apps/wholesale_desk/rep-notices']).toBeUndefined();
+  });
+
   it('copies the session\'s cart into a requested quote (names, SKUs, prices), and never changes the cart', async () => {
     const fake = fakeSwell({ settings: settingsWith(), db: db([cart()]) });
     const answer = await requestQuote(requestFor(fake, call({ notes: 'Monthly order\nfor two sites', po_number: ' PO-7781 ' }), { ...session, cart_id: ids.cart }));

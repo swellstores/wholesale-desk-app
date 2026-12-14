@@ -14,6 +14,7 @@
     "net_days": { "type": "int", "description": "Business invitations: payment terms given on approval, with credit_limit" },
     "credit_limit": { "type": "currency", "description": "Business invitations: the credit limit given with net_days" },
     "staff": { "type": "string", "description": "Business invitations: the store user who sent it (user:<id>), named in the company's log" },
+    "rep_id": { "type": "objectid", "description": "Business invitations: the sales rep of the staff member who sent it (apps/wholesale_desk/reps), given to the company it becomes" },
     "invited_by": { "type": "objectid", "description": "The company admin's account (member invitations)" },
     "invited_by_name": { "type": "string", "description": "The admin's name, for the email (member invitations)" },
     "token": { "type": "string", "description": "The secret in the invitation link" },

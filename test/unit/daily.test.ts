@@ -99,6 +99,25 @@ describe('the daily steps', () => {
     expect(fake.db.orders!.map((o) => o.$app.wholesale_desk.reminder_sent)).toEqual(['due_soon', 'overdue', 'overdue', undefined, undefined, 'hold']);
   });
 
+  it('an overdue reminder also tells the company\'s sales rep; other reminders don\'t', async () => {
+    const rep = { id: 'e00000000000000000000001', name: 'Jordan Lee', email: 'jordan@harbor-roasters.com' };
+    const fake = fakeSwell({
+      db: {
+        accounts: [{ id: ids.account, email: 'b@harbor.com' }],
+        [COMPANIES]: [{ id: ids.company, name: 'Harbor', rep_id: rep.id }],
+        'apps/wholesale_desk/reps': [rep],
+        orders: [
+          termsOrder('o0000000000000000000a001', 420, NOW + 2 * DAY),
+          termsOrder('o0000000000000000000a002', 820, NOW - 8 * DAY, { reminder_sent: 'due_today', invoice_number: 'INV-a002' }),
+        ],
+      },
+    });
+    expect(await sendReminders(fake.swell, ctx())).toBe(2);
+    expect(fake.db['apps/wholesale_desk/rep-notices']).toEqual([expect.objectContaining({
+      kind: 'overdue', rep_email: 'jordan@harbor-roasters.com', company_id: ids.company, company_name: 'Harbor', number: 'INV-a002', amount: 820, currency: 'USD', date_due: iso(NOW - 8 * DAY),
+    })]);
+  });
+
   it('no reminders for a company with reminders paused', async () => {
     const fake = fakeSwell({
       db: {

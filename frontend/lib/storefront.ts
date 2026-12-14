@@ -19,6 +19,7 @@ import { acceptQuote, declineQuote } from "../../functions/lib/quote-actions";
 import { loadSettings } from "../../functions/lib/settings";
 import { variantGrid } from "../../functions/lib/variant-grid";
 import { buyerPriceCsv, buyerPriceRows } from "../../functions/lib/buyer-prices";
+import { repContact, repOf } from "../../functions/lib/reps";
 import { fail } from "./swell";
 import { invoiceKey, invoiceToken, isObj, pathsOf, resultsOf, type Obj } from "./wholesale";
 
@@ -70,10 +71,13 @@ export async function wholesaleInfo(backend: SwellBackendAPI, context: SwellRequ
     accountId ? backend.get(pathsOf(context).applications, { where: { account_id: accountId }, fields: "status", sort: "date_created desc", limit: 1 }) : null,
   ]);
   const approved = Boolean(buyer && !isRefusal(buyer));
+  // an approved buyer's sales rep, their contact in place of the store's
+  const rep = buyer && !isRefusal(buyer) ? repContact(await repOf(backend, buyer.company.rep_id).catch(() => null)) : null;
   return {
     ...optionsData(settings, storeLocaleOf(store)),
     signed_in: Boolean(accountId),
     approved,
+    rep,
     under_review: !approved && resultsOf(latest)[0]?.status === "new",
   };
 }

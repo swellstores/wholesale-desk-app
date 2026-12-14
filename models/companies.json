@@ -125,6 +125,10 @@
         }
       }
     },
+    "rep_id": {
+      "type": "objectid",
+      "description": "The company's sales rep (apps/wholesale_desk/reps): its buyers' contact, emailed about its quote requests and overdue invoices"
+    },
     "notes": {
       "type": "string",
       "description": "Internal notes, never shown to the buyer"

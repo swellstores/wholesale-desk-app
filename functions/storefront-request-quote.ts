@@ -3,10 +3,11 @@
 import { formError, message, NOT_AVAILABLE, readCall, type ActionAnswer } from './lib/bridge';
 import { isRefusal, signedInBuyer } from './lib/companies';
 import { cartItems, findShopperCart, quoteItemsOf, quoteTotals } from './lib/quotes';
+import { notifyRep } from './lib/reps';
 import { QUOTES, isObj, multiLine, oneLine } from './lib/util';
 
 const QUOTES_PAGE = '/wholesale/quotes'; // swell.json storefront.pages quotes
-import { swellPost } from './lib/write';
+import { functionsApi, swellPost } from './lib/write';
 
 export const config: SwellConfig = {
   description: 'Storefront action: request a quote for the cart',
@@ -21,7 +22,7 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
   if (!call) return NOT_AVAILABLE;
   const buyer = await signedInBuyer(req);
   if (isRefusal(buyer)) return buyer;
-  const { accountId, settings, company } = buyer;
+  const { accountId, account, settings, company } = buyer;
   if (!settings.quotes.quotes_enabled) return formError('Quote requests aren\'t available at the moment.');
 
   // the session's cart, else the host's cart_id (an unverified hint), else the account's latest cart with items
@@ -46,6 +47,14 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
     ...(typeof cart.currency === 'string' && cart.currency ? { currency: cart.currency } : {}),
     ...(notes ? { notes } : {}),
     ...(po ? { po_number: po } : {}),
+  });
+
+  await notifyRep(functionsApi(req.swell), company, {
+    kind: 'quote',
+    buyer_name: oneLine([account.first_name, account.last_name].filter(Boolean).join(' ') || account.name || account.email, 100),
+    ...(isObj(quote) && quote.number ? { number: String(quote.number) } : {}),
+    ...(isObj(quote) && typeof quote.total_requested === 'number' ? { amount: quote.total_requested } : {}),
+    ...(isObj(quote) && typeof quote.currency === 'string' ? { currency: quote.currency } : {}),
   });
 
   const number = isObj(quote) && quote.number ? `Quote ${quote.number}` : 'Your quote';

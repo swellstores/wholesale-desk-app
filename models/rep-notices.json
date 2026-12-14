@@ -1,0 +1,58 @@
+{
+  "description": "Emails to a company's sales rep that the app creates, so the Sales rep notice notification sends them: a quote request, an overdue invoice, or an invited business that applied.",
+  "label": "Rep notices",
+  "fields": {
+    "kind": {
+      "type": "string",
+      "required": true,
+      "enum": [
+        "quote",
+        "overdue",
+        "application"
+      ]
+    },
+    "rep_id": {
+      "type": "objectid"
+    },
+    "rep_email": {
+      "type": "string",
+      "format": "email",
+      "required": true
+    },
+    "rep_name": {
+      "type": "string"
+    },
+    "company_id": {
+      "type": "objectid"
+    },
+    "company_name": {
+      "type": "string"
+    },
+    "buyer_name": {
+      "type": "string",
+      "description": "Who requested the quote or applied"
+    },
+    "number": {
+      "type": "string",
+      "description": "The quote's number, or the overdue invoice's"
+    },
+    "amount": {
+      "type": "float",
+      "description": "The quote's requested total, or what the invoice still owes"
+    },
+    "currency": {
+      "type": "string"
+    },
+    "date_due": {
+      "type": "date",
+      "description": "The overdue invoice's due date"
+    }
+  },
+  "events": {
+    "types": [
+      {
+        "id": "created"
+      }
+    ]
+  }
+}
