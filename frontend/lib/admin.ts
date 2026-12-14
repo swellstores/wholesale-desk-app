@@ -1,6 +1,7 @@
 // The admin API's reads and writes (app/app-api/admin/*). Every write that changes a company goes through the app's
 // company-guard hook, which refuses rule breaks and logs the change with the store user named in `$user`.
 import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
+import { onlyGroupsOf } from "../../functions/lib/quick-order";
 import { fail } from "./swell";
 import {
   agingOf, baseAmount, daysLate, ID, invoiceNumberOf, isNum, isObj, openTermsOrders, ORDER_FIELDS, owed, pathsOf, requireId,
@@ -416,13 +417,44 @@ export async function productPrices(backend: SwellBackendAPI, context: SwellRequ
     .map((r: Obj) => ({ group: r.account_group || null, from_quantity: isNum(r.quantity_min) ? r.quantity_min : 1, price: r.price }))
     .sort((a: Obj, b: Obj) => String(a.group).localeCompare(String(b.group)) || a.from_quantity - b.from_quantity);
   const p = pathsOf(context);
-  const lists = resultsOf(await backend.get(p.priceLists, { fields: "id,name,group,discount_percent,status,date_applied", limit: 50 }));
-  const buyers = isObj(std) && Array.isArray(std.account_groups) ? std.account_groups : [];
+  const [lists, customer_groups] = await Promise.all([
+    backend.get(p.priceLists, { fields: "id,name,group,discount_percent,status,date_applied", limit: 50 }).then(resultsOf),
+    customerGroups(backend),
+  ]);
   return {
-    product: { id: product!.id, name: product!.name, sku: product!.sku, price: isNum(std?.price) ? std!.price : product!.price, quantity_min: product!.quantity_min ?? null, quantity_inc: product!.quantity_inc ?? null, who_can_buy: buyers },
+    product: {
+      id: product!.id, name: product!.name, sku: product!.sku, price: isNum(std?.price) ? std!.price : product!.price, quantity_min: product!.quantity_min ?? null, quantity_inc: product!.quantity_inc ?? null,
+      who_can_buy: onlyGroupsOf(product!),
+      // Who can buy limits the one-time purchase option; a product without one (subscription only, or saved before
+      // purchase options) can't be limited here
+      can_limit: isObj(std),
+    },
     prices: groups,
     price_lists: lists,
+    customer_groups,
   };
+}
+
+// Who can buy a product: everyone (no groups), or only customers in these groups. Written where Swell limits a
+// purchase option to groups (purchase_options.standard.account_groups, with a dotted $set so its prices are left as
+// they are): Swell's catalog drops the option for other shoppers, Wave hides the product from them, and the app's
+// checkout guard refuses it.
+export async function saveWhoCanBuy(backend: SwellBackendAPI, productId: string, body: Obj) {
+  const id = requireId(productId, "product");
+  const asked = body.groups;
+  if (!Array.isArray(asked) || asked.length > 50 || !asked.every((g) => typeof g === "string")) fail("Choose the customer groups that can buy this product.");
+  const product = (await backend.get(`/products/${id}`, { fields: "id,purchase_options" })) as Obj | null;
+  if (!isObj(product) || !product.id) fail("Unknown product", 404);
+  if (!isObj(product!.purchase_options) || !isObj(product!.purchase_options.standard)) {
+    fail("This product has no one-time purchase option, so who can buy it can't be limited here.", 422);
+  }
+  // the store's groups, and those the product already has (a group removed from Settings can still be kept)
+  const known = new Set([...(await customerGroups(backend)).map((g) => g.id), ...onlyGroupsOf(product!)]);
+  const groups = [...new Set(asked as string[])];
+  const unknown = groups.filter((g) => !known.has(g));
+  if (unknown.length) fail(`${unknown.join(", ")} ${unknown.length === 1 ? "isn't a customer group" : "aren't customer groups"} in Settings › Customers.`);
+  await backend.put(`/products/${id}`, { $set: { "purchase_options.standard.account_groups": groups } });
+  return { who_can_buy: groups };
 }
 
 export async function priceLists(backend: SwellBackendAPI, context: SwellRequestContext) {

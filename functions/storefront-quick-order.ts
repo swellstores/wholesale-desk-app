@@ -23,7 +23,7 @@ export async function post(req: SwellRequest): Promise<ActionAnswer> {
   if (problems.length) return refuse(errorsOf(problems));
   if (!entries.length) return refuse({ lines: 'Enter at least one SKU and quantity.' });
 
-  const resolved = await resolveSkus(req.swell, entries.map((e) => e.sku));
+  const resolved = await resolveSkus(req.swell, entries.map((e) => e.sku), buyer.account.group);
   const { lines, rounded, problems: found } = cartLinesOf(entries, resolved);
   // nothing addable: the form stays as typed, each problem on its row
   if (!lines.length) return refuse(errorsOf(found));

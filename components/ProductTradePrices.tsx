@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { ComponentProps } from '@swell/apps-sdk/components';
-import { Badge, call, Loading, money, Root, Stat } from './shared/wholesale';
+import { Badge, Btn, call, Loading, money, Root, Stat, type Fetch } from './shared/wholesale';
 
 // The Trade prices tab on a product's page: its price for each customer group and quantity tier (from its own price
 // rules, as checkout prices it), its minimum and case size, and who can buy it.
@@ -11,9 +11,10 @@ export const config = {
 
 interface Context { record?: { id?: string } }
 interface Prices {
-  product: { id: string; name: string; sku?: string; price: number; quantity_min: number | null; quantity_inc: number | null; who_can_buy: string[] };
+  product: { id: string; name: string; sku?: string; price: number; quantity_min: number | null; quantity_inc: number | null; who_can_buy: string[]; can_limit: boolean };
   prices: { group: string | null; from_quantity: number; price: number }[];
   price_lists: { id: string; name: string; group: string; discount_percent?: number; status?: string }[];
+  customer_groups: { id: string; name: string }[];
 }
 
 // The model's statuses (models/price-lists.json)
@@ -43,7 +44,6 @@ export default function ProductTradePrices({ context, fetch }: ComponentProps<un
         <Stat label="Retail price" value={money(p.price)} />
         <Stat label="Minimum quantity" value={p.quantity_min || 1} />
         <Stat label="Sold in multiples of" value={p.quantity_inc || 1} />
-        <Stat label="Who can buy" value={p.who_can_buy.length ? p.who_can_buy.join(', ') : 'Everyone'} />
       </div>
       {data.prices.length ? (
         <div class="wd-scroll">
@@ -73,6 +73,7 @@ export default function ProductTradePrices({ context, fetch }: ComponentProps<un
       ) : (
         <p class="wd-muted">No group or quantity prices on this product yet. Everyone pays the retail price.</p>
       )}
+      <WhoCanBuy fetch={fetch} data={data} />
       {lists.length > 0 && (
         <section>
           <h3 class="wd-h">Price lists</h3>
@@ -95,5 +96,69 @@ export default function ProductTradePrices({ context, fetch }: ComponentProps<un
         </section>
       )}
     </Root>
+  );
+}
+
+// Who can buy the product: everyone, or only customers in chosen groups (its one-time purchase option's groups)
+function WhoCanBuy({ fetch, data }: { fetch: Fetch; data: Prices }) {
+  const p = data.product;
+  const [saved, setSaved] = useState<string[]>(p.who_can_buy);
+  const [only, setOnly] = useState(p.who_can_buy.length > 0);
+  const [chosen, setChosen] = useState<string[]>(p.who_can_buy);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [message, setMessage] = useState('');
+  // the store's groups, and any the product is still limited to that were since removed from Settings
+  const groups = [...data.customer_groups, ...saved.filter((g) => !data.customer_groups.some((c) => c.id === g)).map((id) => ({ id, name: id }))];
+  const nameOf = (id: string) => groups.find((g) => g.id === id)?.name ?? id;
+  const next = only ? chosen : [];
+  // "Only these groups" with none ticked yet can be saved, to say why it isn't
+  const changed = only && !saved.length ? true : next.length !== saved.length || next.some((g) => !saved.includes(g));
+
+  if (!p.can_limit) {
+    return (
+      <section>
+        <h3 class="wd-h">Who can buy</h3>
+        <p class="wd-muted">Everyone. This product has no one-time purchase option, so it can't be limited to customer groups.</p>
+      </section>
+    );
+  }
+  const save = async () => {
+    setError('');
+    setMessage('');
+    if (only && !chosen.length) return setError('Choose at least one customer group, or Everyone.');
+    setBusy(true);
+    try {
+      const res = await call<{ who_can_buy: string[] }>(fetch, `/products/${p.id}`, { groups: next });
+      setSaved(res.who_can_buy);
+      setMessage(res.who_can_buy.length ? `Saved. Only customers in ${res.who_can_buy.map(nameOf).join(', ')} can buy it.` : 'Saved. Everyone can buy it.');
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const toggle = (id: string, on: boolean) => setChosen((c) => (on ? [...c.filter((g) => g !== id), id] : c.filter((g) => g !== id)));
+  return (
+    <section class="wd-form">
+      <swell-radio label="Who can buy" value={only ? 'only' : 'everyone'} onchange={(e: Event) => { setOnly((e.currentTarget as HTMLInputElement).value === 'only'); setMessage(''); }}>
+        <swell-radio-option value="everyone">Everyone</swell-radio-option>
+        <swell-radio-option value="only" disabled={!groups.length} hint={groups.length ? 'Guests and other customers don\'t see it in your storefront and can\'t check out with it.' : 'Add customer groups in Settings › Customers first.'}>
+          Only customers in these groups
+        </swell-radio-option>
+      </swell-radio>
+      {only && (
+        <div class="wd-groups" role="group" aria-label="Customer groups that can buy it">
+          {groups.map((g) => (
+            <swell-checkbox key={g.id} label={g.name.toLowerCase() === g.id.toLowerCase() ? g.name : `${g.name} (${g.id})`} checked={chosen.includes(g.id)} onchange={(e: Event) => { toggle(g.id, (e.currentTarget as HTMLInputElement).checked); setMessage(''); }} />
+          ))}
+        </div>
+      )}
+      {error && <swell-status type="danger">{error}</swell-status>}
+      {message && <swell-status type="success">{message}</swell-status>}
+      <div class="wd-row">
+        <Btn variant="primary" loading={busy} disabled={!changed || busy} onClick={save}>Save</Btn>
+      </div>
+    </section>
   );
 }

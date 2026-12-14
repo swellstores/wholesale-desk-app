@@ -54,6 +54,7 @@ const CSS = `
 .wd-dl dd.wd-total{font-size:17px}
 .wd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .wd-form{display:grid;gap:10px;padding:14px;border:1px solid var(--swell-color-border,#e4e6eb);border-radius:var(--swell-border-radius,10px)}
+.wd-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 16px;padding-left:28px}
 .wd-scroll{overflow-x:auto;border:1px solid var(--swell-color-border,#e4e6eb);border-radius:var(--swell-border-radius,10px)}
 .wd-table{width:100%;border-collapse:collapse}
 .wd-table th,.wd-table td{padding:9px 14px;text-align:left;border-bottom:1px solid var(--swell-color-border,#e4e6eb)}

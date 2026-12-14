@@ -10,3 +10,4 @@ Sell to approved businesses with trade prices, quick orders, quotes and payment 
 - **Quick order adds like a product page.** The cart drawer or notification shows the lines as they're added, and the buyer is told why the cart refused any. Guests and customers who aren't buyers get a link to apply.
 - **A realistic preview in the editor.** Each block shows sample terms, quotes and quick order lines while you place it.
 - **Quick order's messages in your words too.** Why a SKU can't be added (not in the catalog, out of stock, comes in options) and how a quantity was rounded up to a case size are in Store text with the blocks' other words, so buyers read them in your storefront's language.
+- **Trade-only products.** Limit a product to chosen customer groups from its Trade prices tab. Shoppers outside them don't see it in your storefront, Quick order says it isn't available, and checkout refuses it.

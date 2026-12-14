@@ -145,10 +145,24 @@ export type Resolution = { ok: Resolved } | { problem: Said };
 
 const positiveInt = (v: unknown): number => (isNum(v) && Number.isInteger(v) && v > 0 ? v : 0);
 
-// Why a product can't be bought by SKU, or null. Stock as Swell's checkout sees it: purchasable regardless when
+// The customer groups a product's one-time purchase is limited to (Who can buy), or none for everyone. Swell drops a
+// purchase option limited to groups (purchase_options.standard.account_groups) for shoppers outside them, guests
+// included (SAS products/pricing.js), but its checkout doesn't refuse such a line, so the app does.
+export function onlyGroupsOf(product: Obj): string[] {
+  const std = isObj(product.purchase_options) ? product.purchase_options.standard : null;
+  return isObj(std) && Array.isArray(std.account_groups) ? std.account_groups.filter((g): g is string => typeof g === 'string' && g !== '') : [];
+}
+export function buyableBy(product: Obj, group: unknown): boolean {
+  const only = onlyGroupsOf(product);
+  return !only.length || (typeof group === 'string' && only.includes(group));
+}
+
+// Why a product can't be bought by SKU by a buyer in this customer group, or null. Limited to other groups first, so
+// nothing else about the product is told. Stock as Swell's checkout sees it: purchasable regardless when
 // stock_purchasable, else (with stock tracking) only available, preorder or backorder. A product with purchase
 // options must offer the standard (one-time) purchase.
-export function unbuyable(product: Obj): 'qo_discontinued' | 'qo_out_of_stock' | 'qo_subscription_only' | null {
+export function unbuyable(product: Obj, group: unknown): 'qo_unavailable' | 'qo_discontinued' | 'qo_out_of_stock' | 'qo_subscription_only' | null {
+  if (!buyableBy(product, group)) return 'qo_unavailable';
   if (product.stock_purchasable !== true && product.stock_tracking === true) {
     const status = product.stock_status;
     if (status === 'discontinued') return 'qo_discontinued';
@@ -177,10 +191,11 @@ export function pick(records: readonly Obj[], sku: string): Obj | undefined {
   return same.find((r) => r.sku === sku) ?? same[0];
 }
 
-// Resolves SKUs to products or variants in at most 3 reads: products and variants by SKU (in parallel), then the
-// parents of matched variants that the first read didn't bring. The SKU filter is a top-level query param (Swell
-// copies those into `where`), which keeps the GET's URL about a third shorter than where[sku][$in][n].
-export async function resolveSkus(swell: Pick<SwellAPI, 'get'>, skus: readonly string[]): Promise<Map<string, Resolution>> {
+// Resolves SKUs to products or variants, for a buyer in this customer group, in at most 3 reads: products and
+// variants by SKU (in parallel), then the parents of matched variants that the first read didn't bring. The SKU filter
+// is a top-level query param (Swell copies those into `where`), which keeps the GET's URL about a third shorter than
+// where[sku][$in][n].
+export async function resolveSkus(swell: Pick<SwellAPI, 'get'>, skus: readonly string[], group: unknown): Promise<Map<string, Resolution>> {
   const out = new Map<string, Resolution>();
   if (!skus.length) return out;
   const asked = spellings(skus);
@@ -206,7 +221,7 @@ export async function resolveSkus(swell: Pick<SwellAPI, 'get'>, skus: readonly s
         out.set(key, { problem: said('qo_has_options', { sku }) });
         continue;
       }
-      const why = unbuyable(product);
+      const why = unbuyable(product, group);
       out.set(key, why ? { problem: said(why, { sku }) } : {
         ok: { product_id: String(product.id), name: String(product.name ?? sku), min: positiveInt(product.quantity_min), inc: positiveInt(product.quantity_inc) },
       });
@@ -222,7 +237,7 @@ export async function resolveSkus(swell: Pick<SwellAPI, 'get'>, skus: readonly s
       out.set(key, { problem: said('qo_unavailable', { sku }) });
       continue;
     }
-    const why = unbuyable(parent);
+    const why = unbuyable(parent, group);
     out.set(key, why ? { problem: said(why, { sku }) } : {
       ok: {
         product_id: String(parent.id),
@@ -296,11 +311,11 @@ export interface QuickOrderCheck {
   rounding: Said[]; // the same, for the block to word
 }
 
-// The rows and pasted lines checked against the catalog, without adding anything: the block shows each product's name
-// or problem as the buyer types, then sends only the lines that can be added
-export async function checkQuickOrder(swell: Pick<SwellAPI, 'get'>, input: Obj): Promise<QuickOrderCheck> {
+// The rows and pasted lines checked against the catalog for a buyer in this customer group, without adding anything:
+// the block shows each product's name or problem as the buyer types, then sends only the lines that can be added
+export async function checkQuickOrder(swell: Pick<SwellAPI, 'get'>, input: Obj, group: unknown): Promise<QuickOrderCheck> {
   const { entries, problems } = parseQuickOrder(input);
-  const resolved = await resolveSkus(swell, entries.map((e) => e.sku));
+  const resolved = await resolveSkus(swell, entries.map((e) => e.sku), group);
   const found = cartLinesOf(entries, resolved);
   const checked = entries.map((e): CheckedEntry => {
     const r = resolved.get(e.key);

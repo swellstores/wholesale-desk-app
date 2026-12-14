@@ -6,6 +6,8 @@
 //    prices, for the quote's company, before the quote expires, once;
 // 3. the minimum order of the company's group (before shipping and tax); a quote's checkout is exempt (the store
 //    priced that order itself);
+// 3b. products limited to customer groups (Who can buy): Swell's catalog hides them from other shoppers, but its
+//    checkout doesn't refuse a line of one, so the app does; a quote's checkout is exempt (the store quoted it);
 // 4. payment terms, when the buyer chose the terms payment method: a signed-in buyer of a company with terms, not on
 //    hold (paused by the store, or an invoice past the overdue hold), within its credit limit, with a PO number when
 //    the store requires one; then the order gets $app.wholesale_desk {terms, net_days, date_due};
@@ -21,11 +23,14 @@
 //   only extended against a known balance, and this stops only that one checkout on terms.
 // - the cart's totals for the minimum: the minimum is skipped (fail open).
 // - the quote named in the cart's metadata: refused (a quote's prices are only honored when the quote is proven).
+// - the order's products, for Who can buy: the check is skipped (it runs for every checkout). With a limited product
+//   in the order, an account that can't be read is refused ("try again"): its group can't be proven.
 import { companyOfAccount, creditUsed, dueDate, isApprovedBuyer, openTermsOrders, overdueBeyond, readAccount, termsOf } from './lib/companies';
 import { baseAmount, formatMoney } from './lib/money';
+import { buyableBy, onlyGroupsOf } from './lib/quick-order';
 import { quoteMatchesCart, isExpired } from './lib/quotes';
 import { loadSettings, minimumFor, type AppSettings } from './lib/settings';
-import { QUOTES, errorText, isNum, isObj, isRecordId, oneLine, type Obj } from './lib/util';
+import { QUOTES, errorText, isNum, isObj, isRecordId, oneLine, resultsOf, type Obj } from './lib/util';
 
 export const config: SwellConfig = {
   description: 'Checkout: approved buyers only when set, quote checkouts as quoted, group minimums, payment terms within credit, PO and quote',
@@ -39,6 +44,16 @@ export const config: SwellConfig = {
 const NOT_APPROVED_TEXT = 'This store sells to approved business customers only. Sign in with your approved account, or apply for a wholesale account.';
 const TRY_AGAIN_TEXT = 'We couldn\'t check your credit for payment terms just now. Please try again in a minute, or choose another payment method.';
 const QUOTE_TEXT = 'This checkout no longer matches your accepted quote. Open your quotes on your account page and check out again, or contact us.';
+
+// The refusal for products the buyer can't buy, naming up to 3 of them
+function limitedText(products: readonly Obj[], signedInBuyer: boolean): string {
+  const names = products.map((p) => `"${oneLine(p.name, 80) || 'A product'}"`);
+  const named = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+  const one = products.length === 1;
+  return signedInBuyer
+    ? `${named} ${one ? 'isn\'t' : 'aren\'t'} available to your account. Remove ${one ? 'it' : 'them'} from your cart to check out.`
+    : `${named} ${one ? 'is' : 'are'} for approved customers only. Sign in with your approved account, or remove ${one ? 'it' : 'them'} from your cart to check out.`;
+}
 
 export default async function (req: SwellRequest) {
   const order = req.data;
@@ -74,6 +89,21 @@ export default async function (req: SwellRequest) {
   const buyer = isApprovedBuyer(account, company);
   if (buyer && company) app.company_id = String(company.id);
 
+  // the order's lines, from the cart when the order doesn't carry them yet (null when neither can be read)
+  let items: unknown;
+  const itemsOf = async (): Promise<unknown> => {
+    if (items !== undefined) return items;
+    if (Array.isArray(order.items)) return (items = order.items);
+    try {
+      const cart = await req.swell.get(`/carts/${order.cart_id}`, { fields: 'items' });
+      items = isObj(cart) ? cart.items : null;
+    } catch (err) {
+      console.error(`wholesale: order-guard: cart ${order.cart_id} not read: ${errorText(err)}`);
+      items = null;
+    }
+    return items;
+  };
+
   // 2. a quote's checkout: proven, or refused (checked before members only so a quote can't slip past it)
   let quote: Obj | null = null;
   if (meta.quote_id !== undefined && meta.quote_id !== null && meta.quote_id !== '') {
@@ -82,32 +112,43 @@ export default async function (req: SwellRequest) {
     } catch (err) {
       console.error(`wholesale: order-guard: quote ${String(meta.quote_id)} not read: ${errorText(err)}`);
     }
-    let items: unknown = order.items;
-    if (!Array.isArray(items)) {
-      try {
-        const cart = await req.swell.get(`/carts/${order.cart_id}`, { fields: 'items' });
-        items = isObj(cart) ? cart.items : null;
-      } catch (err) {
-        console.error(`wholesale: order-guard: cart ${order.cart_id} not read: ${errorText(err)}`);
-      }
-    }
     const ok = isObj(quote) && quote.id && signedIn
       && String(quote.account_id) === String(order.account_id)
       && String(quote.cart_id ?? '') === String(order.cart_id)
       && quote.status === 'accepted' && !isExpired(quote)
-      && quoteMatchesCart(quote, items);
+      && quoteMatchesCart(quote, await itemsOf());
     if (!ok) throw req.reject('wholesale_quote_changed', QUOTE_TEXT, { status: 422 });
     app.quote_id = String((quote as Obj).id);
     if ((quote as Obj).number) app.quote_number = String((quote as Obj).number);
   }
 
-  if (settings) {
-    const { approval, terms } = settings;
+  // 1. members only
+  if (settings?.approval.members_only && (buyerFailed || !buyer)) {
+    throw req.reject('wholesale_not_approved', NOT_APPROVED_TEXT, { status: 403 });
+  }
 
-    // 1. members only
-    if (approval.members_only && (buyerFailed || !buyer)) {
-      throw req.reject('wholesale_not_approved', NOT_APPROVED_TEXT, { status: 403 });
+  // 3b. Who can buy: lines of products limited to customer groups the buyer isn't in (guests are in none)
+  if (!quote) {
+    const lines = await itemsOf();
+    const productIds = [...new Set((Array.isArray(lines) ? lines : []).map((i) => (isObj(i) ? String(i.product_id ?? '') : '')).filter(isRecordId))];
+    let limited: Obj[] = [];
+    if (productIds.length) {
+      try {
+        const page = await req.swell.get('/products', { where: { id: { $in: productIds } }, fields: 'id,name,purchase_options', limit: productIds.length });
+        limited = resultsOf(page).filter((p) => onlyGroupsOf(p).length > 0);
+      } catch (err) {
+        console.error(`wholesale: order-guard: products not read, Who can buy not checked: ${errorText(err)}`);
+      }
     }
+    if (limited.length) {
+      if (buyerFailed) throw req.reject('wholesale_account_unknown', 'We couldn\'t check your account just now. Please try again in a minute.', { status: 422 });
+      const refused = limited.filter((p) => !buyableBy(p, account?.group));
+      if (refused.length) throw req.reject('wholesale_product_limited', limitedText(refused, account !== null), { status: 422 });
+    }
+  }
+
+  if (settings) {
+    const { terms } = settings;
 
     // the cart's totals when the order doesn't carry them yet
     let totals: { sub_total: number | null; grand_total: number | null } | null = null;

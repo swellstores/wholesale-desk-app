@@ -116,20 +116,20 @@ const catalog = (): Record<string, Rec[]> => ({
 
 describe('SKU resolution', () => {
   it('stock and purchase options as Swell\'s checkout sees them', () => {
-    expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock' })).toBe('qo_out_of_stock');
-    expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock', stock_purchasable: true })).toBeNull();
-    expect(unbuyable({ stock_tracking: false, stock_status: 'out_of_stock' })).toBeNull();
-    expect(unbuyable({ stock_tracking: true, stock_status: 'preorder' })).toBeNull();
-    expect(unbuyable({ purchase_options: { standard: { active: true, price: 5 } } })).toBeNull();
-    expect(unbuyable({ purchase_options: { standard: { price: 5 } } })).toBeNull();
-    expect(unbuyable({ purchase_options: { standard: { active: false }, subscription: { active: true } } })).toBe('qo_subscription_only');
-    expect(unbuyable({ stock_tracking: true, stock_status: 'discontinued' })).toBe('qo_discontinued');
+    expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock' }, 'trade')).toBe('qo_out_of_stock');
+    expect(unbuyable({ stock_tracking: true, stock_status: 'out_of_stock', stock_purchasable: true }, 'trade')).toBeNull();
+    expect(unbuyable({ stock_tracking: false, stock_status: 'out_of_stock' }, 'trade')).toBeNull();
+    expect(unbuyable({ stock_tracking: true, stock_status: 'preorder' }, 'trade')).toBeNull();
+    expect(unbuyable({ purchase_options: { standard: { active: true, price: 5 } } }, 'trade')).toBeNull();
+    expect(unbuyable({ purchase_options: { standard: { price: 5 } } }, 'trade')).toBeNull();
+    expect(unbuyable({ purchase_options: { standard: { active: false }, subscription: { active: true } } }, 'trade')).toBe('qo_subscription_only');
+    expect(unbuyable({ stock_tracking: true, stock_status: 'discontinued' }, 'trade')).toBe('qo_discontinued');
   });
 
   it('resolves products and variants case-insensitively in at most 3 reads, and explains the rest', async () => {
     const fake = fakeSwell({ db: catalog() });
     const skus = ['esp-house-1k', 'TEE-S', 'tee', 'TEE-XXL', 'OLD-1', 'NOPE-9', 'GONE-1', 'SUB-1', 'BACK-1', 'DISC-1', 'ANY-1'];
-    const out = await resolveSkus(fake.swell, skus);
+    const out = await resolveSkus(fake.swell, skus, 'trade');
     const no = (code: string, sku: string, text: string) => ({ problem: { code, values: { sku }, text } });
     expect(Object.fromEntries(out)).toEqual({
       'esp-house-1k': { ok: { product_id: 'p00000000000000000000001', name: 'House espresso', min: 6, inc: 6 } },
@@ -225,7 +225,7 @@ describe('storefront-quick-order', () => {
 describe('the quick order block\'s check', () => {
   it('names each SKU\'s product (and its rounding up), explains the rest, and answers only the lines that can be added', async () => {
     const fake = fakeSwell({ db: catalog() });
-    const check = await checkQuickOrder(fake.swell, { sku_1: 'esp-house-1k', qty_1: '4', sku_2: 'NOPE-1', sku_3: 'bad sku', lines: 'TEE-S 2\nGONE-1 1' });
+    const check = await checkQuickOrder(fake.swell, { sku_1: 'esp-house-1k', qty_1: '4', sku_2: 'NOPE-1', sku_3: 'bad sku', lines: 'TEE-S 2\nGONE-1 1' }, 'trade');
     expect(check).toEqual({
       entries: [
         { field: 'sku_1', sku: 'esp-house-1k', quantity: 4, name: 'House espresso', to: 6 },
@@ -251,7 +251,7 @@ describe('the quick order block\'s check', () => {
   });
 
   it('a case size over 9999 is a problem, not a line', async () => {
-    const check = await checkQuickOrder(fakeSwell({ db: catalog() }).swell, { lines: 'ESP-HOUSE-1K 9998' });
+    const check = await checkQuickOrder(fakeSwell({ db: catalog() }).swell, { lines: 'ESP-HOUSE-1K 9998' }, 'trade');
     expect(check.entries).toEqual([{ field: 'lines', sku: 'ESP-HOUSE-1K', quantity: 9998, problem: 'ESP-HOUSE-1K: its case size takes it over 9999' }]);
     expect(check.lines).toEqual([]);
     expect(check.preview).toEqual([]);
@@ -260,13 +260,13 @@ describe('the quick order block\'s check', () => {
   it('preview names fit the storefront cart\'s preview (at most 200 characters)', async () => {
     const db = catalog();
     db.products!.push({ id: 'p00000000000000000000010', sku: 'LONG-1', name: 'L'.repeat(260), active: true });
-    const check = await checkQuickOrder(fakeSwell({ db }).swell, { lines: 'LONG-1 1' });
+    const check = await checkQuickOrder(fakeSwell({ db }).swell, { lines: 'LONG-1 1' }, 'trade');
     expect(check.preview).toEqual([{ name: 'L'.repeat(200), quantity: 1 }]);
   });
 
   it('nothing typed: nothing read', async () => {
     const fake = fakeSwell({ db: catalog() });
-    expect(await checkQuickOrder(fake.swell, { lines: '\n' })).toEqual({ entries: [], errors: {}, problems: [], lines: [], preview: [], rounded: [], rounding: [] });
+    expect(await checkQuickOrder(fake.swell, { lines: '\n' }, 'trade')).toEqual({ entries: [], errors: {}, problems: [], lines: [], preview: [], rounded: [], rounding: [] });
     expect(fake.reads()).toEqual([]);
   });
 });

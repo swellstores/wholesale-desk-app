@@ -55,10 +55,12 @@ const company = {
 };
 const order = { wholesale: true, order: { id: 'o2', number: '1042', currency: 'USD', paid: false }, company: { id: 'd1', name: 'Harbor Street Café' }, po_number: 'PO-7781', quote: { id: 'b9', number: 'Q-1001' }, terms: true, net_days: 30, date_due: day(14), days_late: 0, owed: 820, invoice_number: 'INV-1042' };
 const product = {
-  product: { id: 'p1', name: 'House espresso beans, 1 kg', sku: 'ESP-HOUSE-1K', price: 21.5, quantity_min: 6, quantity_inc: 6, who_can_buy: [] },
+  product: { id: 'p1', name: 'House espresso beans, 1 kg', sku: 'ESP-HOUSE-1K', price: 21.5, quantity_min: 6, quantity_inc: 6, who_can_buy: [], can_limit: true },
   prices: [{ group: 'trade', from_quantity: 1, price: 17.2 }, { group: 'trade', from_quantity: 24, price: 16.5 }, { group: 'distributor', from_quantity: 1, price: 14.62 }, { group: null, from_quantity: 48, price: 19.9 }],
   price_lists: [{ id: 'l1', name: 'Trade', group: 'trade', discount_percent: 20, status: 'applied' }, { id: 'l2', name: 'Distributor', group: 'distributor', discount_percent: 32, status: 'not_applied' }],
+  customer_groups: [{ id: 'trade', name: 'Trade' }, { id: 'distributor', name: 'Distributor' }, { id: 'vip', name: 'VIP retail' }],
 };
+const limitedProduct = { ...product, product: { ...product.product, who_can_buy: ['trade', 'distributor'] } };
 // name, component, record id, stand-in answers, box width, steps before the picture
 const SHOTS = [
   ['customer', 'CustomerWholesale', 'a1', { '/customers/a1': { company } }, 760],
@@ -75,7 +77,21 @@ const SHOTS = [
   ['order-no-terms', 'OrderWholesale', 'o2', { '/orders/o2': { wholesale: true, order: order.order, company: order.company, po_number: 'PO-7781', quote: null, terms: false } }, 320],
   ['order-retail', 'OrderWholesale', 'o2', { '/orders/o2': { wholesale: false } }, 320],
   ['product', 'ProductTradePrices', 'p1', { '/products/p1': product }, 760],
-  ['product-none', 'ProductTradePrices', 'p1', { '/products/p1': { product: { ...product.product, quantity_min: null, quantity_inc: null, who_can_buy: ['trade', 'distributor'] }, prices: [], price_lists: [] } }, 760],
+  ['product-none', 'ProductTradePrices', 'p1', { '/products/p1': { product: { ...product.product, quantity_min: null, quantity_inc: null, can_limit: false }, prices: [], price_lists: [], customer_groups: [] } }, 760],
+  ['product-limited', 'ProductTradePrices', 'p1', { '/products/p1': limitedProduct }, 760],
+  ['product-limiting', 'ProductTradePrices', 'p1', { '/products/p1': product, 'POST /products/p1': { who_can_buy: ['trade'] } }, 760, async (page) => {
+    await page.locator('swell-radio-option[value=only]').click();
+    await page.locator('swell-checkbox', { hasText: 'Trade' }).first().locator('label').click();
+    await page.locator('swell-button', { hasText: 'Save' }).click();
+    await page.waitForSelector('swell-status[type=success]');
+  }],
+  ['product-limit-empty', 'ProductTradePrices', 'p1', { '/products/p1': product }, 760, async (page) => {
+    await page.locator('swell-radio-option[value=only]').click();
+    await page.locator('swell-button', { hasText: 'Save' }).click();
+    await page.waitForSelector('swell-status[type=danger]');
+  }],
+  ['product-no-groups', 'ProductTradePrices', 'p1', { '/products/p1': { ...product, customer_groups: [] } }, 760],
+  ['product-limited-phone', 'ProductTradePrices', 'p1', { '/products/p1': limitedProduct }, 342],
   ['product-phone', 'ProductTradePrices', 'p1', { '/products/p1': product }, 342],
 ];
 

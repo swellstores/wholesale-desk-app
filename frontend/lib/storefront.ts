@@ -102,7 +102,7 @@ export async function quoteAction(backend: SwellBackendAPI, context: SwellReques
 export async function quickOrderCheck(backend: SwellBackendAPI, context: SwellRequestContext, body: unknown) {
   const buyer = await buyerFor(backend, context.accountId ?? null);
   if (isRefusal(buyer)) return buyer;
-  return checkQuickOrder(backend, isObj(body) ? body : {});
+  return checkQuickOrder(backend, isObj(body) ? body : {}, buyer.account.group);
 }
 
 // The cart block's state: whether the buyer may request quotes, whether terms orders need a PO, and the cart's PO.

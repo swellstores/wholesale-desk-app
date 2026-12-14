@@ -125,7 +125,15 @@ export function fakeSwell(options: FakeOptions = {}) {
     if (!rec) throw Object.assign(new Error(`fake swell: ${name}/${id} not found`), { status: 404 });
     const { $set, variants, ...rest } = data;
     deepMerge(rec, rest);
-    if (isPlain($set)) for (const [k, v] of Object.entries($set)) rec[k] = clone(v);
+    // a dotted key sets that path, as Swell's $set does
+    if (isPlain($set)) {
+      for (const [k, v] of Object.entries($set)) {
+        const path = k.split('.');
+        let at: Rec = rec;
+        for (const part of path.slice(0, -1)) at = isPlain(at[part]) ? at[part] : (at[part] = {});
+        at[path[path.length - 1]] = clone(v);
+      }
+    }
     if (name === 'products' && Array.isArray(variants)) {
       for (const v of variants) update('products:variants', String(v.id), v);
     }

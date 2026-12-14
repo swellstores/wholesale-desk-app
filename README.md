@@ -10,6 +10,7 @@ A Swell app for selling to businesses: applications and approval, companies, gro
 - **Quotes.** A buyer turns their cart into a quote request; staff price it in the admin and send it; the buyer accepts it into a separate checkout cart at the quoted prices. The checkout guard refuses that checkout if its lines, quantities or prices changed, it expired, or it's someone else's.
 - **Quick order.** SKUs and quantities, typed or pasted, go to the cart at Swell's own prices, rounded up to minimums and case sizes. The block names each product as the buyer types and says why a line can't be added before anything goes to the cart.
 - **Group prices.** A percent off retail per customer group, with rounding, per-SKU overrides and quantity tiers (also by CSV), written into products' own price rules.
+- **Who can buy.** A product's Trade prices tab limits it to chosen customer groups (Swell's own purchase option groups, `purchase_options.standard.account_groups`). Wave storefronts hide it from everyone else, quick order says it isn't available, and checkout (the `order-guard` hook) refuses it.
 - **Receivables.** Open invoices with aging; record a payment across several invoices (each part is a Swell payment on its order); printable invoices with signed links; CSV export.
 - **Tax exemption.** A company marked exempt (only with a certificate on file) gets carts with Swell's `taxes_fixed` and no taxes.
 
