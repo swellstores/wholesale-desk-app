@@ -1,13 +1,56 @@
 "use client";
 
 import { SwellButton } from "@swell/swell-ui/react";
-import { afterShipping, api, Empty, formatDate, Loading, money, Shell, Stat, Tabs, useApi, useNotice, useQueryState } from "./shared";
+import { afterShipping, api, Empty, formatDate, Loading, money, Panel, Shell, Stat, Tabs, useApi, useNotice, useQueryState } from "./shared";
 
 interface Row {
   id: string; number: string; invoice_number: string; company_id: string | null; company: string; owed: number; currency: string;
   date_created: string; date_due: string | null; due_after_shipping: number | null; days_late: number; po_number: string | null; reminder_sent: string | null;
 }
-interface List { results: Row[]; aging: { current: number; d1_30: number; d31_60: number; d60: number; total: number; overdue: number } }
+interface Accounting { installed: string[] | null; method: string | null }
+interface List { results: Row[]; aging: { current: number; d1_30: number; d31_60: number; d60: number; total: number; overdue: number }; accounting?: Accounting }
+
+// Swell's accounting apps, by app id (as frontend/lib/admin.ts ACCOUNTING_APPS)
+const ACCOUNTING: Record<string, string> = { xero: "Xero", lexware: "Lexware Office", sevdesk: "sevdesk", moneybird: "Moneybird" };
+const appStore = (id: string) => `https://www.swell.is/apps/${id}`;
+
+// Which accounting app invoices these orders, and how to set it up; or the apps that can. Hidden when the store's
+// apps couldn't be read
+function AccountingPanel({ accounting }: { accounting?: Accounting }) {
+  if (!accounting?.installed) return null;
+  const names = accounting.installed.map((id) => ACCOUNTING[id]).filter(Boolean);
+  if (!names.length) {
+    return (
+      <Panel title="Accounting">
+        <p>
+          Connect an accounting app and your orders on terms are invoiced there, with their due date and PO number. The payments you record here go
+          there too. Legal invoices and e-invoices come from your accounting app.
+        </p>
+        <div className="row">
+          {Object.entries(ACCOUNTING).map(([id, name]) => (
+            <SwellButton key={id} size="small" variant="secondary" appearance="outline" href={appStore(id)} target="_blank" rel="noreferrer">
+              {name}
+            </SwellButton>
+          ))}
+        </div>
+      </Panel>
+    );
+  }
+  const who = names.join(" and ");
+  return (
+    <Panel title="Accounting">
+      <p>
+        {who} {names.length > 1 ? "invoice" : "invoices"} your orders on terms with their due date and PO number, and {names.length > 1 ? "get" : "gets"} the payments
+        you record here.
+      </p>
+      <p className="muted">
+        In {names.length > 1 ? "each app's" : `${who}'s`} settings, add {accounting.method ? <code>{accounting.method}</code> : "your payment terms method's ID"} under{" "}
+        <strong>Also invoice unpaid orders paid with these payment methods</strong>. Orders on terms are then invoiced when they're placed, or when they ship
+        if their terms count from the ship date, instead of when they're paid.
+      </p>
+    </Panel>
+  );
+}
 
 const REMINDED: Record<string, string> = { due_soon: "Due soon", due_today: "Due today", overdue: "Overdue", hold: "Hold notice" };
 
@@ -113,6 +156,7 @@ export default function InvoicesPage() {
               </table>
             </div>
           )}
+          <AccountingPanel accounting={data.accounting} />
         </>
       )}
     </Shell>

@@ -397,12 +397,37 @@ export async function updateCompany(backend: SwellBackendAPI, context: SwellRequ
 // ---------------------------------------------------------------------------------------------------------------
 // Invoices on terms
 
+// Swell's accounting apps: each invoices orders on terms with the due date and PO number Wholesale Desk writes
+export const ACCOUNTING_APPS = [
+  { id: "xero", name: "Xero" },
+  { id: "lexware", name: "Lexware Office" },
+  { id: "sevdesk", name: "sevdesk" },
+  { id: "moneybird", name: "Moneybird" },
+];
+
+// The accounting apps installed on the store (their ids), or null when the store's apps can't be read. Only the
+// installations' ids and state are asked for, never their tokens
+async function installedAccounting(backend: SwellBackendAPI): Promise<string[] | null> {
+  try {
+    const page = await backend.get("/:clients/:self/apps", { fields: "app_public_id,app_private_id,active,uninstalled", limit: 1000 });
+    const ids = new Set(
+      resultsOf(page)
+        .filter((r) => r.active !== false && r.uninstalled !== true)
+        .flatMap((r) => [String(r.app_public_id ?? ""), String(r.app_private_id ?? "").replace(/^_/, "")]),
+    );
+    return ACCOUNTING_APPS.filter((a) => ids.has(a.id)).map((a) => a.id);
+  } catch (err) {
+    console.error("The store's apps weren't read for the Accounting panel", err);
+    return null;
+  }
+}
+
 export async function listInvoices(backend: SwellBackendAPI, context: SwellRequestContext, params: URLSearchParams) {
   const p = pathsOf(context);
   const where: Obj = {};
   const company = params.get("company");
   if (company && ID.test(company)) where[`$app.${context.appId}.company_id`] = company;
-  const [orders, settings] = await Promise.all([openTermsOrders(backend, context.appId, where), settingsOf(backend)]);
+  const [orders, settings, accounting] = await Promise.all([openTermsOrders(backend, context.appId, where), settingsOf(backend), installedAccounting(backend)]);
   const onlyOverdue = params.get("overdue") === "1";
   const rows = orders
     .map((o) => ({
@@ -419,7 +444,11 @@ export async function listInvoices(backend: SwellBackendAPI, context: SwellReque
   const companyIds = [...new Set(rows.map((r) => String(r.company_id ?? "")).filter((x) => ID.test(x)))];
   const names = companyIds.length ? resultsOf(await backend.get(p.companies, { where: { id: { $in: companyIds } }, fields: "id,name", limit: companyIds.length })) : [];
   const nameOf = new Map(names.map((c) => [String(c.id), c.name]));
-  return { results: rows.map((r) => ({ ...r, company: nameOf.get(String(r.company_id)) ?? "" })), aging: agingOf(orders, context.appId) };
+  return {
+    results: rows.map((r) => ({ ...r, company: nameOf.get(String(r.company_id)) ?? "" })),
+    aging: agingOf(orders, context.appId),
+    accounting: { installed: accounting, method: settings.terms_method },
+  };
 }
 
 // A reminder now: a reminders record the Terms reminder email sends (kind: overdue when late, else due soon)

@@ -186,6 +186,13 @@ p {
 .panel-body.flush {
   padding: 0;
 }
+.panel-body code {
+  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: var(--wd-soft);
+  color: var(--wd-fg);
+}
 .panel-body.flush > .table-wrap {
   border: 0;
   border-radius: 0 0 var(--wd-radius) var(--wd-radius);
