@@ -225,6 +225,10 @@ const SHOTS = [
     await page.locator('#b input[name=permit_expires]').evaluate((el) => { el.type = 'text'; el.value = 'soon'; });
     await submit(page);
   }],
+  ['apply-vat', 'wholesale_application', 'content', {}, { 'GET /wholesale': { ...guest, vat: true }, 'POST /apply': [422, { errors: { tax_id: 'VIES, the EU\'s VAT register, says this VAT number isn\'t valid. Check it, with its country code, or leave it empty.' } }] }, 900, async (page) => {
+    await page.locator('#b input[name=tax_id]').fill('FR 1234567890');
+    await submit(page);
+  }, { check: all(says('VAT number', 'With its country code'), saysNot('EIN or resale permit')) }],
   ['apply-signed-in', 'wholesale_application', 'account', {}, { 'GET /wholesale': customer }, 760],
   ['apply-sending', 'wholesale_application', 'content', { show_steps: false }, { 'GET /wholesale': guest, 'POST /apply': 'never' }, 760, async (page) => { await fill(page); await submit(page); }],
   ['apply-sent', 'wholesale_application', 'content', {}, { 'GET /wholesale': guest, 'POST /apply': { message: { text: "Thanks, we've received your application. We'll review it within two business days and email you at maya@harborstreetcafe.com.", tone: 'success' } } }, 1100, async (page) => { await fill(page); await submit(page); }],

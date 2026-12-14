@@ -38,6 +38,27 @@
       "type": "string",
       "label": "EIN or resale permit number"
     },
+    "vat_number": {
+      "type": "string",
+      "label": "VAT number",
+      "description": "An EU or UK VAT number with its country code, like DE123456789"
+    },
+    "vat_status": {
+      "type": "string",
+      "enum": ["valid", "invalid", "unavailable", "not_checked"],
+      "description": "The last VIES check: valid, invalid, unavailable (VIES didn't answer) or not_checked (a UK number)"
+    },
+    "vat_name": {
+      "type": "string",
+      "description": "The business name VIES has for the number"
+    },
+    "vat_checked_at": {
+      "type": "date"
+    },
+    "vat_consultation": {
+      "type": "string",
+      "description": "VIES's consultation number for the check, the store's proof of it"
+    },
     "permit": {
       "type": "string",
       "description": "Resale or exemption certificate number, when the business sent one"

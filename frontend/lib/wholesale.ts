@@ -2,6 +2,7 @@
 // mirror the app's functions (functions/lib/companies.ts, settings.ts, invoice-links.ts); the company-guard hook
 // enforces the company rules on every write whoever makes it, so these helpers never need to.
 import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
+import { vatNumberOf } from "../../functions/lib/vat";
 import { appPath, fail } from "./swell";
 
 export type Obj = Record<string, any>;
@@ -54,6 +55,8 @@ export interface Settings {
   remit_to: string;
   quotes_enabled: boolean;
   valid_days: number;
+  vat_number: string; // the store's own VAT number, or ""
+  reverse_charge: boolean;
 }
 export async function settingsOf(backend: SwellBackendAPI): Promise<Settings> {
   const values: Obj = ((await backend.settings().catch((error: unknown) => {
@@ -63,6 +66,7 @@ export async function settingsOf(backend: SwellBackendAPI): Promise<Settings> {
   const a: Obj = isObj(values.approval) ? values.approval : {};
   const t: Obj = isObj(values.terms) ? values.terms : {};
   const q: Obj = isObj(values.quotes) ? values.quotes : {};
+  const v: Obj = isObj(values.vat) ? values.vat : {};
   const text = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   const int = (v: unknown, d: number, min: number) => (isNum(v) && Number.isInteger(v) && v >= min ? v : d);
   return {
@@ -76,6 +80,8 @@ export async function settingsOf(backend: SwellBackendAPI): Promise<Settings> {
     remit_to: typeof t.remit_to === "string" ? t.remit_to.trim().slice(0, 1000) : "",
     quotes_enabled: q.quotes_enabled !== false,
     valid_days: int(q.valid_days, 30, 1),
+    vat_number: vatNumberOf(v.vat_number)?.full ?? "",
+    reverse_charge: v.reverse_charge === true,
   };
 }
 

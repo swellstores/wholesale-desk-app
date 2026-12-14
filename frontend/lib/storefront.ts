@@ -57,6 +57,8 @@ export async function wholesaleState(backend: SwellBackendAPI, context: SwellReq
     account: account ? { first_name: account.first_name ?? "", last_name: account.last_name ?? "", email: account.email ?? "" } : null,
     application: a ? { status: a.status, company: a.company ?? null, date_created: a.date_created ?? null, date_reviewed: a.date_reviewed ?? null } : null,
     review_time: settings.approval.review_time,
+    // a store with its own VAT number asks for the business's
+    vat: Boolean(settings.vat.vat_number),
   };
 }
 

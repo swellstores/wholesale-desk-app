@@ -40,6 +40,8 @@
     "apply_business_type": "Type of business",
     "apply_tax_id": "EIN or resale permit number",
     "apply_tax_id_hint": "A business number only. Never enter a Social Security number.",
+    "apply_vat": "VAT number",
+    "apply_vat_hint": "With its country code, like DE123456789. We check it in VIES, the EU's VAT register.",
     "apply_website": "Website",
     "apply_city": "City",
     "apply_country": "Country",
@@ -880,7 +882,8 @@ th.num,td.num{text-align:right;padding-right:0}
           field('company', t('apply_company'), { required: true, max: 120, auto: 'organization', value: invited && invited.company }),
           optional ? h('div', { class: 'two' },
             field('business_type', t('apply_business_type'), { max: 80 }),
-            field('tax_id', t('apply_tax_id'), { max: 40, hint: t('apply_tax_id_hint') })) : null,
+            // a store with its own VAT number asks for a VAT number, which the app checks in VIES
+            field('tax_id', t(state.vat ? 'apply_vat' : 'apply_tax_id'), { max: 40, hint: t(state.vat ? 'apply_vat_hint' : 'apply_tax_id_hint') })) : null,
           optional ? field('website', t('apply_website'), { max: 200, auto: 'url', mode: 'url' }) : null,
           optional ? h('div', { class: 'two' },
             field('city', t('apply_city'), { max: 80, auto: 'address-level2' }),

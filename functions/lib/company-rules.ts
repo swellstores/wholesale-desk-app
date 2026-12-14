@@ -10,6 +10,7 @@ export const LOGGED: [string, string][] = [
   ['reminders_paused', 'Reminders paused'],
   ['tax_exempt', 'Tax exempt'],
   ['group', 'Customer group'],
+  ['vat_number', 'VAT number'],
 ];
 
 const shown = (v: unknown): string => (v === undefined || v === null || v === '' ? 'none' : typeof v === 'boolean' ? (v ? 'on' : 'off') : String(v));

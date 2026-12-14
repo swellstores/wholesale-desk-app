@@ -7,7 +7,7 @@ const esc = (v: unknown) =>
   String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 export interface InvoiceView {
-  store: { name: string; remit_to: string; how_to_pay: string };
+  store: { name: string; remit_to: string; how_to_pay: string; vat_number: string };
   invoice_number: string;
   order: Obj;
   company: string;
@@ -16,6 +16,8 @@ export interface InvoiceView {
   date_due: string | null;
   owed: number;
   paid: boolean;
+  vat_number: string | null; // the business's
+  reverse_charge: boolean; // sold without VAT to a business in another EU country
 }
 
 export function invoiceHtml(v: InvoiceView): string {
@@ -51,6 +53,7 @@ body{margin:0;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,"S
 .invoice{max-width:820px;margin:32px auto;padding:40px;background:#fff;border:1px solid #e4e6eb;border-radius:12px;display:grid;gap:28px}
 .top{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start;justify-content:space-between}
 .store{font-size:14px;font-weight:600;color:#5b6272}
+.store-vat{font-size:12px;color:#5b6272}
 h1{margin:2px 0 0;font-size:26px;line-height:1.2;letter-spacing:-.01em}
 .actions button{font:inherit;font-weight:600;min-height:40px;padding:0 16px;border-radius:8px;border:1px solid #14161f;background:#14161f;color:#fff;cursor:pointer}
 .actions button:hover{background:#2b2f3d}
@@ -77,13 +80,14 @@ table{width:100%;border-collapse:collapse}
 .totals tr.due th,.totals tr.due td{padding-top:10px;border-top:1px solid #14161f;font-size:16px;font-weight:650;color:#14161f}
 .pay{padding-top:24px;border-top:1px solid #e4e6eb}
 .note{margin:0;color:#5b6272;font-size:12px}
+.vat{margin:0;font-size:13px}
 @media (max-width:600px){.invoice{margin:0;padding:24px 16px;border:0;border-radius:0}.totals{width:100%}.summary .state{justify-self:start;text-align:left}h1{font-size:22px}}
 @page{margin:16mm}
 @media print{body{background:#fff}.invoice{max-width:none;margin:0;padding:0;border:0}.actions{display:none}.summary{background:none}tr{break-inside:avoid}}
 </style></head><body>
 <main class="invoice">
   <div class="top">
-    <div><div class="store">${esc(v.store.name)}</div><h1>Invoice ${esc(v.invoice_number)}</h1></div>
+    <div><div class="store">${esc(v.store.name)}</div>${v.store.vat_number ? `<div class="store-vat">VAT number ${esc(v.store.vat_number)}</div>` : ""}<h1>Invoice ${esc(v.invoice_number)}</h1></div>
     <div class="actions"><button type="button" onclick="window.print()">Print or save as PDF</button></div>
   </div>
   <div class="summary ${state}">
@@ -92,14 +96,15 @@ table{width:100%;border-collapse:collapse}
     <div class="state"><span class="pill">${paid ? "Paid" : daysLate > 0 ? "Overdue" : "Open"}</span>${daysLate > 0 ? `<small>${daysLate === 1 ? "1 day late" : `${daysLate} days late`}</small>` : ""}</div>
   </div>
   <div class="meta">
-    <div><div class="label">Bill to</div><div><strong>${esc(v.company)}</strong></div>${billTo.map((l) => `<div>${esc(l)}</div>`).join("")}</div>
+    <div><div class="label">Bill to</div><div><strong>${esc(v.company)}</strong></div>${billTo.map((l) => `<div>${esc(l)}</div>`).join("")}${v.vat_number ? `<div>VAT number ${esc(v.vat_number)}</div>` : ""}</div>
     <div><div class="label">Order</div><div>${esc(v.order.number)}</div><div>${esc(date(v.order.date_created))}</div></div>
     ${fact("PO number", v.po_number)}
     ${fact("Quote", v.quote_number)}
   </div>
   <table class="lines"><thead><tr><th scope="col">Item</th><th scope="col" class="num">Qty</th><th scope="col" class="num">Price</th><th scope="col" class="num">Total</th></tr></thead>
   <tbody>${rows}</tbody></table>
-  <table class="totals"><tbody>${total("Subtotal", v.order.sub_total)}${total("Discounts", typeof v.order.discount_total === "number" ? -v.order.discount_total : 0)}${total("Shipping", v.order.shipment_total)}${total("Tax", v.order.tax_total)}${total("Total", v.order.grand_total, true)}${total("Paid", typeof v.order.payment_total === "number" ? -v.order.payment_total : 0)}<tr class="due"><th scope="row">Amount due</th><td class="num">${fmt(Math.max(0, v.owed))}</td></tr></tbody></table>
+  <table class="totals"><tbody>${total("Subtotal", v.order.sub_total)}${total("Discounts", typeof v.order.discount_total === "number" ? -v.order.discount_total : 0)}${total("Shipping", v.order.shipment_total)}${v.reverse_charge ? `<tr><th scope="row">VAT (0%)</th><td class="num">${fmt(0)}</td></tr>` : total("Tax", v.order.tax_total)}${total("Total", v.order.grand_total, true)}${total("Paid", typeof v.order.payment_total === "number" ? -v.order.payment_total : 0)}<tr class="due"><th scope="row">Amount due</th><td class="num">${fmt(Math.max(0, v.owed))}</td></tr></tbody></table>
+  ${v.reverse_charge ? `<p class="vat">Intra-Community supply of goods, exempt from VAT under Article 138 of Directive 2006/112/EC. Reverse charge: the customer accounts for the VAT.</p>` : ""}
   ${
     v.store.remit_to || v.store.how_to_pay
       ? `<div class="meta pay">

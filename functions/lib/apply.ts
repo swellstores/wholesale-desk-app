@@ -4,9 +4,10 @@
 import { formError, message, refuse, type ActionAnswer } from './bridge';
 import { companyOfAccount, isApprovedBuyer, readAccount } from './companies';
 import { expired, isBusinessInvite, readInvite } from './members';
-import { loadSettings } from './settings';
+import { loadSettings, type AppSettings } from './settings';
 import type { StoreApi } from './store-api';
 import { APPLICATIONS, INVITES, errorText, isObj, multiLine, oneLine, resultsOf, type Obj } from './util';
+import { checkVat, vatNumberOf, type VatCheck } from './vat';
 
 // The form's text fields (swell.json): id, most characters, required
 const FIELDS: [string, number, boolean][] = [
@@ -56,23 +57,28 @@ export async function submitApplication(api: StoreApi, accountId: string | null,
   // The honeypot: people never see this field and bots fill it in. Answer as for a real application; store nothing.
   if (oneLine(input.nickname, 100)) return received(typedEmail, 'soon');
 
+  // without settings, the application simply waits for review
+  const settings = await loadSettings(api).catch((err) => {
+    console.error(`wholesale: apply: settings not read: ${errorText(err)}`);
+    return null;
+  });
+  // a store with its own VAT number checks the business's in VIES; one VIES rejects can be corrected
+  const vat = await vatOfApplication(settings, values.tax_id);
+  if (vat?.vat_status === 'invalid') {
+    return refuse({ tax_id: 'VIES, the EU\'s VAT register, says this VAT number isn\'t valid. Check it, with its country code, or leave it empty.' });
+  }
+
   if (typeof input.invite === 'string' && input.invite) {
     return applyByInvite(api, accountId, input.invite, typedEmail, {
       ...values,
+      ...vat,
       ...(note ? { message: note } : {}),
       ...(expires ? { permit_expires: new Date(expires).toISOString() } : {}),
     });
   }
 
   // A signed-in applicant's application belongs to their account, under the account's email
-  const [account, settings] = await Promise.all([
-    accountId ? api.get(`/accounts/${encodeURIComponent(accountId)}`, { fields: 'id,email' }) : null,
-    // without settings, the application simply waits for review
-    loadSettings(api).catch((err) => {
-      console.error(`wholesale: apply: settings not read: ${errorText(err)}`);
-      return null;
-    }),
-  ]);
+  const account = accountId ? await api.get(`/accounts/${encodeURIComponent(accountId)}`, { fields: 'id,email' }) : null;
   const accountEmail = isObj(account) && typeof account.email === 'string' ? account.email.trim().toLowerCase() : '';
   const email = accountEmail || typedEmail;
 
@@ -87,6 +93,7 @@ export async function submitApplication(api: StoreApi, accountId: string | null,
 
   const application = await api.post(APPLICATIONS, {
     ...values,
+    ...vat,
     email,
     ...(note ? { message: note } : {}),
     ...(expires ? { permit_expires: new Date(expires).toISOString() } : {}),
@@ -117,6 +124,13 @@ export async function submitApplication(api: StoreApi, accountId: string | null,
     }
   }
   return received(email, settings?.approval.review_time ?? 'soon');
+}
+
+// The application's tax number, when it's an EU or UK VAT number and the store has its own: checked in VIES (UK
+// numbers aren't checked). Null otherwise: the number stays a plain tax number.
+async function vatOfApplication(settings: AppSettings | null, taxId: string | undefined): Promise<VatCheck | null> {
+  const vat = settings?.vat.vat_number ? vatNumberOf(taxId) : null;
+  return vat ? checkVat(vat, settings!.vat.vat_number) : null;
 }
 
 // The store's invitation to apply (kind business, from the Wholesale admin): the link went to the invited email, so

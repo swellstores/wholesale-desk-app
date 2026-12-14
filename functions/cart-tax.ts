@@ -12,8 +12,15 @@
 // - when something else turned off the app's own exemption.
 // A check reads the account (1) and its company only for an account that names one (1 more), and keeps the answer
 // per account for CACHE_MS in this isolate.
+//
+// EU VAT: with the store's EU VAT setting on, a business whose VAT number from another EU country is valid in VIES
+// gets no VAT on a cart shipped to another EU country (an intra-Community supply), the same way, marked
+// $app.wholesale_desk.reverse_charge too. It follows the shipping country, which the checkout writes, so it's checked
+// again there. Settings are read (1 more) only for a company with a valid VAT number.
 import { companyOfAccount, isApprovedBuyer, readAccount, wholesaleOf } from './lib/companies';
-import { errorText, isRecordId } from './lib/util';
+import { loadSettings } from './lib/settings';
+import { errorText, isObj, isRecordId, type Obj } from './lib/util';
+import { reverseChargeApplies, type VatNumber } from './lib/vat';
 
 export const config: SwellConfig = {
   description: 'Tax exemption: an exempt company\'s carts aren\'t taxed',
@@ -25,19 +32,35 @@ export const config: SwellConfig = {
 
 const CHECK_MS = 10 * 60_000;
 const CACHE_MS = 60_000;
-const answers = new Map<string, { exempt: boolean; at: number }>();
+interface Answer {
+  exempt: boolean;
+  vat: { company: Obj; seller: VatNumber | null; on: boolean } | null; // a buyer's company with a valid VAT number
+  at: number;
+}
+const answers = new Map<string, Answer>();
 export const forgetAnswers = () => answers.clear();
 
-async function exemptAccount(req: SwellRequest, accountId: string, now: number): Promise<boolean> {
+async function answerFor(req: SwellRequest, accountId: string, now: number): Promise<Answer> {
   const key = `${req.store?.id ?? ''}:${accountId}`;
   const kept = answers.get(key);
-  if (kept && kept.at > now - CACHE_MS) return kept.exempt;
+  if (kept && kept.at > now - CACHE_MS) return kept;
   const account = await readAccount(req.swell, accountId);
   const company = wholesaleOf(account).company_id ? await companyOfAccount(req.swell, account) : null;
-  const exempt = Boolean(company && isApprovedBuyer(account, company) && company.tax_exempt === true);
+  const buyer = Boolean(company && isApprovedBuyer(account, company));
+  const exempt = buyer && company!.tax_exempt === true;
+  let vat: Answer['vat'] = null;
+  if (buyer && !exempt && company!.vat_status === 'valid') {
+    // settings that can't be read give no VAT exemption
+    const settings = await loadSettings(req.swell).catch((err) => {
+      console.error(`wholesale: cart-tax: settings not read: ${errorText(err)}`);
+      return null;
+    });
+    if (settings) vat = { company: company!, seller: settings.vat.vat_number, on: settings.vat.reverse_charge };
+  }
+  const answer = { exempt, vat, at: now };
   if (answers.size > 1000) answers.clear();
-  answers.set(key, { exempt, at: now });
-  return exempt;
+  answers.set(key, answer);
+  return answer;
 }
 
 export default async function (req: SwellRequest) {
@@ -56,10 +79,14 @@ export default async function (req: SwellRequest) {
   if (fresh && !checkout && !undone) return;
 
   try {
-    const exempt = await exemptAccount(req, accountId, now);
+    const answer = await answerFor(req, accountId, now);
+    const shipping = isObj(cart.shipping) ? cart.shipping : isObj(before?.shipping) ? before.shipping : {};
+    const reverse = Boolean(answer.vat && reverseChargeApplies(answer.vat.company, answer.vat.seller, answer.vat.on, shipping.country));
+    // the reverse charge mark is written when it's on, or to turn it off
+    const marked = reverse || mine.reverse_charge === true ? { reverse_charge: reverse } : {};
     const checked = { tax_account: accountId, tax_checked: new Date(now).toISOString() };
-    if (exempt) return { taxes_fixed: true, taxes: [], ...req.appValues({ tax_exempt: true, ...checked }) };
-    if (ours) return { taxes_fixed: false, ...req.appValues({ tax_exempt: false, ...checked }) };
+    if (answer.exempt || reverse) return { taxes_fixed: true, taxes: [], ...req.appValues({ tax_exempt: true, ...marked, ...checked }) };
+    if (ours) return { taxes_fixed: false, ...req.appValues({ tax_exempt: false, ...marked, ...checked }) };
     return req.appValues(checked);
   } catch (err) {
     // an unreadable account leaves the cart as it is (taxed unless it was already exempted)

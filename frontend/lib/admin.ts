@@ -3,6 +3,7 @@
 import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
 import { onlyGroupsOf } from "../../functions/lib/quick-order";
 import { newToken } from "../../functions/lib/members";
+import { checkVat, vatNumberOf } from "../../functions/lib/vat";
 import { fail } from "./swell";
 import {
   agingOf, baseAmount, daysLate, ID, invoiceNumberOf, isNum, isObj, openTermsOrders, ORDER_FIELDS, owed, pathsOf, requireId,
@@ -81,7 +82,8 @@ export async function getApplication(backend: SwellBackendAPI, context: SwellReq
   const account = accounts[0] ?? null;
   const orders = account ? resultsOf(await backend.get("/orders", { where: { account_id: account.id }, fields: "id,number,grand_total,currency,date_created", sort: "date_created desc", limit: 5 })) : [];
   // the tax ID is shown masked: staff see the last four characters
-  const taxId = typeof app!.tax_id === "string" && app!.tax_id ? `•••• ${app!.tax_id.slice(-4)}` : "";
+  // a VAT number is public (VIES shows it), so it shows in full; any other tax number shows its last 4 characters
+  const taxId = typeof app!.tax_id === "string" && app!.tax_id && !app!.vat_number ? `•••• ${app!.tax_id.slice(-4)}` : "";
   return { application: { ...app, tax_id: taxId }, account, orders };
 }
 
@@ -281,6 +283,8 @@ export async function getCompany(backend: SwellBackendAPI, context: SwellRequest
     quotes: resultsOf(quotes),
     defaults: { net_days: settings.default_net_days, terms_method: settings.terms_method },
     reps: reps.map((r) => ({ id: r.id, name: r.name, email: r.email })),
+    // VAT numbers are asked for when the store has its own
+    vat: { enabled: Boolean(settings.vat_number) },
   };
 }
 
@@ -317,6 +321,15 @@ export async function updateCompany(backend: SwellBackendAPI, context: SwellRequ
     if (rep && !(ID.test(rep) && (await allReps(backend, context)).some((r) => r.id === rep))) fail("That sales rep was deleted. Reload the page to see the current reps.");
     update.rep_id = rep;
   }
+  // a VAT number, checked in VIES (sending the same number again checks it again); empty removes it
+  if ("vat_number" in body) {
+    const raw = String(body.vat_number ?? "").trim();
+    const vat = raw ? vatNumberOf(raw) : null;
+    if (raw && !vat) fail("Enter an EU or UK VAT number with its country code, like DE123456789.");
+    Object.assign(update, vat
+      ? await checkVat(vat, vatNumberOf((await settingsOf(backend)).vat_number))
+      : { vat_number: null, vat_status: null, vat_name: null, vat_checked_at: null, vat_consultation: null });
+  }
   if (isObj(body.certificate)) {
     const c = body.certificate;
     update.certificate = {
@@ -327,6 +340,10 @@ export async function updateCompany(backend: SwellBackendAPI, context: SwellRequ
   }
   if (!Object.keys(update).length) fail("Nothing to change.");
   const saved = (await backend.put(`${p.companies}/${id}`, { ...update, $user: user })) as Obj | null;
+  // its buyers' accounts carry the VAT number too, for Swell's own invoices and checkout
+  if ("vat_number" in update && isObj(saved) && Array.isArray(saved.member_ids)) {
+    for (const member of saved.member_ids.map(String).filter((m: string) => ID.test(m))) await backend.put(`/accounts/${member}`, { vat_number: update.vat_number });
+  }
   return getCompany(backend, context, id, saved);
 }
 

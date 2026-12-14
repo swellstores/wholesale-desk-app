@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { SwellButton } from "@swell/swell-ui/react";
-import { api, Badge, Dialog, Empty, formatDate, Loading, Pager, Shell, Tabs, TextArea, TextField, useApi, useNotice, useQueryState } from "./shared";
+import { api, Badge, Dialog, Empty, formatDate, Loading, Pager, Shell, Tabs, TextArea, TextField, useApi, useNotice, useQueryState, VatStatus } from "./shared";
 import { InviteDialog, InvitesTable, type InviteList } from "./invites";
 
 interface Application {
@@ -240,10 +240,12 @@ function ApplicationDialog({ id, onClose, onApprove, onDecline }: { id: string |
             {row("Business", a.business_type)}
             {row("Website", a.website)}
             {row("EIN or permit", a.tax_id)}
+            {row("VAT number", a.vat_number)}
             {row("Location", [a.city, a.country].filter(Boolean).join(", "))}
             {row("Certificate", a.permit ? `${a.permit}${a.permit_states ? ` (${a.permit_states})` : ""}${a.permit_expires ? `, expires ${formatDate(a.permit_expires)}` : ""}` : "")}
             {row("Applied", formatDate(a.date_created))}
           </dl>
+          <VatStatus record={a} />
           {a.message && <blockquote className="quote pre">{a.message}</blockquote>}
           {data!.account && (
             <p className="small muted">

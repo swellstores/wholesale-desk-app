@@ -532,3 +532,11 @@ dialog.sheet h2 {
   display: grid;
   gap: 4px;
 }
+
+.vat-status {
+  margin: 0;
+}
+.vat-status swell-badge {
+  margin-right: 4px;
+  vertical-align: 1px;
+}

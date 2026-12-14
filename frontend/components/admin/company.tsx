@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SwellButton, SwellSelect, SwellSelectOption, SwellStatus, SwellSwitch } from "@swell/swell-ui/react";
-import { api, Badge, DateField, Dialog, Empty, formatDate, Loading, money, Panel, Shell, Stat, TextArea, TextField, useApi, useNotice } from "./shared";
+import { api, Badge, DateField, Dialog, Empty, formatDate, Loading, money, Panel, Shell, Stat, TextArea, TextField, useApi, useNotice, VatStatus } from "./shared";
 import { QUOTE_STATUS } from "./quotes";
 
 interface Invoice { id: string; number: string; invoice_number: string; owed: number; total: number; currency: string; date_due: string | null; days_late: number; po_number: string | null }
@@ -14,6 +14,7 @@ interface Detail {
   quotes: { id: string; number: string; status: string; total: number | null; currency: string; date_created: string }[];
   defaults: { net_days: number; terms_method: string | null };
   reps: { id: string; name: string; email: string }[];
+  vat: { enabled: boolean };
 }
 
 // Ship-to locations the company's admins keep on the storefront; each buyer's address book has a copy
@@ -222,6 +223,11 @@ export default function CompanyPage({ id }: { id?: string }) {
           <Panel title="Tax exemption" actions={c.tax_exempt ? <Badge type="success">Exempt</Badge> : undefined}>
             <Exemption company={c} onSave={(body, done) => save(body, done)} />
           </Panel>
+          {(data.vat.enabled || c.vat_number) && (
+            <Panel title="VAT number">
+              <VatNumber company={c} onSave={save} />
+            </Panel>
+          )}
           <Panel title="Changes" flush>
             {c.log.length ? (
               <ul className="rows small">
@@ -374,6 +380,35 @@ function CompanyDetails({ company, reps, onSave }: { company: Record<string, any
         <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => onSave({ group, notes, contact_email: email, ...(reps.length ? { rep_id: rep || null } : {}) }, "Saved.")}>
           Save details
         </SwellButton>
+      </div>
+    </>
+  );
+}
+
+// The company's EU or UK VAT number, checked in VIES when saved (VIES can take a few seconds)
+function VatNumber({ company, onSave }: { company: Record<string, any>; onSave: (body: Record<string, unknown>, done: string) => Promise<boolean> }) {
+  const [vat, setVat] = useState(company.vat_number || "");
+  const [busy, setBusy] = useState(false);
+  const changed = vat.trim().toUpperCase().replace(/[\s.\-/]/g, "") !== (company.vat_number || "");
+  const send = async (body: Record<string, unknown>, done: string) => {
+    setBusy(true);
+    await onSave(body, done);
+    setBusy(false);
+  };
+  return (
+    <>
+      <TextField label="VAT number" hint="With its country code, like DE123456789. Checked in VIES, the EU's VAT register, when you save it. Its buyers' accounts get it too." value={vat} onChange={setVat} />
+      {!changed && <VatStatus record={company} />}
+      <div className="row">
+        {changed ? (
+          <SwellButton size="small" variant="secondary" appearance="outline" loading={busy} onClick={() => send({ vat_number: vat }, vat.trim() ? "VAT number saved." : "VAT number removed.")}>
+            {vat.trim() ? "Save and check" : "Remove VAT number"}
+          </SwellButton>
+        ) : company.vat_number && company.vat_status !== "not_checked" ? (
+          <SwellButton size="small" variant="secondary" appearance="outline" loading={busy} onClick={() => send({ vat_number: company.vat_number }, "Checked in VIES.")}>
+            Check again in VIES
+          </SwellButton>
+        ) : null}
       </div>
     </>
   );

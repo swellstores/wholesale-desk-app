@@ -3,6 +3,7 @@
 // Swell writes a setting's declared default the first time the settings are read, so an unsaved setting reads as its
 // default; restricting settings (members_only) default off.
 import { isNum, isObj, round2, type Obj } from './util';
+import { vatNumberOf, type VatNumber } from './vat';
 
 export type AutoApprove = 'off' | 'all' | 'domains';
 
@@ -34,7 +35,11 @@ export interface QuoteSettings {
   valid_days: number;
   max_lines: number;
 }
-export interface AppSettings { approval: ApprovalSettings; terms: TermsSettings; quotes: QuoteSettings }
+export interface VatSettings {
+  vat_number: VatNumber | null; // the store's own EU (or UK) VAT number
+  reverse_charge: boolean; // no VAT for verified businesses in other EU countries
+}
+export interface AppSettings { approval: ApprovalSettings; terms: TermsSettings; quotes: QuoteSettings; vat: VatSettings }
 
 // Free email domains: anyone can have an address there, so they never approve an application automatically
 export const FREE_MAIL = new Set([
@@ -62,6 +67,7 @@ export function readSettings(raw: unknown): AppSettings {
   const a: Obj = isObj(all.approval) ? all.approval : {};
   const t: Obj = isObj(all.terms) ? all.terms : {};
   const q: Obj = isObj(all.quotes) ? all.quotes : {};
+  const v: Obj = isObj(all.vat) ? all.vat : {};
   const auto = a.auto_approve;
   return {
     approval: {
@@ -90,6 +96,10 @@ export function readSettings(raw: unknown): AppSettings {
       quotes_enabled: q.quotes_enabled !== false,
       valid_days: int(q.valid_days, 30, 1),
       max_lines: int(q.max_lines, 100, 1),
+    },
+    vat: {
+      vat_number: vatNumberOf(v.vat_number),
+      reverse_charge: v.reverse_charge === true,
     },
   };
 }

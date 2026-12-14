@@ -1,0 +1,20 @@
+{
+  "label": "EU VAT",
+  "description": "For stores in the EU: check business customers' VAT numbers in VIES, the EU's VAT register, and sell to businesses in other EU countries without VAT. Leave empty if your store isn't VAT registered in the EU.",
+  "position": 4,
+  "fields": [
+    {
+      "id": "vat_number",
+      "label": "Your VAT number",
+      "type": "text",
+      "hint": "With its country code, like DE123456789. Applications then ask for a VAT number, each is checked in VIES when the business applies and when you approve it, and your invoices show both numbers."
+    },
+    {
+      "id": "reverse_charge",
+      "label": "Don't charge VAT to verified businesses in other EU countries",
+      "type": "toggle",
+      "default": false,
+      "hint": "Orders shipped to another EU country, for a business whose VAT number from another EU country is valid in VIES, have no VAT, and their invoices say it's an intra-Community supply. Check with your accountant first."
+    }
+  ]
+}

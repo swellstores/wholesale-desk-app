@@ -1,5 +1,5 @@
 {
-  "description": "Wholesale Desk fields on orders: payment terms, the company, the buyer's PO number, the invoice number and the quote it came from.",
+  "description": "Wholesale Desk fields on orders: payment terms, the company, the buyer's PO number, the invoice number, the quote it came from and EU VAT.",
   "fields": {
     "terms": {
       "type": "bool",
@@ -14,6 +14,14 @@
     "po_number": {
       "type": "string",
       "label": "PO number"
+    },
+    "reverse_charge": {
+      "type": "bool",
+      "description": "Sold without VAT to a business in another EU country (an intra-Community supply), by the EU VAT setting"
+    },
+    "vat_number": {
+      "type": "string",
+      "description": "The business's VAT number, valid in VIES, when the order was placed"
     },
     "quote_id": {
       "type": "objectid"

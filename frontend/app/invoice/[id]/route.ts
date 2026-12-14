@@ -36,13 +36,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
 
     const [settings, company, store] = await Promise.all([
       settingsOf(backend),
-      typeof w.company_id === "string" && ID.test(w.company_id) ? backend.get(`${paths.companies}/${w.company_id}`, { fields: "name" }) : null,
+      typeof w.company_id === "string" && ID.test(w.company_id) ? backend.get(`${paths.companies}/${w.company_id}`, { fields: "name,vat_number" }) : null,
       backend.get("/settings/store").catch(() => null),
     ]);
     const name = (isObj(store) && (store.name || (isObj(store.store) && store.store.name))) || "";
     return new Response(
       invoiceHtml({
-        store: { name: String(name), remit_to: settings.remit_to, how_to_pay: settings.how_to_pay },
+        store: { name: String(name), remit_to: settings.remit_to, how_to_pay: settings.how_to_pay, vat_number: settings.vat_number },
         invoice_number: invoiceNumberOf(order, context.appId, settings.invoice_prefix),
         order,
         company: isObj(company) && company.name ? String(company.name) : String(order.billing?.name ?? ""),
@@ -51,6 +51,9 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
         date_due: typeof w.date_due === "string" ? w.date_due : null,
         owed: owed(order),
         paid: order.paid === true,
+        // the number the order was sold under, else the company's
+        vat_number: typeof w.vat_number === "string" && w.vat_number ? w.vat_number : isObj(company) && typeof company.vat_number === "string" && company.vat_number ? company.vat_number : null,
+        reverse_charge: w.reverse_charge === true,
       }),
       { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "private, no-store", "X-Robots-Tag": "noindex" } },
     );

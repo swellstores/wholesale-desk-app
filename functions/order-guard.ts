@@ -11,7 +11,8 @@
 // 4. payment terms, when the buyer chose the terms payment method: a signed-in buyer of a company with terms, not on
 //    hold (paused by the store, or an invoice past the overdue hold), within its credit limit, with a PO number when
 //    the store requires one; then the order gets $app.wholesale_desk {terms, net_days, date_due};
-// and copies the buyer's company, PO number and quote to the order's app fields.
+// and copies the buyer's company, PO number and quote to the order's app fields, and marks an order sold without VAT
+// to a business in another EU country (functions/lib/vat.ts) for its invoice.
 //
 // Reads that fail (decided per read; a thrown error in a hook doesn't stop the order, only req.reject() does):
 // - settings: members only, the minimums and the terms method are unknown, so nothing is checked and nothing is
@@ -31,6 +32,7 @@ import { buyableBy, onlyGroupsOf } from './lib/quick-order';
 import { quoteMatchesCart, isExpired } from './lib/quotes';
 import { loadSettings, minimumFor, type AppSettings } from './lib/settings';
 import { QUOTES, errorText, isNum, isObj, isRecordId, oneLine, resultsOf, type Obj } from './lib/util';
+import { reverseChargeApplies } from './lib/vat';
 
 export const config: SwellConfig = {
   description: 'Checkout: approved buyers only when set, quote checkouts as quoted, group minimums, payment terms within credit, PO and quote',
@@ -253,6 +255,12 @@ export default async function (req: SwellRequest) {
   // The buyer's PO number, from the cart's metadata (shopper input: cleaned and capped)
   const po = oneLine(meta.po_number, 60);
   if (po) app.po_number = po;
+
+  // EU VAT: an order the cart-tax hook left without VAT for a business in another EU country, marked for its invoice
+  const shipping = isObj(order.shipping) ? order.shipping : {};
+  if (buyer && company && settings && order.taxes_fixed === true && reverseChargeApplies(company, settings.vat.vat_number, settings.vat.reverse_charge, shipping.country)) {
+    Object.assign(app, { reverse_charge: true, vat_number: String(company.vat_number) });
+  }
 
   return Object.keys(app).length ? req.appValues(app) : undefined;
 }

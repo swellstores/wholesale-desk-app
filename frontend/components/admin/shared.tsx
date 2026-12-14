@@ -139,6 +139,25 @@ export function formatDate(iso?: string | null) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(new Date(iso));
 }
 
+// The last VIES check of a VAT number (an application's or a company's), in words
+export function VatStatus({ record }: { record: Record<string, any> }) {
+  if (!record.vat_number) return null;
+  const when = formatDate(record.vat_checked_at);
+  const [badge, text]: [ReactNode, string] =
+    record.vat_status === "valid"
+      ? [<Badge type="success">Valid</Badge>, `In VIES on ${when}${record.vat_name ? `, registered to ${record.vat_name}` : ""}.${record.vat_consultation ? ` Consultation number ${record.vat_consultation}.` : ""}`]
+      : record.vat_status === "invalid"
+        ? [<Badge type="danger">Not valid</Badge>, `VIES said it isn't valid on ${when}.`]
+        : record.vat_status === "not_checked"
+          ? [<Badge>Not checked</Badge>, "UK VAT numbers aren't checked."]
+          : [<Badge type="warning">Not checked</Badge>, when ? `VIES didn't answer on ${when}. Check it again later.` : "Not checked in VIES yet."];
+  return (
+    <p className="small vat-status">
+      {badge} <span className="muted">{text}</span>
+    </p>
+  );
+}
+
 // Status in words (never color alone)
 export function Badge({ type, children }: { type?: "success" | "warning" | "danger" | "info"; children: ReactNode }) {
   return (
