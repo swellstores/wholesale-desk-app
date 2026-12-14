@@ -8,7 +8,7 @@
 // (account_id, group, company_id) only when those differ.
 import { accountOnApproval, companyOfAccount, newCompany, readAccount } from './lib/companies';
 import { loadSettings } from './lib/settings';
-import { APPLICATIONS, COMPANIES, isObj, isRecordId, oneLine, resultsOf, type Obj } from './lib/util';
+import { APPLICATIONS, COMPANIES, INVITES, isNum, isObj, isRecordId, oneLine, resultsOf, type Obj } from './lib/util';
 import { swellPost, swellPut } from './lib/write';
 
 export const config: SwellConfig = {
@@ -55,6 +55,15 @@ export default async function (req: SwellRequest) {
     const created = await swellPost(req.swell, COMPANIES, newCompany(account, application, group));
     if (!isObj(created) || !created.id) throw new SwellError(`Company for application ${application.id} not created`);
     company = created;
+    // the store's invitation can give payment terms with approval; the company guard logs them as the store user's
+    if (isRecordId(application.invite_id)) {
+      const invite = (await req.swell.get(`${INVITES}/${application.invite_id}`)) as Obj | null;
+      if (isObj(invite) && isNum(invite.net_days) && invite.net_days > 0 && isNum(invite.credit_limit) && invite.credit_limit >= 0) {
+        const saved = await swellPut(req.swell, `${COMPANIES}/${created.id}`, { net_days: invite.net_days, credit_limit: invite.credit_limit, $user: oneLine(invite.staff, 100) || 'invite' });
+        if (isObj(saved) && saved.id) company = saved;
+      }
+      if (isObj(invite) && !invite.account_id) await swellPut(req.swell, `${INVITES}/${invite.id}`, { account_id: String(account.id) });
+    }
   }
 
   const { fields, app } = accountOnApproval(account, company, application);

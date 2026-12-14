@@ -117,7 +117,7 @@ export async function companyData(api: Pick<StoreApi, 'get'>, buyer: Buyer, stor
 // ---------------------------------------------------------------------------------------------------------------
 // Invitations
 
-function newToken(): string {
+export function newToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
@@ -168,6 +168,11 @@ export async function inviteMember(api: StoreApi, buyer: Buyer, input: Obj, now 
 
 export interface InviteState {
   status: 'pending' | 'accepted' | 'expired' | 'invalid';
+  kind?: 'business'; // the store's invitation to apply; else a company admin's invitation to join
+  first_name?: string;
+  last_name?: string;
+  approved?: boolean; // business: the signed-in account already orders wholesale
+  account_exists?: boolean; // business, for a guest: the invited email has an account, so they sign in first
   company?: string;
   invited_by?: string;
   email?: string;
@@ -178,7 +183,7 @@ export interface InviteState {
 }
 
 // The invitation a link names ("<invite id>.<token>"), when its token matches
-async function readInvite(api: Pick<StoreApi, 'get'>, link: unknown): Promise<Obj | null> {
+export async function readInvite(api: Pick<StoreApi, 'get'>, link: unknown): Promise<Obj | null> {
   if (typeof link !== 'string' || link.length > 100) return null;
   const [id, token] = link.split('.');
   if (!isRecordId(id) || !token) return null;
@@ -186,13 +191,15 @@ async function readInvite(api: Pick<StoreApi, 'get'>, link: unknown): Promise<Ob
   return isObj(invite) && typeof invite.token === 'string' && sameSecret(invite.token, token) ? invite : null;
 }
 
-const expired = (invite: Obj, now: number) => !(Date.parse(String(invite.date_expires)) > now);
+export const expired = (invite: Obj, now: number) => !(Date.parse(String(invite.date_expires)) > now);
+export const isBusinessInvite = (invite: Obj) => invite.kind === 'business';
 
 // What the invitation link's page shows: whose invitation it is, and whether the signed-in account can accept it
 export async function inviteState(api: Pick<StoreApi, 'get'>, accountId: string | null, link: unknown, now = Date.now()): Promise<InviteState> {
   const [invite, account] = await Promise.all([readInvite(api, link), accountId ? readAccount(api, accountId) : null]);
   const signed_in = Boolean(account);
   if (!invite || invite.status === 'canceled') return { status: 'invalid', signed_in };
+  if (isBusinessInvite(invite)) return businessInviteState(api, invite, account, now);
   if (invite.status === 'accepted') return { status: 'accepted', signed_in, company: oneLine(invite.company_name, 200), member: Boolean(account) && String(invite.account_id) === String(account?.id) };
   if (expired(invite, now)) return { status: 'expired', signed_in, company: oneLine(invite.company_name, 200) };
   const email = oneLine(invite.email, 254).toLowerCase();
@@ -207,6 +214,30 @@ export async function inviteState(api: Pick<StoreApi, 'get'>, accountId: string 
   };
 }
 
+// The store's invitation to apply: the application form, prefilled, for the invited email. Only the link's holder
+// (the mailbox's owner) learns whether the email has an account.
+async function businessInviteState(api: Pick<StoreApi, 'get'>, invite: Obj, account: Obj | null, now: number): Promise<InviteState> {
+  const signed_in = Boolean(account);
+  const base = { kind: 'business' as const, signed_in, company: oneLine(invite.company_name, 200) };
+  if (invite.status === 'accepted') return { ...base, status: 'accepted', member: Boolean(account) && String(invite.account_id) === String(account?.id) };
+  if (expired(invite, now)) return { ...base, status: 'expired' };
+  const email = oneLine(invite.email, 254).toLowerCase();
+  const [current, existing] = await Promise.all([
+    account ? companyOfAccount(api, account) : null,
+    account ? null : api.get('/accounts', { where: { email }, fields: 'id', limit: 1 }),
+  ]);
+  return {
+    ...base,
+    status: 'pending',
+    email,
+    first_name: oneLine(invite.first_name, 60),
+    last_name: oneLine(invite.last_name, 60),
+    email_matches: signed_in && String(account?.email ?? '').toLowerCase() === email,
+    approved: Boolean(account) && isApprovedBuyer(account, current),
+    ...(account ? {} : { account_exists: resultsOf(existing).length > 0 }),
+  };
+}
+
 // Accepting an invitation: the signed-in account, with the invited email, joins the company with the invited role.
 // Safe to repeat: a second accept finds the account already in the company and only finishes what's missing.
 export async function acceptInvite(api: StoreApi, accountId: string | null, link: unknown, now = Date.now()): Promise<ActionAnswer> {
@@ -214,6 +245,7 @@ export async function acceptInvite(api: StoreApi, accountId: string | null, link
   const [invite, account] = await Promise.all([readInvite(api, link), readAccount(api, accountId)]);
   if (!account) return formError('Sign in first, with the email address the invitation was sent to.');
   if (!invite || invite.status === 'canceled') return formError('This invitation link isn\'t valid. Ask your company\'s admin to invite you again.');
+  if (isBusinessInvite(invite)) return formError('Fill in the application to accept this invitation.');
   const accepted = invite.status === 'accepted';
   if (accepted && String(invite.account_id) !== accountId) return formError('This invitation was already used. Ask your company\'s admin to invite you again.');
   if (!accepted && expired(invite, now)) return formError('This invitation has expired. Ask your company\'s admin to invite you again.');

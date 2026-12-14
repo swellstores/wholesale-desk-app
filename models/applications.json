@@ -82,6 +82,10 @@
       "type": "string",
       "description": "The customer group given on approval"
     },
+    "invite_id": {
+      "type": "objectid",
+      "description": "The store's invitation it came from (apps/wholesale_desk/invites): approved on submit, with the invitation's group and terms"
+    },
     "reviewed_by": {
       "type": "string",
       "description": "The admin user who reviewed it, or auto"

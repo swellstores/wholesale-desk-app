@@ -28,7 +28,7 @@ export function baseAmount(o: Obj, amount: number) {
   return o.currency && o.currency_base && o.currency !== o.currency_base ? round2(amount / rate) : round2(amount);
 }
 
-export interface Paths { companies: string; applications: string; quotes: string; priceLists: string; receipts: string; keys: string }
+export interface Paths { companies: string; applications: string; quotes: string; priceLists: string; receipts: string; keys: string; invites: string }
 export const pathsOf = (context: SwellRequestContext): Paths => ({
   companies: appPath(context, "companies"),
   applications: appPath(context, "applications"),
@@ -36,6 +36,7 @@ export const pathsOf = (context: SwellRequestContext): Paths => ({
   priceLists: appPath(context, "price-lists"),
   receipts: appPath(context, "receipts"),
   keys: appPath(context, "keys"),
+  invites: appPath(context, "invites"),
 });
 
 // ---------------------------------------------------------------------------------------------------------------

@@ -86,6 +86,7 @@ const companyBuyer = { ...company, role: 'buyer', can_manage: false, invites: []
 const companyNew = { ...company, members: [company.members[0]], invites: [], locations: [] };
 const invitation = { status: 'pending', company: 'Harbor Street Café', invited_by: 'Maya Okafor', email: 'sam@harborstreetcafe.com', role: 'buyer', signed_in: false, email_matches: false };
 const INVITE_URL = 'wholesale/apply?invite=6735c0a1e1b2c3d4e5f60811.sample-token';
+const storeInvite = { kind: 'business', status: 'pending', company: 'Pine & Rye Bakery', email: 'jo@pineandrye.com', first_name: 'Jo', last_name: 'Rivera', signed_in: false, email_matches: false, approved: false, account_exists: false };
 const openWith = (label) => async (page) => { await page.locator('#b button', { hasText: label }).first().click(); };
 const terms = {
   signed_in: true, approved: true, company: 'Harbor Street Café', group: 'trade', eligible: true, net_days: 30,
@@ -249,6 +250,14 @@ const SHOTS = [
   ['inv-other', 'wholesale_application', 'content', {}, { 'GET /invite': { ...invitation, signed_in: true, email_matches: false } }, 900, null, { url: INVITE_URL }],
   ['inv-joined', 'wholesale_application', 'content', {}, { 'GET /invite': { ...invitation, signed_in: true, email_matches: true }, 'POST /invite': { message: { text: 'Joined', tone: 'success' }, reload: true } }, 900, async (page) => { await page.locator('#b button', { hasText: 'Accept invitation' }).click(); }, { url: INVITE_URL, check: says("You've joined Harbor Street Café") }],
   ['inv-refused', 'wholesale_application', 'content', {}, { 'GET /invite': { ...invitation, signed_in: true, email_matches: true }, 'POST /invite': [422, { errors: { _form: 'This invitation has expired. Ask your company\'s admin to invite you again.' } }] }, 900, async (page) => { await page.locator('#b button', { hasText: 'Accept invitation' }).click(); }, { url: INVITE_URL, check: says('has expired') }],
+  ['binv-form', 'wholesale_application', 'content', {}, { 'GET /invite': storeInvite }, 1100, null, { url: INVITE_URL, check: all(says("You're invited. Your wholesale account opens as soon as you send this form.", 'The address your invitation was sent to.'), async (page) => ((await page.locator('#b input[name=company]').inputValue()) === 'Pine & Rye Bakery' ? [] : ['company not prefilled'])) }],
+  ['binv-phone', 'wholesale_application', 'content', {}, { 'GET /invite': storeInvite }, 358, null, { url: INVITE_URL }],
+  ['binv-sent', 'wholesale_application', 'content', {}, { 'GET /invite': storeInvite, 'POST /apply': { message: { text: "We've emailed jo@pineandrye.com how to set your password and sign in.", tone: 'success' } } }, 900, async (page) => { await submit(page); }, { url: INVITE_URL, check: says('Your wholesale account is open') }],
+  ['binv-sign-in', 'wholesale_application', 'content', {}, { 'GET /invite': { ...storeInvite, account_exists: true } }, 900, null, { url: INVITE_URL, check: says("There's already an account for jo@pineandrye.com.") }],
+  ['binv-other', 'wholesale_application', 'content', {}, { 'GET /invite': { ...storeInvite, signed_in: true } }, 900, null, { url: INVITE_URL, check: says('This invitation is for jo@pineandrye.com.') }],
+  ['binv-approved', 'wholesale_application', 'content', {}, { 'GET /invite': { ...storeInvite, signed_in: true, email_matches: true, approved: true }, 'GET /wholesale': { ...customer, approved: true, company: 'Pine & Rye Bakery' } }, 900, null, { url: INVITE_URL, check: saysNot('invited') }],
+  ['binv-used', 'wholesale_application', 'content', {}, { 'GET /invite': { kind: 'business', status: 'accepted', company: 'Pine & Rye Bakery', signed_in: false } }, 900, null, { url: INVITE_URL, check: says('check your email') }],
+  ['binv-expired', 'wholesale_application', 'content', {}, { 'GET /invite': { kind: 'business', status: 'expired', company: 'Pine & Rye Bakery', signed_in: false } }, 900, null, { url: INVITE_URL, check: says('Ask the store for a new invitation') }],
   ['inv-expired', 'wholesale_application', 'content', {}, { 'GET /invite': { status: 'expired', company: 'Harbor Street Café', signed_in: false } }, 900, null, { url: INVITE_URL }],
   ['inv-invalid', 'wholesale_application', 'content', {}, { 'GET /invite': { status: 'invalid', signed_in: true } }, 900, null, { url: INVITE_URL }],
   ['terms', 'payment_terms', 'account', {}, { 'GET /terms': terms }, 1100],

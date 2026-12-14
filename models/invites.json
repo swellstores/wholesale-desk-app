@@ -1,19 +1,27 @@
 {
-  "description": "Invitations to join a company as a buyer, sent by the company's admins. The link in the email holds the token; it works once, for the invited email, until it expires.",
+  "description": "Invitations to order wholesale. A company's admins invite colleagues to join it (kind member); store staff invite a business to apply, approved as soon as it does (kind business). The link in the email holds the token; it works once, for the invited email, until it expires.",
   "label": "Invitations",
   "name_pattern": "{email}",
   "fields": {
-    "company_id": { "type": "objectid", "required": true, "description": "The company the invitation joins (apps/wholesale_desk/companies)" },
-    "company_name": { "type": "string", "description": "The company's name when invited, for the email" },
+    "kind": { "type": "string", "enum": ["member", "business"], "default": "member", "description": "member: joins company_id; business: applies, and is approved on submit" },
+    "company_id": { "type": "objectid", "description": "The company the invitation joins (apps/wholesale_desk/companies); none for a business invitation" },
+    "company_name": { "type": "string", "description": "The company's name: when invited, for the email; for a business invitation, the name staff gave, to prefill the application" },
     "email": { "type": "string", "format": "email", "required": true },
     "role": { "type": "string", "enum": ["admin", "buyer"], "default": "buyer" },
-    "invited_by": { "type": "objectid", "description": "The admin's account" },
-    "invited_by_name": { "type": "string", "description": "The admin's name, for the email" },
+    "first_name": { "type": "string", "description": "Business invitations: prefills the application" },
+    "last_name": { "type": "string", "description": "Business invitations: prefills the application" },
+    "group": { "type": "string", "description": "Business invitations: the customer group the business is approved into" },
+    "net_days": { "type": "int", "description": "Business invitations: payment terms given on approval, with credit_limit" },
+    "credit_limit": { "type": "currency", "description": "Business invitations: the credit limit given with net_days" },
+    "staff": { "type": "string", "description": "Business invitations: the store user who sent it (user:<id>), named in the company's log" },
+    "invited_by": { "type": "objectid", "description": "The company admin's account (member invitations)" },
+    "invited_by_name": { "type": "string", "description": "The admin's name, for the email (member invitations)" },
     "token": { "type": "string", "description": "The secret in the invitation link" },
     "status": { "type": "string", "enum": ["pending", "accepted", "canceled"], "default": "pending" },
     "date_expires": { "type": "date" },
     "account_id": { "type": "objectid", "description": "The account that accepted it" },
-    "date_accepted": { "type": "date" }
+    "date_accepted": { "type": "date" },
+    "application_id": { "type": "objectid", "description": "Business invitations: the application it approved" }
   },
   "events": {
     "types": [{ "id": "created" }, { "id": "updated" }, { "id": "deleted" }]

@@ -1326,7 +1326,13 @@
 				"inv_expired_text": "Ask your company's admin to invite you again.",
 				"inv_invalid_title": "This invitation link doesn't work",
 				"inv_invalid_text": "It may have been canceled or replaced by a newer invitation. Ask your company's admin to invite you again.",
-				"inv_apply_instead": "Apply for a wholesale account instead"
+				"inv_apply_instead": "Apply for a wholesale account instead",
+				"inv_business_note": "You're invited. Your wholesale account opens as soon as you send this form.",
+				"inv_business_email_hint": "The address your invitation was sent to.",
+				"inv_business_sign_in": "There's already an account for {email}. Sign in to accept your invitation.",
+				"inv_business_used_text": "If you sent the application, check your email for how to sign in.",
+				"inv_business_again": "Ask the store for a new invitation, or apply without one.",
+				"inv_business_open": "Your wholesale account is open"
 			},
 			"notes": {
 				"loading": "Line while a block loads",
@@ -1562,7 +1568,13 @@
 				"inv_expired_text": "Invitation page: after “has expired”",
 				"inv_invalid_title": "Invitation page: when the link was canceled, replaced or mistyped",
 				"inv_invalid_text": "Invitation page: after “doesn’t work”",
-				"inv_apply_instead": "Invitation page: the link to the application form"
+				"inv_apply_instead": "Invitation page: the link to the application form",
+				"inv_business_note": "Application block, from the store’s invitation link: above the prefilled form",
+				"inv_business_email_hint": "Application block, from the store’s invitation link: under the email field",
+				"inv_business_sign_in": "Application block, from the store’s invitation link: to a guest whose email has an account; {email} is the invited address",
+				"inv_business_used_text": "Application block: the store’s invitation was already used",
+				"inv_business_again": "Application block: the store’s invitation expired, or its link doesn’t work",
+				"inv_business_open": "Application block: after sending the form from the store’s invitation"
 			}
 		}
 	}

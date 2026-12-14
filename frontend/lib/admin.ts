@@ -2,6 +2,7 @@
 // company-guard hook, which refuses rule breaks and logs the change with the store user named in `$user`.
 import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
 import { onlyGroupsOf } from "../../functions/lib/quick-order";
+import { newToken } from "../../functions/lib/members";
 import { fail } from "./swell";
 import {
   agingOf, baseAmount, daysLate, ID, invoiceNumberOf, isNum, isObj, openTermsOrders, ORDER_FIELDS, owed, pathsOf, requireId,
@@ -595,4 +596,149 @@ export async function applyPriceList(backend: SwellBackendAPI, context: SwellReq
   if (list!.status === "queued") await backend.put(path, { status: "idle" });
   await backend.put(path, { status: "queued", page: 1, applied_count: 0, error: null });
   return { queued: true };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The store's invitations to apply (kind business): an email with a link that opens the application prefilled for
+// that email and approves it as soon as it's sent, into the group, with the terms, given here
+
+export const MAX_INVITES = 200; // per send, as one form or a pasted CSV
+export const BUSINESS_INVITE_DAYS = 30;
+const EMAIL_RE = /^[^\s@%<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/;
+const DAY = 86_400_000;
+
+export interface InviteRow { email?: unknown; company?: unknown; first_name?: unknown; last_name?: unknown; group?: unknown; net_days?: unknown; credit_limit?: unknown }
+const cell = (v: unknown, max: number) => (typeof v === "string" || typeof v === "number" ? String(v).trim().replace(/\s+/g, " ").slice(0, max) : "");
+
+export async function listInvites(backend: SwellBackendAPI, context: SwellRequestContext, params: URLSearchParams) {
+  const p = pathsOf(context);
+  const now = new Date().toISOString();
+  const where: Obj = { kind: "business" };
+  const search = searchOf(params);
+  if (search) {
+    const re = { $regex: escapeRegex(search), $options: "i" };
+    where.$or = [{ company_name: re }, { email: re }, { first_name: re }, { last_name: re }];
+  }
+  const page = pageOf(params);
+  const [list, waiting, settings, groups] = await Promise.all([
+    backend.get(p.invites, { where, sort: "date_created desc", limit: PAGE, page, fields: "id,email,company_name,first_name,last_name,group,net_days,credit_limit,status,date_created,date_expires,date_accepted,application_id" }),
+    backend.get(p.invites, { where: { kind: "business", status: "pending", date_expires: { $gt: now } }, fields: "id", limit: 1 }),
+    settingsOf(backend),
+    customerGroups(backend),
+  ]);
+  const count = isObj(list) ? Number(list.count) || 0 : 0;
+  // an open invitation past its date shows as expired
+  const results = resultsOf(list).map((i) => ({ ...i, status: i.status === "pending" && !(Date.parse(String(i.date_expires)) > Date.now()) ? "expired" : i.status }));
+  return {
+    results,
+    count,
+    page,
+    pages: Math.max(1, Math.ceil(count / PAGE)),
+    waiting: isObj(waiting) ? Number(waiting.count) || 0 : 0,
+    // for the invitation form
+    groups: groups.some((g) => g.id === settings.approval_group) ? groups : [{ id: settings.approval_group, name: settings.approval_group }, ...groups],
+    approval_group: settings.approval_group,
+    terms_ready: Boolean(settings.terms_method),
+    max: MAX_INVITES,
+    days: BUSINESS_INVITE_DAYS,
+  };
+}
+
+// Checks the rows (each problem names its row) and, unless only checking, sends an invitation for each good row. A
+// pending invitation to the same email is replaced: its link stops working. The default group is the approval group.
+export async function inviteBusinesses(backend: SwellBackendAPI, context: SwellRequestContext, body: Obj, user: string) {
+  const p = pathsOf(context);
+  const rows: InviteRow[] = Array.isArray(body.rows) ? body.rows.filter(isObj) : [];
+  if (!rows.length) fail("Add at least one business to invite.");
+  if (rows.length > MAX_INVITES) fail(`Invite at most ${MAX_INVITES} businesses at a time.`);
+  const [settings, groups] = await Promise.all([settingsOf(backend), customerGroups(backend)]);
+  const known = new Set([settings.approval_group, ...groups.map((g) => g.id)]);
+
+  const problems: { row: number; email: string; text: string }[] = [];
+  const good: Obj[] = [];
+  const seen = new Set<string>();
+  rows.forEach((r, i) => {
+    const email = cell(r.email, 300).toLowerCase();
+    const problem = (text: string) => problems.push({ row: i + 1, email, text });
+    if (!email) return problem("Enter an email address.");
+    if (email.length > 254 || !EMAIL_RE.test(email)) return problem("Isn't an email address.");
+    if (seen.has(email)) return problem("Listed twice.");
+    seen.add(email);
+    const group = cell(r.group, 100) || settings.approval_group;
+    if (!GROUP_RE.test(group) || !known.has(group)) return problem(`No customer group "${group}". Add it in Settings › Customers, or leave it empty for ${settings.approval_group}.`);
+    const daysText = cell(r.net_days, 10);
+    const limitText = cell(r.credit_limit, 20).replace(/^[$€£]\s*/, "").replace(/,/g, "");
+    let net_days: number | null = null;
+    let credit_limit: number | null = null;
+    if (daysText) {
+      net_days = Number(daysText);
+      if (!Number.isInteger(net_days) || net_days < 1 || net_days > 365) return problem("Net days: a whole number from 1 to 365.");
+      if (!settings.terms_method) return problem("Choose the terms payment method in the app's settings before giving terms.");
+      credit_limit = limitText ? Number(limitText) : NaN;
+      if (!Number.isFinite(credit_limit) || credit_limit < 0) return problem("Payment terms need a credit limit (0 for no credit).");
+    } else if (limitText) {
+      return problem("A credit limit goes with net days. Enter both, or neither.");
+    }
+    good.push({
+      row: i + 1,
+      email,
+      company_name: cell(r.company, 120),
+      first_name: cell(r.first_name, 60),
+      last_name: cell(r.last_name, 60),
+      group,
+      ...(net_days ? { net_days, credit_limit: round2(credit_limit!) } : {}),
+    });
+  });
+
+  // businesses that already order wholesale
+  if (good.length) {
+    const accounts = resultsOf(await backend.get("/accounts", { where: { email: { $in: good.map((g) => g.email) } }, fields: "id,email,$app", limit: good.length }));
+    const companyIds = [...new Set(accounts.map((a) => wholesaleOf(a, context.appId).company_id).filter((id): id is string => typeof id === "string" && ID.test(id)))];
+    const companies = companyIds.length ? resultsOf(await backend.get(p.companies, { where: { id: { $in: companyIds }, approved_at: { $ne: null } }, fields: "id,name", limit: companyIds.length })) : [];
+    for (const a of accounts) {
+      const company = companies.find((c) => c.id === wholesaleOf(a, context.appId).company_id);
+      const at = good.findIndex((g) => g.email === String(a.email).toLowerCase());
+      if (!company || at < 0) continue;
+      problems.push({ row: good[at].row, email: good[at].email, text: `Already orders wholesale, for ${company.name || "a company"}.` });
+      good.splice(at, 1);
+    }
+  }
+  problems.sort((a, b) => a.row - b.row);
+  if (body.check === true) return { sent: 0, ready: good.length, problems };
+
+  const now = Date.now();
+  const pending = good.length ? resultsOf(await backend.get(p.invites, { where: { kind: "business", status: "pending", email: { $in: good.map((g) => g.email) } }, fields: "id", limit: 1000 })) : [];
+  for (const old of pending) await backend.put(`${p.invites}/${old.id}`, { status: "canceled" });
+  for (const { row: _row, ...g } of good) {
+    await backend.post(p.invites, {
+      kind: "business",
+      ...g,
+      staff: user,
+      token: newToken(),
+      status: "pending",
+      date_expires: new Date(now + BUSINESS_INVITE_DAYS * DAY).toISOString(),
+    });
+  }
+  return { sent: good.length, ready: 0, problems };
+}
+
+// Cancel: the link stops working. Resend: a new link (and email) replaces it, for another 30 days.
+export async function changeInvite(backend: SwellBackendAPI, context: SwellRequestContext, id: string, body: Obj, user: string) {
+  const p = pathsOf(context);
+  const invite = (await backend.get(`${p.invites}/${requireId(id, "invitation")}`)) as Obj | null;
+  if (!isObj(invite) || invite.kind !== "business") fail("Unknown invitation", 404);
+  if (body.action === "cancel") {
+    if (invite!.status !== "pending") fail("Only an open invitation can be canceled.");
+    await backend.put(`${p.invites}/${id}`, { status: "canceled" });
+    return { done: true };
+  }
+  if (body.action === "resend") {
+    if (invite!.status === "accepted") fail("This invitation was used: the business has its account.");
+    const result = await inviteBusinesses(backend, context, {
+      rows: [{ email: invite!.email, company: invite!.company_name, first_name: invite!.first_name, last_name: invite!.last_name, group: invite!.group, net_days: invite!.net_days ?? "", credit_limit: invite!.credit_limit ?? "" }],
+    }, user);
+    if (result.problems.length) fail(result.problems[0]!.text);
+    return { done: true };
+  }
+  fail("Cancel or resend.");
 }

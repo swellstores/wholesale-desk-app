@@ -58,6 +58,16 @@ const API = {
   },
   '/applications': { results: [app(1, 'Pine & Rye Bakery', 'new', { permit: 'SR-1' }), app(2, 'Tidewater Grocers', 'new'), app(3, 'Alder Kitchen', 'new')], count: 3, page: 1, pages: 1, counts: { new: 3, approved: 12, declined: 2 } },
   '/applications/e1': { application: { ...app(1, 'Pine & Rye Bakery', 'new', { permit: 'SR-1', permit_states: 'OR', permit_expires: day(300) }), phone: '+1 503 555 0142', website: 'pineandrye.example', tax_id: '93-1234567', message: 'We run two bakeries in Portland and want to carry your beans and cups.\nHappy to send references.' }, account: { date_created: day(-400), order_count: 3 }, orders: [] },
+  '/invites': {
+    results: [
+      { id: 'f1', email: 'jo@pineandrye.com', company_name: 'Pine & Rye Bakery', first_name: 'Jo', last_name: 'Rivera', group: 'trade', net_days: 30, credit_limit: 2500, status: 'pending', date_created: day(-2), date_expires: day(28) },
+      { id: 'f2', email: 'orders@tidewater.coffee', company_name: 'Tidewater Coffee', group: 'trade', status: 'accepted', date_created: day(-9), date_expires: day(21), date_accepted: day(-6) },
+      { id: 'f3', email: 'sam@alderkitchen.com', group: 'wholesale-plus', status: 'expired', date_created: day(-40), date_expires: day(-10) },
+    ],
+    count: 3, page: 1, pages: 1, waiting: 1,
+    groups: [{ id: 'trade', name: 'Trade' }, { id: 'wholesale-plus', name: 'Wholesale plus' }], approval_group: 'trade', terms_ready: true, max: 200, days: 30,
+  },
+  'POST /invites': { sent: 0, ready: 2, problems: [{ row: 3, email: 'hello@alder', text: "Isn't an email address." }, { row: 4, email: 'maya@harborstreetcafe.com', text: 'Already orders wholesale, for Harbor Street Café.' }] },
   '/quotes': {
     results: [
       { id: 'b1', number: 'Q-1006', status: 'requested', customer: 'Maya Okafor', item_count: 2, total_requested: 900, total: null, currency: 'USD', po_number: 'PO-7781', date_created: day(-1) },
@@ -117,6 +127,17 @@ const PAGES = [
   { name: 'applications-selected', path: '/applications', act: async (page) => { await page.locator('table.data tbody input[type=checkbox]').nth(0).check(); await page.locator('table.data tbody input[type=checkbox]').nth(1).check(); } },
   { name: 'application-dialog', path: '/applications', act: async (page) => { await page.locator('table.data a.rowlink').first().click(); await page.waitForSelector('dialog[open] dl.facts'); } },
   { name: 'application-decline', path: '/applications', act: async (page) => { await page.locator('table.data a.rowlink').first().click(); await page.waitForSelector('dialog[open] dl.facts'); await page.locator('dialog[open] swell-button', { hasText: 'Decline' }).click(); await page.waitForSelector('dialog[open] swell-textarea'); } },
+  { name: 'applications-invited', path: '/applications?tab=invited' },
+  { name: 'applications-invited-empty', path: '/applications?tab=invited', api: { '/invites': { ...API['/invites'], results: [], count: 0, waiting: 0 } } },
+  { name: 'invite-one', path: '/applications', act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-select'); await page.locator('dialog[open] swell-input input').first().fill('jo@pineandrye.com'); } },
+  { name: 'invite-no-terms', path: '/applications', api: { '/invites': { ...API['/invites'], terms_ready: false } }, act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-select'); } },
+  { name: 'invite-csv', path: '/applications', act: async (page) => {
+    await page.locator('.page-head swell-button').click();
+    await page.locator('dialog[open] [role=tab]', { hasText: 'Paste CSV' }).click();
+    await page.locator('dialog[open] swell-textarea textarea').fill('email,company,first_name,last_name,group,net_days,credit_limit\njo@pineandrye.com,Pine & Rye Bakery,Jo,Rivera,trade,30,2500\norders@tidewater.coffee,Tidewater Coffee,,,,,\nhello@alder,Alder Kitchen,,,,,\nmaya@harborstreetcafe.com,Harbor Street Café,,,,,');
+    await page.locator('dialog[open] swell-button', { hasText: 'Check' }).click();
+    await page.waitForSelector('dialog[open] ul.problems');
+  } },
   { name: 'quotes', path: '/quotes' },
   { name: 'quotes-empty', path: '/quotes', api: { '/quotes': { ...empty, counts: { requested: 0, quoted: 0, accepted: 0, ordered: 0, closed: 0 } } } },
   { name: 'quote-new', path: '/quotes', act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-lookup'); await page.locator('dialog[open] swell-lookup input').pressSequentially('gro', { delay: 60 }); await page.waitForTimeout(500); } },
@@ -163,7 +184,8 @@ try {
           const key = url.pathname.replace('/app-api/admin', '');
           if (shot.slow) return; // never answered: the page stays in its loading state
           if (shot.fail) return route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: "Couldn't reach the store. Please try again." }) });
-          let body = shot.api?.[key] ?? API[key];
+          const method = route.request().method();
+          let body = shot.api?.[`${method} ${key}`] ?? API[`${method} ${key}`] ?? shot.api?.[key] ?? API[key];
           const search = url.searchParams.get('search')?.toLowerCase();
           if (body?.results && search) body = { ...body, results: body.results.filter((r) => JSON.stringify(r).toLowerCase().includes(search)) };
           return route.fulfill(body ? { status: 200, contentType: 'application/json', body: JSON.stringify(body) } : { status: 404, contentType: 'application/json', body: JSON.stringify({ error: `No stand-in data for ${key}` }) });

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SwellButton } from "@swell/swell-ui/react";
 import { api, Badge, Dialog, Empty, formatDate, Loading, Pager, Shell, Tabs, TextArea, TextField, useApi, useNotice, useQueryState } from "./shared";
+import { InviteDialog, InvitesTable, type InviteList } from "./invites";
 
 interface Application {
   id: string; company: string; first_name: string; last_name: string; email: string; business_type?: string;
@@ -17,7 +18,11 @@ export default function ApplicationsPage() {
   const [params, setParams] = useQueryState();
   const tab = params.get("tab") || "new";
   const [search, setSearch] = useState(params.get("search") || "");
-  const { data, error, reload } = useApi<List>(`/applications?${params}`);
+  const invitedTab = tab === "invited";
+  const { data, error, reload } = useApi<List>(invitedTab ? null : `/applications?${params}`);
+  // the store's invitations: the Invited tab, its count and the invitation form's groups
+  const invites = useApi<InviteList>(`/invites?${invitedTab ? params : ""}`);
+  const [inviting, setInviting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
   const [decline, setDecline] = useState<string[] | null>(null);
@@ -35,7 +40,15 @@ export default function ApplicationsPage() {
     });
 
   return (
-    <Shell title="Applications" current="/applications">
+    <Shell
+      title="Applications"
+      current="/applications"
+      actions={
+        <SwellButton size="small" onClick={() => setInviting(true)}>
+          Invite businesses
+        </SwellButton>
+      }
+    >
       {notice.el}
       <Tabs
         label="Application status"
@@ -46,6 +59,7 @@ export default function ApplicationsPage() {
           { value: "approved", label: "Approved", count: data?.counts.approved },
           { value: "declined", label: "Declined", count: data?.counts.declined },
           { value: "all", label: "All" },
+          { value: "invited", label: "Invited", count: invites.data?.waiting },
         ]}
       />
       <div className="row spread" style={{ alignItems: "flex-end" }}>
@@ -74,7 +88,20 @@ export default function ApplicationsPage() {
           </div>
         )}
       </div>
-      {!data ? (
+      {invitedTab ? (
+        !invites.data ? (
+          <Loading error={invites.error} />
+        ) : (
+          <InvitesTable
+            data={invites.data}
+            onPage={(p) => setParams({ page: String(p) })}
+            onChanged={(message) => {
+              invites.reload();
+              notice.run(async () => message);
+            }}
+          />
+        )
+      ) : !data ? (
         <Loading error={error} />
       ) : !data.results.length ? (
         <div className="table-wrap">
@@ -148,7 +175,18 @@ export default function ApplicationsPage() {
           </table>
         </div>
       )}
-      {data && <Pager page={data.page} pages={data.pages} onPage={(p) => setParams({ page: String(p) })} />}
+      {data && !invitedTab && <Pager page={data.page} pages={data.pages} onPage={(p) => setParams({ page: String(p) })} />}
+
+      <InviteDialog
+        open={inviting}
+        data={invites.data ?? null}
+        onClose={() => setInviting(false)}
+        onSent={(message) => {
+          setInviting(false);
+          invites.reload();
+          notice.run(async () => message);
+        }}
+      />
 
       <ApplicationDialog id={open} onClose={() => setOpen(null)} onApprove={(id, group) => review([id], "approve", group ? { group } : {}).then(() => setOpen(null))} onDecline={(id) => setDecline([id])} />
 

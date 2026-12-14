@@ -271,7 +271,13 @@
     "inv_expired_text": "Ask your company's admin to invite you again.",
     "inv_invalid_title": "This invitation link doesn't work",
     "inv_invalid_text": "It may have been canceled or replaced by a newer invitation. Ask your company's admin to invite you again.",
-    "inv_apply_instead": "Apply for a wholesale account instead"
+    "inv_apply_instead": "Apply for a wholesale account instead",
+    "inv_business_note": "You're invited. Your wholesale account opens as soon as you send this form.",
+    "inv_business_email_hint": "The address your invitation was sent to.",
+    "inv_business_sign_in": "There's already an account for {email}. Sign in to accept your invitation.",
+    "inv_business_used_text": "If you sent the application, check your email for how to sign in.",
+    "inv_business_again": "Ask the store for a new invitation, or apply without one.",
+    "inv_business_open": "Your wholesale account is open"
   };
 
   const has = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -640,6 +646,7 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
 
     function invitation(v) {
       if (!v || typeof v !== 'object') v = {};
+      if (v.kind === 'business') return storeInvitation(v);
       const company = typeof v.company === 'string' ? v.company : '';
       if (v.status === 'accepted' && v.member === true) return joined(company);
       if (v.status !== 'pending') {
@@ -688,6 +695,30 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
       ]);
     }
 
+    // the store's invitation to apply: the form, prefilled for the invited email, approved as soon as it's sent
+    function storeInvitation(v) {
+      const email = typeof v.email === 'string' ? v.email : '';
+      const heading = text(props, 'heading', t('apply_title'));
+      const regular = () => call(context, '/wholesale').then((state) => alive() && render(state), (err) => alive() && failed(box, t, err, load));
+      if (v.approved || (v.status === 'accepted' && v.member === true)) return regular();
+      if (v.status === 'accepted') return plain(heading, [stateBox('check', t('inv_used_title'), t('inv_business_used_text')), instead()]);
+      if (v.status !== 'pending') {
+        return plain(heading, [stateBox('clock', t(v.status === 'expired' ? 'inv_expired_title' : 'inv_invalid_title'), t('inv_business_again')), instead()]);
+      }
+      if (v.signed_in && v.email_matches !== true) return plain(heading, h('div', { class: 'note info' }, h('p', null, t('inv_other_email', { email }))));
+      if (!v.signed_in && v.account_exists) {
+        return plain(heading, [
+          h('p', null, t('inv_business_sign_in', { email })),
+          h('div', { class: 'btns' }, h('a', { class: 'btn', href: back('/account/login') }, t('sign_in'))),
+        ]);
+      }
+      form({
+        signed_in: v.signed_in,
+        account: { first_name: v.first_name, last_name: v.last_name, email },
+        invite: { company: typeof v.company === 'string' ? v.company : '' },
+      });
+    }
+
     const step = (title, line) => h('li', null, h('div', null, h('strong', null, title), h('span', null, line)));
     function card(body, withSteps, signedIn) {
       const steps = withSteps && on(props, 'show_steps')
@@ -721,6 +752,8 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
 
     function form(state) {
       const account = state.account || {};
+      // the store's invitation (?invite=): the invited email is fixed, and sending approves the account
+      const invited = state.invite ? state.invite : null;
       const fields = new Map();
       function field(id, label, o = {}) {
         const fid = `wd${++uid}-${id}`;
@@ -750,11 +783,12 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
         : null;
 
       const f = h('form', { novalidate: true },
+        invited ? h('div', { class: 'note info' }, h('p', null, t('inv_business_note'))) : null,
         note,
         h('p', { class: 'small muted' }, t('apply_required_note')),
         h('fieldset', null,
           h('legend', null, t('apply_business')),
-          field('company', t('apply_company'), { required: true, max: 120, auto: 'organization' }),
+          field('company', t('apply_company'), { required: true, max: 120, auto: 'organization', value: invited && invited.company }),
           optional ? h('div', { class: 'two' },
             field('business_type', t('apply_business_type'), { max: 80 }),
             field('tax_id', t('apply_tax_id'), { max: 40, hint: t('apply_tax_id_hint') })) : null,
@@ -769,7 +803,7 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
             field('last_name', t('apply_last_name'), { required: true, max: 60, auto: 'family-name', value: account.last_name })),
           h('div', { class: 'two' },
             // a signed-in applicant's application goes under their account's email (the app uses it whatever is typed)
-            field('email', t('apply_email'), { type: 'email', required: true, max: 254, auto: 'email', mode: 'email', value: account.email, readonly: Boolean(account.email), hint: account.email ? t('apply_email_hint') : null }),
+            field('email', t('apply_email'), { type: 'email', required: true, max: 254, auto: 'email', mode: 'email', value: account.email, readonly: Boolean(account.email), hint: invited ? t('inv_business_email_hint') : account.email ? t('apply_email_hint') : null }),
             optional ? field('phone', t('apply_phone'), { type: 'tel', max: 40, auto: 'tel', mode: 'tel' }) : null),
           on(props, 'message') ? field('message', t('apply_message'), { max: 2000, rows: 4 }) : null),
         certificate,
@@ -817,11 +851,11 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
         button.disabled = true;
         button.replaceChildren(h('span', { class: 'spin', 'aria-hidden': 'true' }), t('apply_sending'));
         try {
-          const answer = await call(context, '/apply', Object.fromEntries(new FormData(f)));
+          const answer = await call(context, '/apply', { ...Object.fromEntries(new FormData(f)), ...(invited ? { invite } : {}) });
           if (!alive()) return;
           if (answer.errors) refused(answer.errors);
           else {
-            card(stateBox('check', t('apply_sent_title'), answer.message && answer.message.text));
+            card(stateBox('check', t(invited ? 'inv_business_open' : 'apply_sent_title'), answer.message && answer.message.text));
             box.querySelector('.state')?.scrollIntoView({ block: 'nearest' });
           }
         } catch (err) {
@@ -833,7 +867,8 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
         }
       });
 
-      card([h('p', { class: 'lead' }, text(props, 'text', t('apply_text'))), f], true, state.signed_in);
+      // invited: no review, so neither the review text nor the steps
+      card([invited ? null : h('p', { class: 'lead' }, text(props, 'text', t('apply_text'))), f], !invited, state.signed_in);
     }
 
     if (isSample(context)) render(context.sample);

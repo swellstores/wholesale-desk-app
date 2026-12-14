@@ -522,3 +522,10 @@ dialog.sheet h2 {
     padding-right: 14px;
   }
 }
+
+.problems {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+}

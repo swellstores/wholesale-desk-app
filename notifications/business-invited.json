@@ -1,0 +1,26 @@
+{
+  "collection": "invites",
+  "label": "Invitation to apply",
+  "description": "Sends a business the store invited a link to apply for a wholesale account, approved as soon as it applies. The link works once, for this email, until it expires.",
+  "method": "email",
+  "contact": "email",
+  "event": "created",
+  "conditions": {
+    "kind": "business"
+  },
+  "subject": "{{ store.name }} invited you to open a wholesale account",
+  "sample": {
+    "id": "6735c0a1e1b2c3d4e5f60812",
+    "kind": "business",
+    "company_name": "Pine & Rye Bakery",
+    "first_name": "Jo",
+    "last_name": "Rivera",
+    "email": "jo@pineandrye.com",
+    "group": "trade",
+    "net_days": 30,
+    "credit_limit": 2500,
+    "token": "sample-token",
+    "status": "pending",
+    "date_expires": "2027-01-13T15:00:00.000Z"
+  }
+}

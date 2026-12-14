@@ -2,9 +2,11 @@
 // application block (frontend /app-api/storefront/apply) both end here. The input is untrusted: every field is checked.
 // Store access never blocks applying, so guests and customers who aren't approved can apply.
 import { formError, message, refuse, type ActionAnswer } from './bridge';
+import { companyOfAccount, isApprovedBuyer, readAccount } from './companies';
+import { expired, isBusinessInvite, readInvite } from './members';
 import { loadSettings } from './settings';
 import type { StoreApi } from './store-api';
-import { APPLICATIONS, errorText, isObj, multiLine, oneLine, resultsOf, type Obj } from './util';
+import { APPLICATIONS, INVITES, errorText, isObj, multiLine, oneLine, resultsOf, type Obj } from './util';
 
 // The form's text fields (swell.json): id, most characters, required
 const FIELDS: [string, number, boolean][] = [
@@ -53,6 +55,14 @@ export async function submitApplication(api: StoreApi, accountId: string | null,
 
   // The honeypot: people never see this field and bots fill it in. Answer as for a real application; store nothing.
   if (oneLine(input.nickname, 100)) return received(typedEmail, 'soon');
+
+  if (typeof input.invite === 'string' && input.invite) {
+    return applyByInvite(api, accountId, input.invite, typedEmail, {
+      ...values,
+      ...(note ? { message: note } : {}),
+      ...(expires ? { permit_expires: new Date(expires).toISOString() } : {}),
+    });
+  }
 
   // A signed-in applicant's application belongs to their account, under the account's email
   const [account, settings] = await Promise.all([
@@ -107,4 +117,54 @@ export async function submitApplication(api: StoreApi, accountId: string | null,
     }
   }
   return received(email, settings?.approval.review_time ?? 'soon');
+}
+
+// The store's invitation to apply (kind business, from the Wholesale admin): the link went to the invited email, so
+// holding it proves the mailbox, and the application is approved at once with the invitation's group (application-events
+// then gives the invitation's terms). It works once, for that email: a guest whose email already has an account signs
+// in first, so a stranger's account made with the same address can't take the approval.
+async function applyByInvite(api: StoreApi, accountId: string | null, link: string, typedEmail: string, fields: Obj, now = Date.now()): Promise<ActionAnswer> {
+  const [invite, account] = await Promise.all([readInvite(api, link), accountId ? readAccount(api, accountId) : null]);
+  if (!invite || !isBusinessInvite(invite) || invite.status === 'canceled') return formError('This invitation link isn\'t valid. Ask the store for a new one, or apply without it.');
+  if (invite.status === 'accepted') return formError('This invitation was already used.');
+  if (expired(invite, now)) return formError('This invitation has expired. Ask the store for a new one, or apply without it.');
+  const email = oneLine(invite.email, 254).toLowerCase();
+  if (account) {
+    if (String(account.email ?? '').toLowerCase() !== email) return formError(`This invitation is for ${email}. Sign out, then sign in with that email address to accept it.`);
+    if (isApprovedBuyer(account, await companyOfAccount(api, account))) return formError('Your account already orders wholesale.');
+  } else {
+    if (typedEmail !== email) return refuse({ email: `Use ${email}, the address the invitation was sent to.` });
+    if (resultsOf(await api.get('/accounts', { where: { email }, fields: 'id', limit: 1 })).length) {
+      return formError(`There's already an account for ${email}. Sign in with it to accept the invitation.`);
+    }
+  }
+
+  // used first, so a second submit can't approve twice
+  const date = new Date(now).toISOString();
+  await api.put(`${INVITES}/${invite.id}`, { status: 'accepted', date_accepted: date, ...(accountId ? { account_id: accountId } : {}) });
+  const application = {
+    ...fields,
+    email,
+    ...(accountId ? { account_id: accountId } : {}),
+    ...(typeof invite.group === 'string' && invite.group ? { group: invite.group } : {}),
+    invite_id: String(invite.id),
+  };
+  // an application already waiting for this email is the one approved
+  const open = resultsOf(await api.get(APPLICATIONS, {
+    where: { status: 'new', $or: [{ email }, ...(accountId ? [{ account_id: accountId }] : [])] },
+    fields: 'id',
+    limit: 1,
+  }))[0];
+  const saved = open ? await api.put(`${APPLICATIONS}/${open.id}`, application) : await api.post(APPLICATIONS, { ...application, status: 'new' });
+  const id = isObj(saved) && saved.id ? String(saved.id) : open ? String(open.id) : null;
+  if (!id) throw new Error(`wholesale: invitation ${invite.id}: application not saved`);
+  // the application's `approved` event provisions the account and company (application-events) and emails the applicant
+  await api.put(`${APPLICATIONS}/${id}`, { status: 'approved', reviewed_by: 'invite', date_reviewed: date });
+  await api.put(`${INVITES}/${invite.id}`, { application_id: id });
+  return {
+    // under the block's "Your wholesale account is open"
+    message: message(accountId
+      ? 'Your wholesale prices show across the store within a minute.'
+      : `We've emailed ${email} how to set your password and sign in.`),
+  };
 }
