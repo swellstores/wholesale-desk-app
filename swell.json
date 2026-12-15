@@ -1490,6 +1490,12 @@
 				"label": "Apply for a wholesale account",
 				"path": "/wholesale/apply",
 				"block": "wholesale_application"
+			},
+			{
+				"id": "quick_order",
+				"label": "Quick order",
+				"path": "/wholesale/quick-order",
+				"block": "quick_order"
 			}
 		],
 		"text": {

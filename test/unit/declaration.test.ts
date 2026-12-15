@@ -67,6 +67,7 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
       ['quotes', '/wholesale/quotes', 'account', 'quotes_page', null],
       ['invoices', '/wholesale/invoices', 'account', 'invoices_page', null],
       ['apply', '/wholesale/apply', 'none', null, 'wholesale_application'],
+      ['quick_order', '/wholesale/quick-order', 'none', null, 'quick_order'],
     ]);
   });
 
