@@ -219,8 +219,19 @@ export function Pager({ page, pages, onPage }: { page: number; pages: number; on
 }
 
 export function Tabs({ value, options, onChange, label }: { value: string; options: { value: string; label: string; count?: number }[]; onChange: (v: string) => void; label: string }) {
+  // on a phone the tabs scroll sideways: keep the chosen one in view (the bar's own scroll, never the page's)
+  const ref = useRef<HTMLDivElement>(null);
+  // the tabs and their counts: a tab that appears or grows once the page's data loads
+  const shape = options.map((o) => `${o.value}:${o.count ?? ""}`).join();
+  useEffect(() => {
+    const bar = ref.current;
+    const tab = bar?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (!bar || !tab) return;
+    const left = tab.offsetLeft - bar.offsetLeft;
+    if (left < bar.scrollLeft || left + tab.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = left - 16;
+  }, [value, shape]);
   return (
-    <div className="nav" role="tablist" aria-label={label}>
+    <div className="nav" role="tablist" aria-label={label} ref={ref}>
       {options.map((o) => (
         <a
           key={o.value}

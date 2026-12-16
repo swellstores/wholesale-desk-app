@@ -54,6 +54,8 @@ function matchOne(values: unknown[], cond: unknown): boolean {
         case '$lt': return present.some((v) => (v as any) < (arg as any));
         case '$lte': return present.some((v) => (v as any) <= (arg as any));
         case '$exists': return arg ? values.some((v) => v !== undefined) : values.every((v) => v === undefined);
+        case '$regex': return present.some((v) => typeof v === 'string' && new RegExp(arg as string, String((cond as Rec).$options ?? '')).test(v));
+        case '$options': return true; // read with $regex
         default: throw new Error(`fake swell: unsupported operator ${op}`);
       }
     });

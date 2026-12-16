@@ -81,7 +81,7 @@ const API = {
       { id: 'd2', name: 'Pike Grocers', group: 'trade', net_days: 15, credit_limit: 2500, credit_used: 980, buyers: 1, overdue: 0, terms: { eligible: true }, rep: 'Priya Shah' },
       { id: 'd3', name: 'North Fork Hotel', group: 'trade', net_days: null, credit_limit: null, credit_used: 0, buyers: 3, overdue: 0, terms: { eligible: false }, rep: 'Jordan Lee' },
       { id: 'd4', name: 'Alder Kitchen', group: 'distributor', net_days: 30, credit_limit: 10000, credit_used: 0, terms_hold: true, buyers: 1, overdue: 0, terms: { eligible: false }, rep: null },
-    ], count: 4, page: 1, pages: 1, my_rep: { id: 'e00000000000000000000001', name: 'Jordan Lee' }, rep: null,
+    ], count: 4, page: 1, pages: 1, my_rep: { id: 'e00000000000000000000001', name: 'Jordan Lee' }, rep: null, without_company: 2,
   },
   '/reps': {
     results: [
@@ -126,6 +126,15 @@ const API = {
 // A shot: a page, optionally with other stand-in data (`api`), a failing or slow API, and steps to run before the
 // picture (`act`), such as opening a dialog.
 const empty = { results: [], count: 0, page: 1, pages: 1 };
+// customers in a wholesale group without a company (the Companies page's No company tab)
+const NO_COMPANY = {
+  results: [], count: 2, page: 1, pages: 1, my_rep: null, rep: null, without_company: 2,
+  customers: [
+    { id: 'a00000000000000000000002', first_name: 'Leo', last_name: 'Grant', email: 'leo@pinecrestdeli.com', type: 'individual', group: 'trade', order_count: 3, date_last_order: day(-12), date_created: day(-90) },
+    { id: 'a00000000000000000000003', name: 'Dockside Provisions', email: 'buying@docksideprovisions.com', type: 'business', group: 'distributor', order_count: 0, date_created: day(-3) },
+  ],
+};
+
 const PAGES = [
   { name: 'overview', path: '/' },
   { name: 'overview-empty', path: '/', api: { '/overview': { applications: { waiting: 0, oldest: null }, quotes: { to_price: 0 }, aging: { current: 0, d1_30: 0, d31_60: 0, d60: 0, total: 0, overdue: 0, overdue_count: 0 }, revenue: { this_month: 0, last_month: 0 }, top: [] } } },
@@ -157,6 +166,10 @@ const PAGES = [
   { name: 'quote-sent', path: '/quotes/b1', api: { '/quotes/b1': { quote: { ...QUOTE, status: 'accepted', total: 852, reply: 'Happy to do $19.50 on the beans at 24 and up.', date_quoted: day(-1), date_expires: day(13), items: QUOTE.items.map((it, i) => ({ ...it, price_quoted: i ? 96 : 19.5 })) }, company: { id: COMPANY.id, name: COMPANY.name, group: 'trade' } } } },
   { name: 'companies', path: '/companies' },
   { name: 'companies-empty', path: '/companies', api: { '/companies': empty } },
+  { name: 'companies-no-company', path: '/companies?tab=no_company', api: { '/companies': NO_COMPANY } },
+  { name: 'companies-no-company-empty', path: '/companies?tab=no_company', api: { '/companies': { ...NO_COMPANY, customers: [], count: 0, without_company: 0 } } },
+  { name: 'companies-make', path: '/companies?tab=no_company', api: { '/companies': NO_COMPANY }, act: async (page) => { await page.locator('swell-button', { hasText: 'Make a company' }).first().click(); await page.waitForSelector('dialog[open] swell-input'); } },
+  { name: 'companies-make-business', path: '/companies?tab=no_company', api: { '/companies': NO_COMPANY }, act: async (page) => { await page.locator('swell-button', { hasText: 'Make a company' }).nth(1).click(); await page.waitForSelector('dialog[open] swell-input'); } },
   { name: 'companies-mine', path: '/companies?tab=mine', api: { '/companies': { ...API['/companies'], results: API['/companies'].results.filter((c) => c.rep === 'Jordan Lee'), count: 2 } } },
   { name: 'companies-mine-unlinked', path: '/companies?tab=mine', api: { '/companies': { ...empty, my_rep: null, rep: null } } },
   { name: 'companies-rep', path: '/companies?rep=e00000000000000000000002', api: { '/companies': { ...API['/companies'], results: API['/companies'].results.filter((c) => c.rep === 'Priya Shah'), count: 1, rep: { id: 'e00000000000000000000002', name: 'Priya Shah' } } } },

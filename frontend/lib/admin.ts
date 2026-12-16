@@ -3,6 +3,8 @@
 import type { SwellBackendAPI, SwellRequestContext } from "@swell/apps-sdk";
 import { onlyGroupsOf } from "../../functions/lib/quick-order";
 import { newToken } from "../../functions/lib/members";
+import { accountOnApproval, newCompany } from "../../functions/lib/companies";
+import { oneLine } from "../../functions/lib/util";
 import { checkVat, vatNumberOf } from "../../functions/lib/vat";
 import { DECLINE_REASONS_NEEDED, REASONS_NEEDED, adverseChange, decisionRecord, ecoaNotice } from "../../functions/lib/credit-decisions";
 import { fail } from "./swell";
@@ -232,10 +234,17 @@ export async function listCompanies(backend: SwellBackendAPI, context: SwellRequ
   const p = pathsOf(context);
   const tab = params.get("tab") || "all";
   const where: Obj = {};
-  const reps = await allReps(backend, context);
+  const [reps, groups] = await Promise.all([allReps(backend, context), wholesaleGroups(backend, context)]);
   const mine = reps.find((r) => user !== "admin" && r.user_id === user) ?? null;
+  const my_rep = mine ? { id: mine.id, name: mine.name } : null;
+  // No company: customers, not companies (the tab shows while there are any)
+  if (tab === "no_company") {
+    const customers = await listWithoutCompany(backend, context, params, groups);
+    return { results: [], customers: customers.results, count: customers.count, page: customers.page, pages: customers.pages, my_rep, rep: null, without_company: customers.count };
+  }
+  const withoutCompanyCount = backend.get("/accounts", { where: withoutCompany(context.appId, groups), fields: "id", limit: 1 }).then(countOf);
   // My accounts without a linked rep: nothing (rep_id null would be every company without a rep)
-  if (tab === "mine" && !mine) return { results: [], count: 0, page: 1, pages: 1, my_rep: null, rep: null };
+  if (tab === "mine" && !mine) return { results: [], count: 0, page: 1, pages: 1, my_rep: null, rep: null, without_company: await withoutCompanyCount };
   if (tab === "mine") where.rep_id = mine!.id;
   // ?rep=<id>: one rep's companies (the Sales reps page links here)
   const repFilter = reps.find((r) => r.id === params.get("rep")) ?? null;
@@ -267,9 +276,68 @@ export async function listCompanies(backend: SwellBackendAPI, context: SwellRequ
     })),
     count, page, pages: Math.max(1, Math.ceil(count / PAGE)),
     // the signed-in store user's own rep record, for the My accounts tab
-    my_rep: mine ? { id: mine.id, name: mine.name } : null,
+    my_rep,
     rep: repFilter && tab !== "mine" ? { id: repFilter.id, name: repFilter.name } : null,
+    without_company: await withoutCompanyCount,
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Customers without a company. A customer put in a wholesale group by hand (or by an import) gets the group's prices,
+// but none of what belongs to a company: terms, quotes, saved lists, buyers. Make a company makes them its first
+// buyer, as approving an application does.
+
+const countOf = (page: unknown) => (isObj(page) ? Number(page.count) || 0 : 0);
+
+// The customer groups Wholesale Desk sells to: the approval group, and its companies' and price lists' groups
+async function wholesaleGroups(backend: SwellBackendAPI, context: SwellRequestContext): Promise<string[]> {
+  const p = pathsOf(context);
+  const [settings, companies, lists] = await Promise.all([
+    settingsOf(backend),
+    backend.get(p.companies, { fields: "group", limit: 1000 }),
+    backend.get(p.priceLists, { fields: "group", limit: 1000 }),
+  ]);
+  const groups = [settings.approval_group, ...resultsOf(companies).map((c) => c.group), ...resultsOf(lists).map((l) => l.group)];
+  return [...new Set(groups.filter((g): g is string => typeof g === "string" && GROUP_RE.test(g)))];
+}
+
+const withoutCompany = (appId: string, groups: string[]): Obj => ({ group: { $in: groups }, [`$app.${appId}.company_id`]: null });
+
+async function listWithoutCompany(backend: SwellBackendAPI, context: SwellRequestContext, params: URLSearchParams, groups: string[]) {
+  const where = withoutCompany(context.appId, groups);
+  const search = searchOf(params);
+  if (search) {
+    const re = { $regex: escapeRegex(search), $options: "i" };
+    where.$or = [{ name: re }, { email: re }, { first_name: re }, { last_name: re }];
+  }
+  const page = pageOf(params);
+  const list = await backend.get("/accounts", { where, sort: "date_created desc", limit: PAGE, page, fields: "id,name,first_name,last_name,email,group,type,order_count,date_last_order,date_created" });
+  const count = countOf(list);
+  return { results: resultsOf(list), count, page, pages: Math.max(1, Math.ceil(count / PAGE)) };
+}
+
+// {account_id, name}: a company in the customer's group, with the customer as its first buyer (an admin). Its
+// terms, rep and the rest are set on its page afterwards.
+export async function makeCompany(backend: SwellBackendAPI, context: SwellRequestContext, body: Obj, user: string) {
+  const p = pathsOf(context);
+  const account = (await backend.get(`/accounts/${requireId(body.account_id, "customer")}`)) as Obj | null;
+  if (!isObj(account) || !account.id) fail("Unknown customer", 404);
+  const group = typeof account!.group === "string" ? account!.group : "";
+  if (!(await wholesaleGroups(backend, context)).includes(group)) fail("This customer isn't in a wholesale customer group.");
+  const current = wholesaleOf(account, context.appId).company_id;
+  if (typeof current === "string" && ID.test(current)) {
+    const company = (await backend.get(`${p.companies}/${current}`)) as Obj | null;
+    if (isObj(company) && Array.isArray(company.member_ids) && company.member_ids.map(String).includes(String(account!.id))) {
+      fail(`This customer already orders for ${company.name || "a company"}.`);
+    }
+  }
+  const name = oneLine(body.name, 200);
+  if (!name) fail("Enter the company's name.");
+  const created = (await backend.post(p.companies, { ...newCompany(account!, { company: name }, group), $user: user })) as Obj | null;
+  if (!isObj(created) || !created.id) fail("The company wasn't made. Please try again.");
+  const { fields, app } = accountOnApproval(account!, created!, {});
+  await backend.put(`/accounts/${account!.id}`, { ...fields, $app: { [context.appId]: app } });
+  return { id: String(created!.id) };
 }
 
 // record: the company as a write just returned it (a read right after a write can still return the old record)

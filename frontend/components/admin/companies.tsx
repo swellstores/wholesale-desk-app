@@ -1,20 +1,35 @@
 "use client";
 
 import { useState } from "react";
-import { SwellButton } from "@swell/swell-ui/react";
-import { Badge, Empty, Loading, money, Pager, Shell, Tabs, TextField, useApi, useQueryState } from "./shared";
+import { SwellButton, SwellStatus } from "@swell/swell-ui/react";
+import { api, Badge, Dialog, Empty, formatDate, Loading, money, Pager, Shell, Tabs, TextField, useApi, useQueryState } from "./shared";
 
 interface Company {
   id: string; name: string; group: string; net_days: number | null; credit_limit: number | null; credit_used?: number;
   terms_hold?: boolean; tax_exempt?: boolean; buyers: number; overdue: number; terms: { eligible: boolean }; rep: string | null;
 }
-interface List { results: Company[]; count: number; page: number; pages: number; my_rep: { id: string; name: string } | null; rep: { id: string; name: string } | null }
+// a customer in a wholesale group who orders for no company
+interface Customer {
+  id: string; name?: string; first_name?: string; last_name?: string; email: string; group: string; type?: string;
+  order_count?: number; date_last_order?: string; date_created?: string;
+}
+interface List {
+  results: Company[]; customers?: Customer[]; count: number; page: number; pages: number; my_rep: { id: string; name: string } | null;
+  rep: { id: string; name: string } | null; without_company?: number;
+}
+
+const personOf = (c: Customer) => [c.first_name, c.last_name].filter(Boolean).join(" ");
+const nameOf = (c: Customer) => (c.type === "business" && c.name) || personOf(c) || c.name || c.email;
+// the company's name to start from: a business account's name, else none (a person's name isn't a company's)
+const companyNameOf = (c: Customer) => (c.type === "business" && c.name ? c.name : "");
 
 export default function CompaniesPage() {
   const [params, setParams] = useQueryState();
   const tab = params.get("tab") || "all";
   const [search, setSearch] = useState(params.get("search") || "");
   const { data, error } = useApi<List>(`/companies?${params}`);
+  const [making, setMaking] = useState<Customer | null>(null);
+  const noCompany = tab === "no_company";
   return (
     <Shell title="Companies" current="/companies">
       <Tabs
@@ -29,8 +44,15 @@ export default function CompaniesPage() {
           { value: "no_terms", label: "No terms" },
           { value: "paused", label: "Paused" },
           { value: "exempt", label: "Tax exempt" },
+          // customers in a wholesale group without a company, while there are any
+          ...(data?.without_company || noCompany ? [{ value: "no_company", label: "No company", count: data?.without_company }] : []),
         ]}
       />
+      {noCompany && (
+        <p className="muted" style={{ maxWidth: 720 }}>
+          These customers are in a wholesale customer group, so they get its prices, but they order for no company: they can't use payment terms, quotes or saved lists. Make a company to make one its first buyer.
+        </p>
+      )}
       <form
         className="searchbar"
         onSubmit={(e) => {
@@ -38,7 +60,7 @@ export default function CompaniesPage() {
           setParams({ search });
         }}
       >
-        <TextField type="search" label="Search" placeholder="Company name" value={search} onChange={setSearch} />
+        <TextField type="search" label="Search" placeholder={noCompany ? "Name or email" : "Company name"} value={search} onChange={setSearch} />
         <SwellButton type="submit" size="small" variant="secondary" appearance="outline">
           Search
         </SwellButton>
@@ -55,6 +77,8 @@ export default function CompaniesPage() {
       )}
       {!data ? (
         <Loading error={error} />
+      ) : noCompany ? (
+        <CustomersWithoutCompany customers={data.customers ?? []} searched={Boolean(params.get("search"))} onMake={setMaking} />
       ) : !data.results.length ? (
         <div className="table-wrap">
           <Empty>
@@ -107,6 +131,91 @@ export default function CompaniesPage() {
         </div>
       )}
       {data && <Pager page={data.page} pages={data.pages} onPage={(p) => setParams({ page: String(p) })} />}
+      {making && <MakeCompanyDialog customer={making} onClose={() => setMaking(null)} />}
     </Shell>
+  );
+}
+
+function CustomersWithoutCompany({ customers, searched, onMake }: { customers: Customer[]; searched: boolean; onMake: (c: Customer) => void }) {
+  if (!customers.length) {
+    return (
+      <div className="table-wrap">
+        <Empty>{searched ? "No customer matches that search." : "Every customer in a wholesale group orders for a company."}</Empty>
+      </div>
+    );
+  }
+  return (
+    <div className="table-wrap">
+      <table className="data wide">
+        <thead>
+          <tr>
+            <th>Customer</th>
+            <th>Group</th>
+            <th className="num">Orders</th>
+            <th>Last order</th>
+          </tr>
+        </thead>
+        <tbody>
+          {customers.map((c) => (
+            <tr key={c.id}>
+              <td>
+                <strong>{nameOf(c)}</strong>
+                {nameOf(c) !== c.email && <span className="sub">{c.email}</span>}
+                <div className="row" style={{ marginTop: 8 }}>
+                  <SwellButton size="xsmall" variant="secondary" appearance="outline" onClick={() => onMake(c)}>
+                    Make a company
+                  </SwellButton>
+                </div>
+              </td>
+              <td>{c.group}</td>
+              <td className="num">{c.order_count ?? 0}</td>
+              <td>{c.date_last_order ? formatDate(c.date_last_order) : <span className="muted">–</span>}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function MakeCompanyDialog({ customer, onClose }: { customer: Customer; onClose: () => void }) {
+  const [name, setName] = useState(companyNameOf(customer));
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  return (
+    <Dialog open title={`Make a company for ${nameOf(customer)}`} onClose={onClose}>
+      <TextField label="Company name" value={name} onChange={setName} />
+      <p className="muted">
+        {nameOf(customer)} becomes its first buyer and admin, in the {customer.group} group. Give it payment terms, a sales rep and its other buyers on its page.
+      </p>
+      {problem && (
+        <SwellStatus type="danger" size="small">
+          {problem}
+        </SwellStatus>
+      )}
+      <div className="row">
+        <SwellButton
+          size="small"
+          loading={busy}
+          disabled={!name.trim()}
+          onClick={async () => {
+            setBusy(true);
+            setProblem("");
+            try {
+              const { id } = await api<{ id: string }>("/companies", { account_id: customer.id, name });
+              window.location.href = `/companies/${id}`;
+            } catch (e) {
+              setProblem((e as Error).message);
+              setBusy(false);
+            }
+          }}
+        >
+          Make company
+        </SwellButton>
+        <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
+          Cancel
+        </SwellButton>
+      </div>
+    </Dialog>
   );
 }
