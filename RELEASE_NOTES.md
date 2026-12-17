@@ -1,0 +1,1 @@
+- **Loading.** Blocks show a soft outline of what's coming (the form, the tiles, the table) while they load, instead of the word "Loading".

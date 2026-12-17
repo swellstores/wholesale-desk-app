@@ -33,6 +33,15 @@ describe('the storefront blocks', () => {
     expect(embed).toMatch(/function mountInfo\([^)]*\) \{\n[^\n]*\n\s*if \(!signInView\(context\)\) return stop;/);
   });
 
+  it('show a skeleton shaped like the block while it loads, with "Loading…" only for screen readers', () => {
+    const shapes = [...embed.matchAll(/loading\(box, t(?:, '([a-z]+)')?\);/g)].map((m) => m[1] ?? 'card');
+    expect(shapes.length).toBeGreaterThan(10);
+    const declared = /const SKELETONS = \{([\s\S]*?)\n  \};/.exec(embed)?.[1] ?? '';
+    for (const shape of new Set(shapes)) expect(declared, shape).toMatch(new RegExp(`\\n    ${shape}: `));
+    expect(embed).toMatch(/h\('div', \{ class: 'skel', role: 'status' \},\n\s*h\('span', \{ class: 'sr' \}, t\('loading'\)\),\n\s*h\('div', \{ class: 'wd', 'aria-hidden': 'true' \}/);
+    expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\.sk\{animation:none\}\}/);
+  });
+
   it('keep a refused PO number only in the page, briefly: never in the browser\'s storage', () => {
     expect(embed).not.toMatch(/sessionStorage|localStorage/);
   });

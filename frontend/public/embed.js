@@ -431,6 +431,10 @@ a{color:inherit}
 .spin{display:inline-block;width:1em;height:1em;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;vertical-align:-.15em;margin-right:8px;animation:wd-spin .7s linear infinite}
 @keyframes wd-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
+.sk{display:block;max-width:100%;height:.875em;border-radius:4px;background:color-mix(in srgb,currentColor 9%,transparent);animation:wd-pulse 1.4s ease-in-out infinite}.sk.h{height:1.375em}.sk.v{height:1.25em}.sk.in{height:40px;border-radius:var(--wd-radius)}
+.skfacts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:var(--wd-gap)}.skfacts>div{display:grid;gap:8px;align-content:start}.skrow{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid var(--wd-line)}
+@keyframes wd-pulse{50%{opacity:.45}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
 .note{display:grid;gap:10px;justify-items:start;padding:12px 14px;border-radius:var(--wd-radius);border:1px solid var(--wd-line);background:var(--wd-surface)}
 .note.error{border-color:color-mix(in srgb,var(--wd-red) 45%,transparent);color:var(--wd-red)}
 .note .btn.secondary{color:var(--swell-color-text,#1a1a1a)}
@@ -665,7 +669,20 @@ th.num,td.num{text-align:right;padding-right:0}
     throw new Error(data && typeof data.error === 'string' && res.status < 500 ? data.error : tOf(context)('failed'));
   }
 
-  const loading = (box, t) => box.replaceChildren(h('p', { class: 'muted', role: 'status' }, h('span', { class: 'spin', 'aria-hidden': 'true' }), t('loading')));
+  // While a block's data loads: a skeleton shaped like what it will show, at once (screen readers hear "Loading…").
+  // card: a heading, facts and lines; tiles: a heading and three tiles; table: a heading and rows; form: a heading,
+  // fields and a button; lines: a couple of lines (inside the cart).
+  const bar = (width, cls) => h('span', { class: cls ? `sk ${cls}` : 'sk', style: `width:${width}` });
+  const SKELETONS = {
+    card: () => [bar('40%', 'h'), h('div', { class: 'skfacts' }, [0, 1, 2].map(() => h('div', null, bar('50%'), bar('75%', 'v')))), bar('90%'), bar('60%')],
+    tiles: () => [bar('30%', 'h'), h('div', { class: 'skfacts' }, [0, 1, 2].map(() => h('div', { class: 'tile' }, bar('55%'), bar('70%', 'v'), bar('40%'))))],
+    table: () => [bar('35%', 'h'), h('div', null, [92, 78, 85, 70].map((w) => h('div', { class: 'skrow' }, bar(`${w * 0.4}%`), bar(`${w * 0.25}%`), bar('15%'))))],
+    form: () => [bar('45%', 'h'), bar('80%'), [0, 1, 2].map(() => h('div', { class: 'wd', style: 'gap:6px' }, bar('25%'), bar('100%', 'in'))), bar('140px', 'in')],
+    lines: () => [bar('70%'), bar('45%')],
+  };
+  const loading = (box, t, shape = 'card') => box.replaceChildren(h('div', { class: 'skel', role: 'status' },
+    h('span', { class: 'sr' }, t('loading')),
+    h('div', { class: 'wd', 'aria-hidden': 'true' }, SKELETONS[shape]())));
   const failed = (box, t, err, retry) =>
     box.replaceChildren(h('div', { class: 'note error', role: 'alert' }, h('p', null, err.message), h('button', { type: 'button', class: 'btn secondary', onclick: retry }, t('retry'))));
 
@@ -741,7 +758,7 @@ th.num,td.num{text-align:right;padding-right:0}
     const invite = isSample(context) ? null : new URLSearchParams(location.search).get('invite');
 
     function load() {
-      loading(box, t);
+      loading(box, t, 'form');
       if (invite) {
         call(context, `/invite?invite=${encodeURIComponent(invite)}`).then(
           (v) => alive() && invitation(v),
@@ -1086,7 +1103,7 @@ th.num,td.num{text-align:right;padding-right:0}
     const locale = localeOf(context);
 
     function load() {
-      loading(box, t);
+      loading(box, t, 'tiles');
       Promise.all([call(context, '/terms'), call(context, '/quotes')]).then(
         ([terms, quotes]) => alive() && render(terms, quotes && Array.isArray(quotes.results) ? quotes.results : []),
         (err) => alive() && failed(box, t, err, load),
@@ -1309,7 +1326,7 @@ th.num,td.num{text-align:right;padding-right:0}
     let data = null;
 
     function load(quiet) {
-      if (!quiet) loading(box, t);
+      if (!quiet) loading(box, t, 'table');
       return call(context, '/company').then(
         (v) => alive() && render(v),
         (err) => alive() && failed(box, t, err, () => load()),
@@ -1547,7 +1564,7 @@ th.num,td.num{text-align:right;padding-right:0}
     let flash = null; // the app's last answer, kept above the list after it reloads
 
     function load(quiet) {
-      if (!quiet) loading(box, t);
+      if (!quiet) loading(box, t, 'table');
       return call(context, '/quotes').then(
         (v) => alive() && render(v),
         (err) => alive() && failed(box, t, err, () => load()),
@@ -1691,7 +1708,7 @@ th.num,td.num{text-align:right;padding-right:0}
     const props = context.props || {};
 
     function load() {
-      loading(box, t);
+      loading(box, t, 'table');
       call(context, '/wholesale').then(
         (state) => alive() && render(state),
         (err) => alive() && failed(box, t, err, load),
@@ -2003,7 +2020,7 @@ th.num,td.num{text-align:right;padding-right:0}
     const page = context.page;
     const worded = (list) => (Array.isArray(list) ? list.map((s) => saidText(t, s)).filter(Boolean) : []);
     function load() {
-      loading(box, t);
+      loading(box, t, 'lines');
       call(context, '/lists').then(
         (v) => alive() && (v && v.approved === true ? render() : box.replaceChildren()),
         (err) => alive() && failed(box, t, err, load),
@@ -2081,7 +2098,7 @@ th.num,td.num{text-align:right;padding-right:0}
     const shown = new Set(); // lists whose items are open
 
     function load(quiet) {
-      if (!quiet) loading(box, t);
+      if (!quiet) loading(box, t, 'table');
       return call(context, '/lists').then(
         (v) => alive() && render(v),
         (err) => alive() && failed(box, t, err, () => load()),
@@ -2316,7 +2333,7 @@ th.num,td.num{text-align:right;padding-right:0}
 
     function load() {
       if (!productId) return box.replaceChildren();
-      loading(box, t);
+      loading(box, t, 'table');
       call(context, `/grid?product=${encodeURIComponent(productId)}`).then(
         (v) => alive() && render(v),
         (err) => alive() && failed(box, t, err, load),
@@ -2472,7 +2489,7 @@ th.num,td.num{text-align:right;padding-right:0}
     }
 
     function load() {
-      loading(box, t);
+      loading(box, t, 'lines');
       call(context, '/cart').then(
         (state) => alive() && render(state),
         (err) => alive() && failed(box, t, err, load),
