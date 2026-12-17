@@ -1,2 +1,3 @@
 - **Loading.** Blocks show a soft outline of what's coming (the form, the tiles, the table) while they load, instead of the word "Loading".
 - **Prices in the bulk order grid.** The grid shows each option's price for the shopper, with any quantity breaks, and a running total as they fill it in. Quantities count as they'll be added, rounded up to your minimum and case size. On a page in another currency, it leaves prices to the cart.
+- **Prices in quick order.** Each SKU a buyer enters shows its line price at their prices, including quantity breaks, and the form shows a subtotal of everything that can be added. On a page in another currency, it leaves prices to the cart.

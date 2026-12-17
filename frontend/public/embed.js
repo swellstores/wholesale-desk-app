@@ -153,6 +153,8 @@
     "qo_paste_hint": "One SKU and quantity a line, like CUP-12 24. Columns copied from a spreadsheet work too.",
     "qo_found": "{count} found",
     "qo_rounded": "rounded up to {to}",
+    "qo_line_price": "{amount} ({price} each)",
+    "qo_subtotal": "Subtotal: {amount}",
     "qo_rounded_list": "Rounded up: {list}.",
     "qo_looking": "Looking up…",
     "qo_submit": "Add to cart",
@@ -540,6 +542,7 @@ address{font-style:normal;color:var(--wd-muted);font-size:.9375em;overflow-wrap:
 .qo-head span{font-size:.8125em;font-weight:600;color:var(--wd-muted)}
 .qo-rows{display:grid;gap:12px;margin:0;padding:0;list-style:none}
 .qo-row .found{grid-column:1/-1}
+.qo-total{font-weight:600;font-variant-numeric:tabular-nums}
 @container (max-width:420px){.qo-head,.qo-row{grid-template-columns:minmax(0,1fr) 5.5em}}
 .found{display:flex;gap:6px;align-items:flex-start;font-size:.8125em;color:var(--wd-muted);overflow-wrap:anywhere}
 .found .icon{width:16px;height:16px;margin-top:2px;color:var(--wd-green)}
@@ -1747,6 +1750,7 @@ th.num,td.num{text-align:right;padding-right:0}
       const lines = h('textarea', { id: linesId, name: 'lines', rows: 6, maxlength: 20000, spellcheck: 'false', 'aria-describedby': `${linesId}-hint` });
       const linesFound = h('p', { class: 'found', id: `${linesId}-found`, 'aria-live': 'polite' });
       const linesErr = h('p', { class: 'found bad', id: `${linesId}-err`, 'aria-live': 'polite' });
+      const subtotal = h('p', { class: 'qo-total', 'aria-live': 'polite', hidden: true });
       const paste = h('details', { class: 'more' },
         h('summary', null, t('qo_paste'), icon('chevron')),
         h('div', { class: 'field', style: 'margin-top:12px' },
@@ -1778,6 +1782,7 @@ th.num,td.num{text-align:right;padding-right:0}
         list,
         h('div', { class: 'btns' }, more),
         paste,
+        subtotal,
         h('div', { class: 'btns' }, submit, saveAs));
 
       function addRow() {
@@ -1829,6 +1834,15 @@ th.num,td.num{text-align:right;padding-right:0}
           const texts = problems.filter((p) => p && p.field === field).map((p) => saidText(t, p)).filter(Boolean);
           return texts.length ? listText(t, texts) : '';
         };
+        // prices: the buyer's, only on a page in the store's currency (Wave names a page's currency only when it's another)
+        const currency = typeof check.currency === 'string' && !(context.storefront && context.storefront.currency) ? check.currency : null;
+        const fmt = (n) => money(n, currency, localeOf(context));
+        const priceOf = (entry) => {
+          if (currency === null || typeof entry.amount !== 'number') return '';
+          return (entry.to || entry.quantity) > 1 ? t('qo_line_price', { amount: fmt(entry.amount), price: fmt(entry.price) }) : fmt(entry.amount);
+        };
+        subtotal.hidden = currency === null || !(check.total > 0);
+        subtotal.replaceChildren(subtotal.hidden ? '' : t('qo_subtotal', { amount: fmt(check.total) }));
         rows.forEach((r, i) => {
           const field = `sku_${i + 1}`;
           const entry = entries.find((e) => e && e.field === field);
@@ -1836,7 +1850,7 @@ th.num,td.num{text-align:right;padding-right:0}
           invalid(r.sku, Boolean(error));
           if (error) r.found.replaceChildren(error);
           else if (entry && entry.name) {
-            r.found.replaceChildren(icon('check'), h('span', null, [entry.name, entry.to ? t('qo_rounded', { to: entry.to }) : ''].filter(Boolean).join(' · ')));
+            r.found.replaceChildren(icon('check'), h('span', null, [entry.name, entry.to ? t('qo_rounded', { to: entry.to }) : '', priceOf(entry)].filter(Boolean).join(' · ')));
           } else r.found.replaceChildren();
           r.found.classList.toggle('bad', Boolean(error));
         });
@@ -2005,7 +2019,7 @@ th.num,td.num{text-align:right;padding-right:0}
         r.sku.value = e.sku;
         if (typeof e.quantity === 'number') r.qty.value = String(e.quantity);
       });
-      if (given.length) show({ entries: given.map((e, i) => ({ ...e, field: `sku_${i + 1}` })) });
+      if (given.length) show({ entries: given.map((e, i) => ({ ...e, field: `sku_${i + 1}` })), currency: sample.currency, total: sample.total });
 
       card(h('p', { class: 'lead' }, text(props, 'text', t('qo_text'))), f, saveForm);
     }

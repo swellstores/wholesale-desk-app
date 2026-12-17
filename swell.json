@@ -1198,22 +1198,30 @@
 								{
 									"sku": "ESP-HOUSE-1K",
 									"quantity": 24,
-									"name": "House espresso beans, 1 kg"
+									"name": "House espresso beans, 1 kg",
+									"price": 18.5,
+									"amount": 444
 								},
 								{
 									"sku": "CUP-12-1000",
 									"quantity": 3,
 									"name": "Compostable cups, 12 oz – Case of 1,000",
-									"to": 4
+									"to": 4,
+									"price": 42,
+									"amount": 168
 								},
 								{
 									"sku": "OAT-B-12",
 									"quantity": 10,
-									"name": "Oat milk, barista edition – Case of 12"
+									"name": "Oat milk, barista edition – Case of 12",
+									"price": 21,
+									"amount": 210
 								}
-							]
+							],
+							"currency": "USD",
+							"total": 822
 						},
-						"height": 560
+						"height": 760
 					}
 				},
 				{
@@ -1542,7 +1550,7 @@
 								}
 							]
 						},
-						"height": 420
+						"height": 440
 					}
 				},
 				{
@@ -1763,6 +1771,8 @@
 				"qo_paste_hint": "One SKU and quantity a line, like CUP-12 24. Columns copied from a spreadsheet work too.",
 				"qo_found": "{count} found",
 				"qo_rounded": "rounded up to {to}",
+				"qo_line_price": "{amount} ({price} each)",
+				"qo_subtotal": "Subtotal: {amount}",
 				"qo_rounded_list": "Rounded up: {list}.",
 				"qo_looking": "Looking up…",
 				"qo_submit": "Add to cart",
@@ -2100,6 +2110,8 @@
 				"qo_paste_hint": "Line under the pasted list box",
 				"qo_found": "How many pasted SKUs were found ({count} is filled in)",
 				"qo_rounded": "After a product’s name when its quantity is rounded up ({to} is filled in)",
+				"qo_line_price": "Quick order: a line’s price after its product’s name when it’s more than one ({amount} for the line, {price} for one)",
+				"qo_subtotal": "Quick order: the price of everything that can be added ({amount} is filled in)",
 				"qo_rounded_list": "After the lines are added: the quantities rounded up ({list} is filled in)",
 				"qo_looking": "Under a SKU while it’s looked up",
 				"qo_submit": "Quick order’s add button",

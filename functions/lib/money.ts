@@ -17,6 +17,22 @@ export function formatMoney(amount: number, currency: string, locale: string): s
   return `${amount.toFixed(2)} ${currency}`;
 }
 
+// A quantity break: from `min` units, `price` each
+export interface PriceBreak { min: number; price: number }
+
+// A record priced with Swell's $pricing: its quantity breaks, the rules for more than one, lowest quantity first
+export function breaksOf(record: Obj): PriceBreak[] {
+  const rules = (Array.isArray(record.prices) ? record.prices : []).filter((r: unknown): r is Obj => isObj(r) && isNum(r.price) && Number.isInteger(r.quantity_min) && (r.quantity_min as number) > 1);
+  return rules.map((r: Obj) => ({ min: r.quantity_min as number, price: round2(r.price) })).sort((a: PriceBreak, b: PriceBreak) => a.min - b.min || a.price - b.price);
+}
+
+// The price for one at a quantity: the lowest break it reaches, else the price for one
+export function priceAt(price: number, breaks: readonly PriceBreak[], quantity: number): number {
+  let out = price;
+  for (const b of breaks) if (b.min <= quantity && b.price < out) out = b.price;
+  return out;
+}
+
 export function money(amount: number, store: StoreLocale): Money {
   const a = round2(amount);
   return { amount: a, currency: store.currency, formatted: formatMoney(a, store.currency, store.locale) };

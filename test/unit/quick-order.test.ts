@@ -264,6 +264,35 @@ describe('the quick order block\'s check', () => {
     expect(check.preview).toEqual([{ name: 'L'.repeat(200), quantity: 1 }]);
   });
 
+  it('each line\'s price as Swell\'s cart works it out for the buyer\'s group, with a total, in the store\'s currency', async () => {
+    const db = catalog();
+    // Swell's answers to GET /products with $pricing (the fake returns the records as they are)
+    Object.assign(db.products![0]!, { price: 12, prices: [{ price: 12, account_group: 'trade' }, { price: 10, quantity_min: 12 }] });
+    Object.assign(db.products![1]!, { price: 3, prices: [{ price: 2.5, quantity_min: 10 }] });
+    Object.assign(db.products![3]!, { price: 20, prices: [{ price: 15, quantity_min: 2 }], variants: { results: [{ id: 'v00000000000000000000001', price: 22, prices: [{ price: 22 }, { price: 18, quantity_min: 5 }] }] } });
+    db['products:variants']![0]!.prices = [{ price: 22 }, { price: 18, quantity_min: 5 }];
+    const fake = fakeSwell({ db, store: { currency: 'eur', locale: 'de-DE' } });
+    const check = await checkQuickOrder(fake.swell, { sku_1: 'ESP-HOUSE-1K', qty_1: '4', lines: 'CUP-12 10\nTEE-S 2\nNOPE-1 1' }, 'trade');
+    expect(check.entries.map((e) => [e.sku, e.price, e.amount])).toEqual([
+      ['ESP-HOUSE-1K', 12, 72], // rounded up to 6: under the break at 12
+      ['CUP-12', 2.5, 25], // its break at 10
+      ['TEE-S', 22, 44], // a variant with prices of its own: its own breaks, not the product's
+      ['NOPE-1', undefined, undefined],
+    ]);
+    expect(check).toMatchObject({ currency: 'EUR', total: 141 });
+    const read = fake.calls.find((c: Rec) => c.url === '/products' && c.data.$pricing);
+    expect(read?.data).toMatchObject({ $pricing: { quantity: 1, account_group: 'trade' }, expand: 'variants:300', where: { id: { $in: ['p00000000000000000000001', 'p00000000000000000000002', 'p00000000000000000000004'] } } });
+  });
+
+  it('no prices when Swell can\'t price every line', async () => {
+    const db = catalog();
+    Object.assign(db.products![0]!, { price: 12 }); // CUP-12 has none
+    const check = await checkQuickOrder(fakeSwell({ db }).swell, { lines: 'ESP-HOUSE-1K 6\nCUP-12 1' }, 'trade');
+    expect(check.entries.every((e) => e.price === undefined && e.amount === undefined)).toBe(true);
+    expect(check.currency).toBeUndefined();
+    expect(check.total).toBeUndefined();
+  });
+
   it('nothing typed: nothing read', async () => {
     const fake = fakeSwell({ db: catalog() });
     expect(await checkQuickOrder(fake.swell, { lines: '\n' }, 'trade')).toEqual({ entries: [], errors: {}, problems: [], lines: [], preview: [], rounded: [], rounding: [] });

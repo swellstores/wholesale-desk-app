@@ -15,7 +15,7 @@ export interface FakeOptions {
   fail?: (method: string, url: string, data?: any) => Error | null;
 }
 
-const RESERVED = new Set(['where', 'sort', 'limit', 'page', 'fields', 'expand', 'search', 'include', 'window', 'skip']);
+const RESERVED = new Set(['where', 'sort', 'limit', 'page', 'fields', 'expand', 'search', 'include', 'window', 'skip', '$pricing']);
 const isPlain = (v: unknown): v is Rec => typeof v === 'object' && v !== null && !Array.isArray(v);
 const clone = <T>(v: T): T => (v === undefined ? v : JSON.parse(JSON.stringify(v)));
 let seq = 0;

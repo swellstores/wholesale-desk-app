@@ -1,6 +1,7 @@
 // Quick order: lines of SKU and quantity → cart lines, with Swell's own minimum and case-size rules.
 import { clip, type ActionErrors } from './bridge';
-import { SKU_RE, isNum, isObj, oneLine, resultsOf, type Obj } from './util';
+import { breaksOf, priceAt, storeLocaleOf } from './money';
+import { SKU_RE, isNum, isObj, oneLine, resultsOf, round2, type Obj } from './util';
 
 export const ROWS = 10; // sku_1/qty_1 … sku_10/qty_10 (swell.json quick_order fields)
 export const MAX_SKUS = 100; // distinct SKUs per order (and the host's cart_add limit)
@@ -140,9 +141,10 @@ export function errorsOf(problems: readonly Pick<Problem, 'field' | 'text'>[]): 
 // SKU resolution
 
 export const PRODUCT_FIELDS = 'id,sku,name,active,quantity_min,quantity_inc,stock_status,stock_tracking,stock_purchasable,purchase_options,options.variant';
-export const VARIANT_FIELDS = 'id,sku,name,parent_id,active,archived';
+export const VARIANT_FIELDS = 'id,sku,name,parent_id,active,archived,prices';
 
-export interface Resolved { product_id: string; variant_id?: string; name: string; min: number; inc: number }
+// own_prices: a variant with prices of its own, whose quantity breaks count its own quantity
+export interface Resolved { product_id: string; variant_id?: string; own_prices?: true; name: string; min: number; inc: number }
 export type Resolution = { ok: Resolved } | { problem: Said };
 
 const positiveInt = (v: unknown): number => (isNum(v) && Number.isInteger(v) && v > 0 ? v : 0);
@@ -244,6 +246,7 @@ export async function resolveSkus(swell: Pick<SwellAPI, 'get'>, skus: readonly s
       ok: {
         product_id: String(parent.id),
         variant_id: String(variant.id),
+        ...(Array.isArray(variant.prices) && variant.prices.length ? { own_prices: true as const } : {}),
         name: [parent.name, variant.name].filter(Boolean).join(' – ') || sku,
         min: positiveInt(parent.quantity_min),
         inc: positiveInt(parent.quantity_inc),
@@ -302,7 +305,8 @@ export const roundingText = (r: Rounding): string => roundingSaid(r).text;
 // ---------------------------------------------------------------------------------------------------------------
 // The quick order block's check, before anything goes to the cart
 
-export interface CheckedEntry { field: string; sku: string; quantity: number; name?: string; to?: number; problem?: string }
+// price: for one at the line's quantity; amount: the line's (both only when the check has a currency)
+export interface CheckedEntry { field: string; sku: string; quantity: number; name?: string; to?: number; price?: number; amount?: number; problem?: string }
 export interface QuickOrderCheck {
   entries: CheckedEntry[]; // every SKU that could be read, with its product's name, or why it can't be added
   errors: ActionErrors; // per field (`sku_N` or `lines`), as the quick_order action would refuse them
@@ -311,6 +315,44 @@ export interface QuickOrderCheck {
   preview: { name: string; quantity: number }[]; // the same lines, named, for the cart's own display
   rounded: string[];
   rounding: Said[]; // the same, for the block to word
+  currency?: string; // with total and each line's price: only when Swell priced every line
+  total?: number;
+}
+
+const MAX_PRICED_VARIANTS = 300; // a product's variants read for their prices (as the bulk order grid)
+
+interface PricedLine { product_id: string; variant_id?: string; own_prices?: true; quantity: number }
+
+// Each line's price for one, as Swell's cart works it out for this customer group ($pricing): a variant with prices
+// of its own breaks on its own quantity, any other line on its product's quantity across the lines (SAS
+// orders/items.js combinedQuantityAcrossVariants / AcrossProducts). Things already in the cart aren't counted. Null
+// when Swell can't price every line.
+export async function linePrices(swell: Pick<SwellAPI, 'get'>, lines: readonly PricedLine[], group: unknown): Promise<{ currency: string; prices: number[] } | null> {
+  if (!lines.length) return null;
+  const ids = [...new Set(lines.map((l) => l.product_id))];
+  const [page, store] = await Promise.all([
+    swell.get('/products', {
+      where: { id: { $in: ids } },
+      fields: 'id,price,prices,variants.id,variants.price,variants.prices',
+      limit: ids.length,
+      $pricing: { quantity: 1, ...(typeof group === 'string' && group ? { account_group: group } : {}) },
+      ...(lines.some((l) => l.variant_id) ? { expand: `variants:${MAX_PRICED_VARIANTS}` } : {}),
+    }).catch(() => null),
+    swell.get('/settings/store').catch(() => null),
+  ]);
+  const products = new Map(resultsOf(page).map((p) => [String(p.id), p]));
+  const ofProduct = new Map<string, number>();
+  for (const l of lines) ofProduct.set(l.product_id, (ofProduct.get(l.product_id) ?? 0) + l.quantity);
+  const prices: number[] = [];
+  for (const l of lines) {
+    const product = products.get(l.product_id);
+    const priced = l.variant_id ? resultsOf(product?.variants).find((v) => String(v.id) === l.variant_id) : product;
+    if (!product || !priced || !isNum(priced.price) || priced.price < 0) return null;
+    prices.push(l.own_prices
+      ? priceAt(priced.price, breaksOf(priced), l.quantity)
+      : priceAt(priced.price, breaksOf(product), ofProduct.get(l.product_id) ?? l.quantity));
+  }
+  return { currency: storeLocaleOf(store).currency, prices: prices.map(round2) };
 }
 
 // The rows and pasted lines checked against the catalog for a buyer in this customer group, without adding anything:
@@ -328,6 +370,18 @@ export async function checkQuickOrder(swell: Pick<SwellAPI, 'get'>, input: Obj, 
   });
   const all = [...problems, ...found.problems];
   const rounding = found.rounded.map(roundingSaid);
+  // the found lines' prices, in the order of `checked`
+  const good = checked.flatMap((e, i) => {
+    const r = resolved.get(entries[i]!.key);
+    return !e.problem && r && 'ok' in r ? [{ entry: e, line: { product_id: r.ok.product_id, variant_id: r.ok.variant_id, own_prices: r.ok.own_prices, quantity: e.to ?? e.quantity } }] : [];
+  });
+  const priced = await linePrices(swell, good.map((g) => g.line), group);
+  if (priced) {
+    good.forEach((g, i) => {
+      g.entry.price = priced.prices[i];
+      g.entry.amount = round2(priced.prices[i]! * g.line.quantity);
+    });
+  }
   return {
     entries: checked,
     errors: errorsOf(all),
@@ -336,5 +390,6 @@ export async function checkQuickOrder(swell: Pick<SwellAPI, 'get'>, input: Obj, 
     preview: checked.filter((e) => !e.problem).map((e) => ({ name: (e.name as string).slice(0, MAX_PREVIEW_NAME), quantity: e.to ?? e.quantity })),
     rounded: rounding.map((s) => s.text),
     rounding,
+    ...(priced ? { currency: priced.currency, total: round2(good.reduce((sum, g) => sum + (g.entry.amount ?? 0), 0)) } : {}),
   };
 }

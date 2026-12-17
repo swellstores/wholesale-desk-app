@@ -7,7 +7,7 @@
 import { companyOfAccount, isApprovedBuyer, readAccount } from './companies';
 import { unbuyable } from './quick-order';
 import type { StoreApi } from './store-api';
-import { storeLocaleOf } from './money';
+import { breaksOf, storeLocaleOf, type PriceBreak } from './money';
 import { isNum, isObj, isRecordId, oneLine, resultsOf, round2, type Obj } from './util';
 
 const MAX_OPTIONS = 3;
@@ -15,7 +15,7 @@ const MAX_VALUES = 30;
 export const MAX_VARIANTS = 300;
 
 export interface GridOption { id: string; name: string; values: { id: string; name: string }[] }
-export interface GridBreak { min: number; price: number }
+export type GridBreak = PriceBreak;
 // price: for one, the shopper's; breaks: the variant's own (it has prices of its own), else the product's apply
 export interface GridVariant { id: string; sku: string; values: string[]; available: boolean; price?: number; breaks?: GridBreak[] }
 interface Shopper { signed_in: boolean; approved: boolean }
@@ -25,12 +25,6 @@ export type VariantGrid = Shopper & (
 );
 
 const positiveInt = (v: unknown): number => (isNum(v) && Number.isInteger(v) && v > 0 ? v : 0);
-
-// a priced record's quantity breaks: its rules for more than one, lowest quantity first
-export function breaksOf(record: Obj): GridBreak[] {
-  const rules = (Array.isArray(record.prices) ? record.prices : []).filter((r: unknown): r is Obj => isObj(r) && isNum(r.price) && positiveInt(r.quantity_min) > 1);
-  return rules.map((r: Obj) => ({ min: r.quantity_min as number, price: round2(r.price) })).sort((a: GridBreak, b: GridBreak) => a.min - b.min || a.price - b.price);
-}
 
 // the product and its variants priced for the shopper's group, or null when Swell can't say
 async function pricedProduct(api: Pick<StoreApi, 'get'>, productId: string, group: string | null): Promise<Obj | null> {
