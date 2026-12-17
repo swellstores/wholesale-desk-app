@@ -91,15 +91,15 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
     expect(integrity).toBe('auto');
     const [entry] = embeds.readAppEmbeds([{ app: 'wholesale_desk', name: swellJson.name, script: 'https://example.com/embed.js', ...rest }]);
     expect(warnings).toEqual([]);
-    expect(entry.blocks.map((b: Rec) => b.id)).toEqual(['wholesale_application', 'payment_terms', 'wholesale_info', 'wholesale_quotes', 'your_company', 'quick_order', 'saved_lists', 'variant_grid', 'po_and_quote']);
-    // one-click placement inside the account page's own section (terms, quotes, company, quick order, lists: each goes last)
+    expect(entry.blocks.map((b: Rec) => b.id)).toEqual(['wholesale_application', 'payment_terms', 'wholesale_info', 'wholesale_quotes', 'buyer_summary', 'your_company', 'quick_order', 'saved_lists', 'variant_grid', 'po_and_quote']);
+    // one-click placement inside the account page's own section (terms, quotes, summary, company, quick order, lists: each goes last)
     // and inside the cart's summary; as a section of their own where the theme's section takes no app blocks
     const account = { page: 'account', section: 'account_view' };
     // (the application and Wholesale info are sections of their own, on any page; the grid goes after Add to cart)
     const product = { page: 'product', section: 'product_details', after: 'add_to_cart' };
-    expect(entry.blocks.map((b: Rec) => b.position)).toEqual([undefined, account, undefined, account, account, account, account, product, { page: 'cart', section: 'cart_summary' }]);
+    expect(entry.blocks.map((b: Rec) => b.position)).toEqual([undefined, account, undefined, account, account, account, account, account, product, { page: 'cart', section: 'cart_summary' }]);
     const inline = ['section', 'inline'];
-    expect(entry.blocks.map((b: Rec) => b.placements)).toEqual([undefined, inline, undefined, inline, inline, inline, inline, inline, inline]);
+    expect(entry.blocks.map((b: Rec) => b.placements)).toEqual([undefined, inline, undefined, inline, inline, inline, inline, inline, inline, inline]);
   });
 
   it.skipIf(!loadEmbeds)('every block has a sample for the editor: a data source\'s declared sample, or its own data', () => {
@@ -112,7 +112,7 @@ describe.skipIf(!loadHost)('the storefront declaration', () => {
       if ('source' in b.sample) expect(sources, b.id).toContain(b.sample.source);
       else expect(b.sample.data, b.id).toBeTruthy();
     }
-    expect(entry.blocks.map((b: Rec) => b.sample.source ?? null)).toEqual([null, 'terms', 'options', 'quotes', 'company', null, null, null, null]);
+    expect(entry.blocks.map((b: Rec) => b.sample.source ?? null)).toEqual([null, 'terms', 'options', 'quotes', null, 'company', null, null, null, null]);
   });
 
   it.skipIf(!loadEmbeds)('quick order\'s application link is a page prop: one of the app\'s own pages', () => {

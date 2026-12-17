@@ -1028,6 +1028,102 @@
 					}
 				},
 				{
+					"id": "buyer_summary",
+					"label": "Account summary",
+					"description": "On the account overview, what needs an approved buyer: priced quotes to review, open invoices and how many are overdue, and credit available, each linking to its page. Hidden for everyone else.",
+					"icon": "user",
+					"pages": [
+						"account",
+						"content"
+					],
+					"placements": [
+						"section",
+						"inline"
+					],
+					"position": {
+						"page": "account",
+						"section": "account_view"
+					},
+					"props": [
+						{
+							"id": "heading",
+							"type": "text",
+							"label": "Heading",
+							"description": "Leave empty for “Your account”."
+						}
+					],
+					"sample": {
+						"data": {
+							"terms": {
+								"approved": true,
+								"company": "Harbor Street Café",
+								"eligible": true,
+								"net_days": 30,
+								"credit_limit": {
+									"amount": 5000,
+									"currency": "USD",
+									"formatted": "$5,000.00"
+								},
+								"credit_used": {
+									"amount": 1240,
+									"currency": "USD",
+									"formatted": "$1,240.00"
+								},
+								"credit_available": {
+									"amount": 3760,
+									"currency": "USD",
+									"formatted": "$3,760.00"
+								},
+								"open_orders": [
+									{
+										"order_id": "sample-order-1",
+										"number": "1043",
+										"invoice_number": "INV-1043",
+										"total": {
+											"amount": 860,
+											"currency": "USD",
+											"formatted": "$860.00"
+										},
+										"date_due": "2028-01-20T00:00:00.000Z",
+										"due_after_shipping": null,
+										"overdue": true,
+										"invoice_url": null
+									},
+									{
+										"order_id": "sample-order-2",
+										"number": "1051",
+										"invoice_number": "INV-1051",
+										"total": {
+											"amount": 380,
+											"currency": "USD",
+											"formatted": "$380.00"
+										},
+										"date_due": "2028-02-14T00:00:00.000Z",
+										"due_after_shipping": null,
+										"overdue": false,
+										"invoice_url": null
+									}
+								]
+							},
+							"quotes": [
+								{
+									"id": "sample-quote-1",
+									"number": "Q-1004",
+									"status": "quoted",
+									"date_expires": "2028-02-12T10:00:00.000Z"
+								},
+								{
+									"id": "sample-quote-2",
+									"number": "Q-1003",
+									"status": "requested",
+									"date_expires": null
+								}
+							]
+						},
+						"height": 200
+					}
+				},
+				{
 					"id": "your_company",
 					"label": "Your company",
 					"description": "An approved buyer's company: its buyers and ship-to locations. The company's admins invite colleagues, remove buyers and keep the locations, which go into every buyer's address book. Hidden for everyone else.",
@@ -1763,6 +1859,15 @@
 				"rq_send": "Send quote request",
 				"rq_sending": "Sending…",
 				"rq_cancel": "Cancel",
+				"sum_title": "Your account",
+				"sum_quotes": "Quotes to review",
+				"sum_quotes_link": "Review quotes",
+				"sum_due": "Open invoices",
+				"sum_due_none": "Nothing due",
+				"sum_overdue": "{count} overdue",
+				"sum_due_link": "View invoices",
+				"sum_credit": "Credit available",
+				"sum_credit_of": "of {limit}",
 				"cart_terms": "You can pay on Net {days} terms at checkout.",
 				"cart_terms_shipment": "You can pay on Net {days} terms at checkout, counted from when your order ships.",
 				"cart_minimum": "Orders for your account start at {amount} before shipping and tax. Add {short} more to check out.",
@@ -2067,6 +2172,15 @@
 				"rq_send": "Button that sends the quote request",
 				"rq_sending": "The same button while it sends",
 				"rq_cancel": "Button that closes the quote request",
+				"sum_title": "Account summary heading, when the merchant leaves it empty",
+				"sum_quotes": "Account summary: label over the number of priced quotes waiting for the buyer",
+				"sum_quotes_link": "Account summary: link to the buyer's quotes",
+				"sum_due": "Account summary: label over the total of open invoices",
+				"sum_due_none": "Account summary: no open invoices",
+				"sum_overdue": "Account summary: badge with how many invoices are overdue ({count})",
+				"sum_due_link": "Account summary: link to the buyer's open invoices",
+				"sum_credit": "Account summary: label over the credit available",
+				"sum_credit_of": "Account summary: beside the credit available ({limit}: the credit limit)",
 				"cart_terms": "Line on the cart when an approved buyer can pay on terms ({days}: net days)",
 				"cart_terms_shipment": "As cart_terms, when net days count from when the order ships",
 				"cart_minimum": "Line on the cart under the account's minimum order ({amount}: the minimum; {short}: what's still to add)",

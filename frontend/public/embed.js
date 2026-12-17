@@ -10,6 +10,8 @@
 //   order and a quote request for the cart.
 // - wholesale_info: the store's wholesale terms (minimums, payment terms, lead time, quotes, contact) and Apply.
 // - your_company: the buyer's company: its buyers, invitations and ship-to locations, kept by its admins.
+// - buyer_summary: on the account overview, what needs the buyer: quotes to review, open invoices (overdue ones)
+//   and credit available, each with a link to its page.
 // Everything renders into the block's own shadow root in the theme's colors and fonts (--swell-* properties), and talks
 // only to this app through the storefront's app proxy (context.proxy), which tells the app who is signed in. Blocks for
 // buyers render nothing for anyone else. Their words are the app's storefront.text (swell.json), which the storefront
@@ -270,6 +272,15 @@
     "rq_send": "Send quote request",
     "rq_sending": "Sending…",
     "rq_cancel": "Cancel",
+    "sum_title": "Your account",
+    "sum_quotes": "Quotes to review",
+    "sum_quotes_link": "Review quotes",
+    "sum_due": "Open invoices",
+    "sum_due_none": "Nothing due",
+    "sum_overdue": "{count} overdue",
+    "sum_due_link": "View invoices",
+    "sum_credit": "Credit available",
+    "sum_credit_of": "of {limit}",
     "cart_terms": "You can pay on Net {days} terms at checkout.",
     "cart_terms_shipment": "You can pay on Net {days} terms at checkout, counted from when your order ships.",
     "cart_minimum": "Orders for your account start at {amount} before shipping and tax. Add {short} more to check out.",
@@ -464,7 +475,7 @@ aside h3{margin-bottom:10px}
 @container (min-width:760px){.terms{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);align-items:start}}
 .facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:var(--wd-gap)}
 .facts dt{font-size:.8125em;color:var(--wd-muted)}.facts dd{font-weight:600;font-size:1.125em;font-variant-numeric:tabular-nums}
-.facts.info{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.facts dd.txt{font-size:1em;font-weight:500}
+.facts.info{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.facts.tiles{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}.tile{display:grid;gap:4px;align-content:start;padding:16px;border:1px solid var(--wd-line);border-radius:var(--wd-radius);background:var(--wd-surface)}.tile .late{margin-left:8px;vertical-align:2px}.tile .of{margin-left:6px;color:var(--wd-muted);font-size:.8125rem;font-weight:500}.tile dd.small{font-weight:400;font-size:.875em}.facts dd.txt{font-size:1em;font-weight:500}
 .meter{height:8px;border-radius:4px;background:var(--wd-line);overflow:hidden}
 .meter span{display:block;height:100%;border-radius:4px;background:var(--wd-accent)}
 .meter.high span{background:var(--wd-amber)}
@@ -1059,6 +1070,66 @@ th.num,td.num{text-align:right;padding-right:0}
     }
 
     if (isSample(context)) render(context.sample);
+    else load();
+    return stop;
+  }
+
+  // ---------- Account summary ----------
+
+  // The approved buyer's account at a glance, on the overview: priced quotes waiting for them, what's due on terms
+  // (and how much is overdue) and the credit left, each linking to the app's page for it. Read from the same routes
+  // as Your quotes and Payment terms; a part with nothing to show is left out, and nothing at all for anyone else.
+  function mountSummary(element, context) {
+    const { box, t, alive, stop } = setup(element, context, 'sum_title');
+    if (!accountOverview(context)) return stop;
+    const props = context.props || {};
+    const locale = localeOf(context);
+
+    function load() {
+      loading(box, t);
+      Promise.all([call(context, '/terms'), call(context, '/quotes')]).then(
+        ([terms, quotes]) => alive() && render(terms, quotes && Array.isArray(quotes.results) ? quotes.results : []),
+        (err) => alive() && failed(box, t, err, load),
+      );
+    }
+
+    function render(v, quotes) {
+      if (!v || v.approved !== true) return box.replaceChildren();
+      const fmt = (m) => money(m.amount, m.currency, locale) || m.formatted;
+      const now = Date.now();
+      // priced quotes the buyer can still accept
+      const toReview = (Array.isArray(quotes) ? quotes : []).filter((q) => q && q.status === 'quoted' && !(q.date_expires && Date.parse(q.date_expires) < now)).length;
+      const invoices = (Array.isArray(v.open_orders) ? v.open_orders : []).filter((o) => o && isMoney(o.total));
+      const hasTerms = typeof v.net_days === 'number' && v.net_days > 0 && (v.eligible === true || v.on_hold === true);
+      // the total due when the invoices share a currency, else their count
+      const currencies = new Set(invoices.map((o) => o.total.currency));
+      const due = invoices.length && currencies.size === 1
+        ? fmt({ amount: Math.round(invoices.reduce((n, o) => n + o.total.amount, 0) * 100) / 100, currency: invoices[0].total.currency, formatted: '' })
+        : String(invoices.length);
+      const overdue = invoices.filter((o) => o.overdue === true).length;
+      const available = isMoney(v.credit_available) ? v.credit_available : null;
+      const limit = isMoney(v.credit_limit) ? v.credit_limit : null;
+
+      const tile = (label, value, extra, link, href) => h('div', { class: 'tile' },
+        h('dt', null, label),
+        h('dd', null, value, extra),
+        link && href ? h('dd', { class: 'small' }, h('a', { href }, link)) : null);
+      const tiles = [
+        toReview > 0 ? tile(t('sum_quotes'), String(toReview), null, t('sum_quotes_link'), hrefOf(context, '/wholesale/quotes')) : null,
+        hasTerms || invoices.length
+          ? tile(t('sum_due'), invoices.length ? due : t('sum_due_none'),
+            overdue ? h('span', { class: 'late' }, t('sum_overdue', { count: overdue })) : null,
+            invoices.length ? t('sum_due_link') : null, hrefOf(context, '/wholesale/invoices'))
+          : null,
+        hasTerms && available ? tile(t('sum_credit'), fmt(available), limit ? h('span', { class: 'of' }, t('sum_credit_of', { limit: fmt(limit) })) : null) : null,
+      ].filter(Boolean);
+      if (!tiles.length) return box.replaceChildren();
+      box.replaceChildren(h('div', { class: 'wd' },
+        h(headingTag(context), null, text(props, 'heading', t('sum_title'))),
+        h('dl', { class: 'facts tiles' }, tiles)));
+    }
+
+    if (isSample(context)) render(context.sample.terms, context.sample.quotes);
     else load();
     return stop;
   }
@@ -2536,6 +2607,7 @@ th.num,td.num{text-align:right;padding-right:0}
       payment_terms: { mount: mountTerms },
       wholesale_info: { mount: mountInfo },
       your_company: { mount: mountCompany },
+      buyer_summary: { mount: mountSummary },
       wholesale_quotes: { mount: mountQuotes },
       quick_order: { mount: mountQuickOrder },
       saved_lists: { mount: mountLists },
