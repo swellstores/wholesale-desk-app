@@ -258,6 +258,9 @@
     "vg_min": "Minimum {min} for each option.",
     "vg_min_case": "Minimum {min}, then in cases of {inc}, for each option.",
     "vg_empty": "Enter a quantity for at least one option.",
+    "vg_each": "{price} each",
+    "vg_break": "{price} from {min}",
+    "vg_breaks_some": "Some options cost less in larger quantities. The total counts it.",
     "po_label": "PO number",
     "po_hint": "Shows on your order and invoice.",
     "po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
@@ -555,6 +558,7 @@ th.num,td.num{text-align:right;padding-right:0}
 .vg td{padding:6px 0 6px 10px;vertical-align:middle}.vg td.num{min-width:4.5em}
 .vg input{width:4.5em;min-height:40px;padding:6px 8px;text-align:right}
 @container (max-width:480px){.vg th[scope=row]{padding-right:8px}.vg td{padding-left:6px}.vg td.num{min-width:3.4em}.vg input{width:3.4em;padding:6px}}
+.vg-price{display:block;margin-top:2px;font-size:.75rem;color:var(--wd-muted);font-variant-numeric:tabular-nums;white-space:nowrap}.vg-prices{font-weight:600;font-variant-numeric:tabular-nums}
 .vg-foot{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
 .vg-total{font-weight:600;font-variant-numeric:tabular-nums}
 /* PO number and quote */
@@ -2318,6 +2322,16 @@ th.num,td.num{text-align:right;padding-right:0}
   // last, a quantity in each cell. Everything entered goes to the cart in one step, each line rounded up to the
   // product's minimum and case size as Swell's cart rounds it. For approved buyers, or every shopper (Show to).
   const MAX_GRID_QTY = 9999;
+  // A grid variant's price for a quantity, as Swell's cart works it out: its own breaks on its own quantity (a variant
+  // with prices of its own), else the product's on the product's quantity across its variants
+  const isBreak = (b) => Boolean(b) && typeof b.min === 'number' && typeof b.price === 'number';
+  const gridUnitPrice = (variant, own, all, productBreaks) => {
+    const mine = Array.isArray(variant.breaks);
+    let price = variant.price;
+    for (const b of (mine ? variant.breaks.filter(isBreak) : productBreaks)) if (b.min <= (mine ? own : all) && b.price < price) price = b.price;
+    return price;
+  };
+
   function roundUp(quantity, min, inc) {
     let q = quantity;
     if (min > 0 && q < min) q = min;
@@ -2357,6 +2371,18 @@ th.num,td.num{text-align:right;padding-right:0}
       for (const o of lead) rows = rows.flatMap((r) => o.values.map((val) => [...r, val]));
       const cols = last ? last.values : [null];
 
+      // prices: the shopper's, in the store's currency, only on a page in that currency (Wave names a page's currency
+      // only when it's another) and when Swell priced every variant
+      const locale = localeOf(context);
+      const variantList = [...byValues.values()];
+      const productBreaks = (Array.isArray(v.breaks) ? v.breaks : []).filter(isBreak);
+      const currency = typeof v.currency === 'string' && !(context.storefront && context.storefront.currency)
+        && variantList.every((x) => typeof x.price === 'number') ? v.currency : null;
+      const fmt = (n) => money(n, currency, locale);
+      const offered = variantList.filter((x) => x.available);
+      const onePrice = currency !== null && offered.length > 0 && offered.every((x) => x.price === offered[0].price && !Array.isArray(x.breaks));
+      const someBreaks = currency !== null && (productBreaks.length > 0 || variantList.some((x) => Array.isArray(x.breaks) && x.breaks.length));
+
       const cells = [];
       const total = h('p', { class: 'vg-total', 'aria-live': 'polite' });
       const note = h('div', { class: 'note', role: 'alert', tabindex: '-1', hidden: true });
@@ -2370,8 +2396,17 @@ th.num,td.num{text-align:right;padding-right:0}
         const n = Number(input.value);
         return Number.isInteger(n) && n > 0 ? Math.min(n, MAX_GRID_QTY) : 0;
       };
-      const sum = () => cells.reduce((s, c) => s + quantityOf(c.input), 0);
-      const showTotal = () => total.replaceChildren(t('vg_total', { count: sum() }));
+      // what the cart will get: each quantity rounded up to the minimum and case size, and its price at that quantity
+      const lineOf = (c) => {
+        const n = quantityOf(c.input);
+        return n > 0 ? roundUp(n, min, inc) : 0;
+      };
+      const showTotal = () => {
+        const lines = cells.map((c) => ({ variant: c.variant, quantity: lineOf(c) })).filter((l) => l.quantity > 0);
+        const count = lines.reduce((s, l) => s + l.quantity, 0);
+        const amount = lines.reduce((s, l) => s + l.quantity * gridUnitPrice(l.variant, l.quantity, count, productBreaks), 0);
+        total.replaceChildren(t('vg_total', { count }), currency !== null && count > 0 ? ` · ${fmt(Math.round(amount * 100) / 100)}` : '');
+      };
 
       const table = h('table', { class: 'vg' },
         h('thead', null, h('tr', null,
@@ -2390,14 +2425,19 @@ th.num,td.num{text-align:right;padding-right:0}
               const input = h('input', { type: 'number', min: 0, max: MAX_GRID_QTY, step: 1, inputmode: 'numeric', placeholder: '0', 'aria-label': t('vg_qty_named', { name: label }) });
               input.addEventListener('input', showTotal);
               cells.push({ input, variant, label });
-              return h('td', { class: 'num' }, input);
+              // each option's price under it, unless they're all the same (said once, above the grid)
+              return h('td', { class: 'num' }, input, currency !== null && !onePrice ? h('span', { class: 'vg-price' }, fmt(variant.price)) : null);
             }));
         })));
 
       const hint = min > 0 && inc > 0 && min !== inc ? t('vg_min_case', { min, inc }) : inc > 0 ? t('vg_case', { inc }) : min > 1 ? t('vg_min', { min }) : null;
       const submit = h('button', { type: 'submit', class: 'btn', disabled: isSample(context) || !cells.length }, t('qo_submit'));
+      const priceLine = onePrice
+        ? h('p', { class: 'vg-prices' }, [t('vg_each', { price: fmt(offered[0].price) }), ...productBreaks.map((b) => t('vg_break', { price: fmt(b.price), min: b.min }))].join(' · '))
+        : someBreaks ? h('p', { class: 'small muted' }, t('vg_breaks_some')) : null;
       const f = h('form', { novalidate: true },
         note,
+        priceLine,
         h('div', { class: 'scroll' }, table),
         hint ? h('p', { class: 'small muted' }, hint) : null,
         h('div', { class: 'vg-foot' }, total, submit));

@@ -1311,7 +1311,7 @@
 				{
 					"id": "variant_grid",
 					"label": "Bulk order grid",
-					"description": "On a product page: a grid of the product's options, like color by size, with a quantity in each. Shoppers add them all to the cart at once, rounded up to the product's minimum and case size. For approved buyers, or every shopper.",
+					"description": "On a product page: a grid of the product's options, like color by size, with a quantity and the shopper's price in each. Shoppers see the total with quantity breaks, then add them all to the cart at once, rounded up to the product's minimum and case size. For approved buyers, or every shopper.",
 					"icon": "grid",
 					"pages": [
 						"product"
@@ -1414,7 +1414,8 @@
 										"c-n",
 										"s-s"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60902",
@@ -1423,7 +1424,8 @@
 										"c-n",
 										"s-m"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60903",
@@ -1432,7 +1434,8 @@
 										"c-n",
 										"s-l"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60904",
@@ -1441,7 +1444,8 @@
 										"c-n",
 										"s-xl"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60905",
@@ -1450,7 +1454,8 @@
 										"c-o",
 										"s-s"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60906",
@@ -1459,7 +1464,8 @@
 										"c-o",
 										"s-m"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60907",
@@ -1468,7 +1474,8 @@
 										"c-o",
 										"s-l"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60908",
@@ -1477,7 +1484,8 @@
 										"c-o",
 										"s-xl"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60909",
@@ -1486,7 +1494,8 @@
 										"c-b",
 										"s-s"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60910",
@@ -1495,7 +1504,8 @@
 										"c-b",
 										"s-m"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60911",
@@ -1504,7 +1514,8 @@
 										"c-b",
 										"s-l"
 									],
-									"available": true
+									"available": true,
+									"price": 18
 								},
 								{
 									"id": "6735c0a1e1b2c3d4e5f60912",
@@ -1513,11 +1524,23 @@
 										"c-b",
 										"s-xl"
 									],
-									"available": false
+									"available": false,
+									"price": 18
 								}
 							],
 							"min": 0,
-							"inc": 0
+							"inc": 0,
+							"currency": "USD",
+							"breaks": [
+								{
+									"min": 24,
+									"price": 15
+								},
+								{
+									"min": 48,
+									"price": 13.5
+								}
+							]
 						},
 						"height": 420
 					}
@@ -1845,6 +1868,9 @@
 				"vg_min": "Minimum {min} for each option.",
 				"vg_min_case": "Minimum {min}, then in cases of {inc}, for each option.",
 				"vg_empty": "Enter a quantity for at least one option.",
+				"vg_each": "{price} each",
+				"vg_break": "{price} from {min}",
+				"vg_breaks_some": "Some options cost less in larger quantities. The total counts it.",
 				"po_label": "PO number",
 				"po_hint": "Shows on your order and invoice.",
 				"po_required_hint": "Required to pay on terms. Shows on your order and invoice.",
@@ -2158,6 +2184,9 @@
 				"vg_min": "Bulk order grid: the product’s minimum quantity",
 				"vg_min_case": "Bulk order grid: the product’s minimum and case size",
 				"vg_empty": "Bulk order grid: Add to cart with no quantity entered",
+				"vg_each": "Bulk order: the price for one when every option costs the same ({price})",
+				"vg_break": "Bulk order: a quantity break beside the price ({price} for each from {min})",
+				"vg_breaks_some": "Bulk order: when options have different prices and some cost less in larger quantities",
 				"po_label": "Label of the PO number box on the cart",
 				"po_hint": "Line under the PO number box",
 				"po_required_hint": "The same line when terms orders need a PO number",

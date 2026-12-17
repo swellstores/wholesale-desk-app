@@ -42,6 +42,18 @@ describe('the storefront blocks', () => {
     expect(css).toMatch(/@media \(prefers-reduced-motion:reduce\)\{\.sk\{animation:none\}\}/);
   });
 
+  it('price a grid line as Swell\'s cart does: a variant\'s own breaks on its own quantity, else the product\'s on the product\'s', () => {
+    const src = /const isBreak = [^\n]*\n  const gridUnitPrice = [\s\S]*?\n  \};/.exec(embed)?.[0] ?? '';
+    const { gridUnitPrice } = new Function(`${src}\nreturn { gridUnitPrice };`)() as { gridUnitPrice: (v: object, own: number, all: number, pb: object[]) => number };
+    const product = [{ min: 24, price: 15 }, { min: 48, price: 13.5 }];
+    expect(gridUnitPrice({ price: 18 }, 12, 12, product)).toBe(18);
+    expect(gridUnitPrice({ price: 18 }, 6, 24, product)).toBe(15); // the product's quantity across variants
+    expect(gridUnitPrice({ price: 18 }, 6, 60, product)).toBe(13.5);
+    const own = { price: 20, breaks: [{ min: 12, price: 17 }] };
+    expect(gridUnitPrice(own, 6, 60, product)).toBe(20); // its own breaks only, on its own quantity
+    expect(gridUnitPrice(own, 12, 12, product)).toBe(17);
+  });
+
   it('keep a refused PO number only in the page, briefly: never in the browser\'s storage', () => {
     expect(embed).not.toMatch(/sessionStorage|localStorage/);
   });

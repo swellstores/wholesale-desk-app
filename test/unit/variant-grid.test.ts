@@ -80,4 +80,35 @@ describe('bulk order grid data', () => {
     const g = await grid(db({ stock_status: 'out_of_stock' }));
     expect(g.available).toBe(true);
   });
+
+  it('the shopper\'s prices as Swell\'s cart works them out, with quantity breaks, in the store\'s currency', async () => {
+    // GET /products/<id> with $pricing: Swell's answer, priced for the shopper's group (the fake returns it as is)
+    const priced = {
+      price: 12, prices: [{ price: 12, account_group: 'trade' }, { price: 10, quantity_min: 24, account_group: 'trade' }, { price: 9, quantity_min: 48 }],
+      variants: { results: [{ id: 'v00000000000000000000001', price: 12 }, { id: 'v00000000000000000000002', price: 14, prices: [{ price: 14 }, { price: 11, quantity_min: 12 }] }] },
+    };
+    const data = db(priced, [variant(1, ['navy', 's']), variant(2, ['navy', 'm'], { prices: [{ price: 14 }, { price: 11, quantity_min: 12 }] })]);
+    const s = fakeSwell({ settings: settingsWith(), db: data, store: { currency: 'eur', locale: 'de-DE' } });
+    const g = await productGrid(s.swell as never, { appId: 'wholesale_desk', accountId: ids.account } as never, TEE) as Rec;
+    expect(g).toMatchObject({ currency: 'EUR', breaks: [{ min: 24, price: 10 }, { min: 48, price: 9 }] });
+    // a variant with prices of its own has its own breaks; the others take the product's
+    expect(g.variants.map((v: Rec) => [v.price, v.breaks])).toEqual([[12, undefined], [14, [{ min: 12, price: 11 }]]]);
+    // asked for the buyer's group, for one, with the variants
+    const call = s.calls.find((c: Rec) => c.url === `/products/${TEE}` && c.data.$pricing);
+    expect(call?.data).toMatchObject({ $pricing: { quantity: 1, account_group: 'trade' }, expand: 'variants:300' });
+    // a guest: no group
+    const s2 = fakeSwell({ settings: settingsWith(), db: data });
+    await productGrid(s2.swell as never, { appId: 'wholesale_desk', accountId: null } as never, TEE);
+    expect(s2.calls.find((c: Rec) => c.data?.$pricing)?.data.$pricing).toEqual({ quantity: 1 });
+  });
+
+  it('no prices when Swell can\'t price every variant: the grid still works', async () => {
+    const g = await grid(db({ variants: { results: [{ id: 'v00000000000000000000001', price: 12 }] } }));
+    expect(g.available).toBe(true);
+    expect(g.currency).toBeUndefined();
+    const failing = fakeSwell({ settings: settingsWith(), db: db(), fail: (_m, url, data) => (url === `/products/${TEE}` && data?.$pricing ? new Error('down') : null) });
+    const g2 = await productGrid(failing.swell as never, { appId: 'wholesale_desk', accountId: ids.account } as never, TEE) as Rec;
+    expect(g2).toMatchObject({ available: true });
+    expect(g2.currency).toBeUndefined();
+  });
 });
