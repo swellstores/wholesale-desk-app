@@ -964,11 +964,12 @@
 				{
 					"id": "wholesale_info",
 					"label": "Wholesale info",
-					"description": "Your wholesale terms for businesses deciding to apply: minimum orders, payment terms, lead time, quotes and who to contact, with a link to apply. Approved buyers and applicants under review see where they stand instead.",
+					"description": "Your wholesale terms for businesses deciding to apply: minimum orders, payment terms, lead time, quotes and who to contact, with a link to apply. On account pages it shows on sign-in and sign-up only. Approved buyers and applicants under review see where they stand instead.",
 					"icon": "package",
 					"pages": [
 						"home",
-						"content"
+						"content",
+						"account"
 					],
 					"props": [
 						{

@@ -24,6 +24,15 @@ describe('the storefront blocks', () => {
     expect(embed).not.toMatch(/typeof props\.text === 'string'/);
   });
 
+  it('wholesale info on account pages shows on sign-in and sign-up only', () => {
+    const src = /const inAccount = [^\n]*\n[\s\S]*?const signInView = [^\n]*/.exec(embed)?.[0] ?? '';
+    const { signInView } = new Function(`${src}\nreturn { signInView };`)() as { signInView: (c: object) => boolean };
+    const account = (view?: string) => ({ page: { type: 'account', ...(view ? { view } : {}) } });
+    expect([account('login'), account('signup'), account(), { page: { type: 'content' } }, {}].map(signInView)).toEqual([true, true, true, true, true]);
+    expect([account('overview'), account('order'), account('recover')].map(signInView)).toEqual([false, false, false]);
+    expect(embed).toMatch(/function mountInfo\([^)]*\) \{\n[^\n]*\n\s*if \(!signInView\(context\)\) return stop;/);
+  });
+
   it('keep a refused PO number only in the page, briefly: never in the browser\'s storage', () => {
     expect(embed).not.toMatch(/sessionStorage|localStorage/);
   });

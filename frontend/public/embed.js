@@ -701,6 +701,8 @@ th.num,td.num{text-align:right;padding-right:0}
   const inAccount = (context) => Boolean(context.page && context.page.type === 'account');
   // Buyer blocks on account pages: the overview only, once the storefront says which view this is
   const accountOverview = (context) => !inAccount(context) || !context.page.view || context.page.view === 'overview';
+  // Wholesale info on account pages: the sign-in and sign-up views only (for a shopper deciding whether to apply)
+  const signInView = (context) => !inAccount(context) || !context.page.view || context.page.view === 'login' || context.page.view === 'signup';
   // The storefront's own cart for this block, when it offers one (not in editor frames)
   const cartOf = (context) => (context.cart && typeof context.cart === 'object' ? context.cart : null);
   // In the storefront editor, the block's sample: render it, send nothing, read no shopper data
@@ -1068,6 +1070,7 @@ th.num,td.num{text-align:right;padding-right:0}
   // The same for every shopper but that last part; in the editor its sample is the options data (a guest's view).
   function mountInfo(element, context) {
     const { box, t, alive, stop } = setup(element, context, 'info_title');
+    if (!signInView(context)) return stop;
     const props = context.props || {};
     const locale = localeOf(context);
     const apply = () => hrefOf(context, pageOf(props, 'apply_page', '/wholesale/apply'));
