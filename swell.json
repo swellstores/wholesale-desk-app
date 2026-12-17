@@ -1428,7 +1428,7 @@
 				{
 					"id": "po_and_quote",
 					"label": "PO number and quote",
-					"description": "On the cart, for approved buyers: a PO number for their order, and a button to request a quote for the cart instead of checking out. Hidden for everyone else.",
+					"description": "On the cart, for approved buyers: their payment terms, what's left to reach their minimum order, a PO number for their order, and a button to request a quote for the cart instead of checking out. Hidden for everyone else.",
 					"icon": "cart",
 					"pages": [
 						"cart"
@@ -1455,9 +1455,26 @@
 							"approved": true,
 							"quotes": true,
 							"po_required": false,
-							"po_number": "PO-7781"
+							"po_number": "PO-7781",
+							"terms": {
+								"net_days": 30,
+								"from_shipment": false
+							},
+							"minimum": {
+								"amount": {
+									"amount": 150,
+									"currency": "USD",
+									"formatted": "$150.00"
+								},
+								"first": false,
+								"short": {
+									"amount": 42.5,
+									"currency": "USD",
+									"formatted": "$42.50"
+								}
+							}
 						},
-						"height": 200
+						"height": 260
 					}
 				}
 			]
@@ -1745,6 +1762,10 @@
 				"rq_send": "Send quote request",
 				"rq_sending": "Sending…",
 				"rq_cancel": "Cancel",
+				"cart_terms": "You can pay on Net {days} terms at checkout.",
+				"cart_terms_shipment": "You can pay on Net {days} terms at checkout, counted from when your order ships.",
+				"cart_minimum": "Orders for your account start at {amount} before shipping and tax. Add {short} more to check out.",
+				"cart_minimum_first": "Your first order starts at {amount} before shipping and tax. Add {short} more to check out.",
 				"info_title": "Wholesale",
 				"info_text": "Buying for your business? Open a wholesale account for trade prices.",
 				"info_terms": "Payment terms",
@@ -2045,6 +2066,10 @@
 				"rq_send": "Button that sends the quote request",
 				"rq_sending": "The same button while it sends",
 				"rq_cancel": "Button that closes the quote request",
+				"cart_terms": "Line on the cart when an approved buyer can pay on terms ({days}: net days)",
+				"cart_terms_shipment": "As cart_terms, when net days count from when the order ships",
+				"cart_minimum": "Line on the cart under the account's minimum order ({amount}: the minimum; {short}: what's still to add)",
+				"cart_minimum_first": "Line on the cart under the first order minimum ({amount} and {short} as in cart_minimum)",
 				"info_title": "Wholesale info heading (a block’s Heading setting replaces it)",
 				"info_text": "Wholesale info: the line under the heading (a block’s Text setting replaces it)",
 				"info_terms": "Wholesale info: label of the payment terms",

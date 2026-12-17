@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { quoteTotals, quotedDates, becomesQuoted, isExpired } from '../../functions/lib/quotes';
 import quoteTotalsHook, { config as totalsConfig } from '../../functions/quote-totals';
 import { post as requestQuote } from '../../functions/storefront-request-quote';
-import { cartState } from '../../functions/lib/cart-state';
+import { cartState, type CartState } from '../../functions/lib/cart-state';
 import { post as acceptQuote } from '../../functions/storefront-accept-quote';
 import { post as declineQuote } from '../../functions/storefront-decline-quote';
 import orderCreated, { config as orderCreatedConfig } from '../../functions/order-created';
@@ -282,11 +282,13 @@ describe('order-created', () => {
 });
 
 describe('the cart block\'s state', () => {
+  // an approved buyer's state, typed as one
+  const approved = async (...a: Parameters<typeof cartState>) => (await cartState(...a)) as Extract<CartState, { approved: true }>;
   const db = (carts: Rec[], company: Rec = {}) => ({ ...catalog(), ...buyerDb({ company }), carts });
 
   it('an approved buyer: quotes on, the PO the checkout asks for on terms, and the cart\'s PO number', async () => {
     const fake = fakeSwell({ settings: settingsWith({ terms: { po_required: true } }), db: db([cart({ metadata: { po_number: 'PO-CART-9' } })]) });
-    expect(await cartState(fake.swell, ids.account, ids.cart)).toEqual({ signed_in: true, approved: true, quotes: true, po_required: true, po_number: 'PO-CART-9' });
+    expect(await cartState(fake.swell, ids.account, ids.cart)).toEqual({ signed_in: true, approved: true, quotes: true, po_required: true, po_number: 'PO-CART-9', terms: { net_days: 30, from_shipment: false }, minimum: null });
     expect(fake.writes()).toEqual([]);
   });
 
@@ -305,6 +307,36 @@ describe('the cart block\'s state', () => {
   it('a PO is asked for only with payment terms; quotes follow the setting', async () => {
     const fake = fakeSwell({ settings: settingsWith({ terms: { po_required: true }, quotes: { quotes_enabled: false } }), db: db([], { net_days: 0 }) });
     expect(await cartState(fake.swell, ids.account, null)).toMatchObject({ quotes: false, po_required: false });
+  });
+
+  it('the minimum order: what\'s left to add, after discounts, until the cart reaches it; nothing left once it does', async () => {
+    const settings = settingsWith({ terms: { minimums: [{ group: 'trade', amount: 150 }] } });
+    const under = fakeSwell({ settings, db: db([cart({ sub_total: 117.5, discount_total: 10 })]) });
+    expect((await approved(under.swell, ids.account, ids.cart)).minimum).toEqual({
+      amount: { amount: 150, currency: 'USD', formatted: '$150.00' }, first: false, short: { amount: 42.5, currency: 'USD', formatted: '$42.50' },
+    });
+    const over = fakeSwell({ settings, db: db([cart({ sub_total: 150 })]) });
+    expect((await approved(over.swell, ids.account, ids.cart)).minimum).toMatchObject({ first: false, short: null });
+    // another group's minimum doesn't apply
+    const other = fakeSwell({ settings: settingsWith({ terms: { minimums: [{ group: 'retail', amount: 150 }] } }), db: db([cart({ sub_total: 10 })]) });
+    expect((await approved(other.swell, ids.account, ids.cart)).minimum).toBeNull();
+  });
+
+  it('the first order minimum while the company has no orders, in the store\'s currency', async () => {
+    const settings = settingsWith({ terms: { minimums: [{ group: 'trade', amount: 150, first_amount: 400 }] } });
+    const fake = fakeSwell({ settings, db: db([cart({ sub_total: 100 })]), store: { currency: 'EUR', locale: 'de-DE' } });
+    const state = await approved(fake.swell, ids.account, ids.cart);
+    expect(state).toMatchObject({ minimum: { first: true, amount: { amount: 400, currency: 'EUR' }, short: { amount: 300, currency: 'EUR' } } });
+    expect(state.minimum?.short?.formatted).toMatch(/^300,00\s€$/);
+  });
+
+  it('terms: Net days and whether they count from shipment, only for a company that can pay on terms', async () => {
+    const shipment = fakeSwell({ settings: settingsWith({ terms: { due_from: 'shipment' } }), db: db([cart()], { net_days: 45 }) });
+    expect((await approved(shipment.swell, ids.account, ids.cart)).terms).toEqual({ net_days: 45, from_shipment: true });
+    const paused = fakeSwell({ settings: settingsWith(), db: db([cart()], { terms_hold: true }) });
+    expect((await approved(paused.swell, ids.account, ids.cart)).terms).toBeNull();
+    const off = fakeSwell({ settings: settingsWith({ terms: { terms_method: null } }), db: db([cart()]) });
+    expect((await approved(off.swell, ids.account, ids.cart)).terms).toBeNull();
   });
 
   it('a guest and a customer who isn\'t an approved buyer get nothing else', async () => {

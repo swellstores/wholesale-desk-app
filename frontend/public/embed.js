@@ -6,7 +6,8 @@
 // - wholesale_quotes: the signed-in customer's quotes, with Accept and Decline.
 // - quick_order: rows of SKU and quantity and a pasted list, checked against the catalog as the buyer types, then added
 //   to the cart.
-// - po_and_quote: on the cart, the PO number for the order and a quote request for the cart.
+// - po_and_quote: on the cart, the buyer's payment terms, what's left to reach their minimum order, the PO number for the
+//   order and a quote request for the cart.
 // - wholesale_info: the store's wholesale terms (minimums, payment terms, lead time, quotes, contact) and Apply.
 // - your_company: the buyer's company: its buyers, invitations and ship-to locations, kept by its admins.
 // Everything renders into the block's own shadow root in the theme's colors and fonts (--swell-* properties), and talks
@@ -269,6 +270,10 @@
     "rq_send": "Send quote request",
     "rq_sending": "Sending…",
     "rq_cancel": "Cancel",
+    "cart_terms": "You can pay on Net {days} terms at checkout.",
+    "cart_terms_shipment": "You can pay on Net {days} terms at checkout, counted from when your order ships.",
+    "cart_minimum": "Orders for your account start at {amount} before shipping and tax. Add {short} more to check out.",
+    "cart_minimum_first": "Your first order starts at {amount} before shipping and tax. Add {short} more to check out.",
     "info_title": "Wholesale",
     "info_text": "Buying for your business? Open a wholesale account for trade prices.",
     "info_terms": "Payment terms",
@@ -2494,7 +2499,17 @@ th.num,td.num{text-align:right;padding-right:0}
         quote = [h('div', { class: 'rq' }, h('p', null, text(props, 'quote_text', t('rq_text'))), open), qForm];
       }
 
-      box.replaceChildren(h('div', { class: 'tools' }, poForm, quote));
+      // the terms they can pay on, and while the cart is under the account's minimum order, what's left to add (the
+      // checkout refuses the order until then)
+      const amountOf = (m) => (m && typeof m === 'object' && typeof m.formatted === 'string' ? m.formatted : null);
+      const min = state.minimum && typeof state.minimum === 'object' ? state.minimum : null;
+      const minLine = min && amountOf(min.amount) && amountOf(min.short)
+        ? h('div', { class: 'note info' }, h('p', null, t(min.first ? 'cart_minimum_first' : 'cart_minimum', { amount: amountOf(min.amount), short: amountOf(min.short) })))
+        : null;
+      const terms = state.terms && typeof state.terms === 'object' && Number.isInteger(state.terms.net_days) ? state.terms : null;
+      const termsLine = terms ? h('p', { class: 'small muted' }, t(terms.from_shipment ? 'cart_terms_shipment' : 'cart_terms', { days: terms.net_days })) : null;
+
+      box.replaceChildren(h('div', { class: 'tools' }, minLine, termsLine, poForm, quote));
       if (isSample(context)) return;
       show = (refused) => {
         po.value = refused.value;
