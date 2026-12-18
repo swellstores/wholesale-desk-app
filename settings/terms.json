@@ -8,7 +8,7 @@
       "label": "Terms payment method ID",
       "type": "text",
       "placeholder": "net_terms",
-      "hint": "Create a manual payment method under Settings → Payments → Manual methods (for example \"Net terms\", whose ID is net_terms) and enter its ID here. Empty: no payment terms."
+      "hint": "A manual payment method from Settings → Payments → Manual methods. Empty: no payment terms."
     },
     {
       "id": "default_net_days",
@@ -33,7 +33,7 @@
           "label": "The first shipment"
         }
       ],
-      "hint": "From the first shipment: an order's due date is set when you make its first shipment, and until then it isn't due. An order with nothing to ship counts from the order date."
+      "hint": "With the first shipment, an order isn't due until you ship it. An order with nothing to ship counts from the order date."
     },
     {
       "type": "field_row",
@@ -68,14 +68,14 @@
       "label": "Email monthly statements",
       "type": "toggle",
       "default": false,
-      "hint": "In the first days of each month, each company with open invoices on terms gets an email with what it owes and a link to its statement: open invoices by age and payments received."
+      "hint": "Early each month, each company with open invoices on terms gets what it owes and a link to its statement."
     },
     {
       "id": "credit_notices",
       "label": "Send credit decision notices (US)",
       "type": "toggle",
       "default": false,
-      "hint": "For US stores, as Regulation B asks of businesses that give credit: when you remove a company's payment terms, lower its credit limit or decline its application, you give your reasons and the business gets them by email with the Equal Credit Opportunity Act notice. Each decision is kept in the app."
+      "hint": "As Regulation B asks of businesses that give credit: when you remove a company's payment terms, lower its credit limit or decline its application, you give your reasons and the business gets them by email with the Equal Credit Opportunity Act notice. Each decision is kept in the app."
     },
     {
       "id": "credit_notice_agency",
@@ -106,7 +106,7 @@
           "type": "text",
           "default": "INV-",
           "admin_span": 2,
-          "hint": "An invoice's number is this prefix and the order number."
+          "hint": "Followed by the order number"
         },
         {
           "id": "remit_to",

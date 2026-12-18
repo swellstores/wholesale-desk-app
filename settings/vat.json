@@ -1,6 +1,6 @@
 {
   "label": "EU VAT",
-  "description": "For stores in the EU: check business customers' VAT numbers in VIES, the EU's VAT register, and sell to businesses in other EU countries without VAT. Leave empty if your store isn't VAT registered in the EU.",
+  "description": "Leave empty if your store isn't VAT registered in the EU.",
   "position": 4,
   "fields": [
     {
@@ -14,7 +14,7 @@
       "label": "Don't charge VAT to verified businesses in other EU countries",
       "type": "toggle",
       "default": false,
-      "hint": "Orders shipped to another EU country, for a business whose VAT number from another EU country is valid in VIES, have no VAT, and their invoices say it's an intra-Community supply. Check with your accountant first."
+      "hint": "Verified means the VAT number is valid in VIES, the EU's VAT register. Invoices say it's an intra-Community supply. Check with your accountant first."
     }
   ]
 }

@@ -14,7 +14,7 @@
       "type": "lookup",
       "collection": "companies",
       "key": "company_id",
-      "hint": "The company this customer orders for: its terms, credit and prices."
+      "hint": "Sets this customer's terms, credit and prices."
     },
     {
       "id": "open_wholesale",

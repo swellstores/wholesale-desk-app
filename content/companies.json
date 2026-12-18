@@ -51,13 +51,12 @@
       "id": "terms_hold",
       "label": "Pause payment terms",
       "type": "toggle",
-      "hint": "While on, checkout refuses the terms payment method for this company."
+      "hint": "Checkout refuses the terms payment method for this company."
     },
     {
       "id": "reminders_paused",
       "label": "Pause payment reminders",
-      "type": "toggle",
-      "hint": "For example, while an invoice is disputed."
+      "type": "toggle"
     },
     {
       "id": "tax_exempt",

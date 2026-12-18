@@ -1,6 +1,6 @@
 {
   "label": "Approval and ordering",
-  "description": "How business customers get approved, and who can order. What shoppers can see (the whole store, or prices) is your storefront's Store access setting in the editor (Storefront settings › Store access), where you add this app's application page, /wholesale/apply, under Pages with their own access as Everyone, then set the Store access section's Apply link to it; this app decides who can check out.",
+  "description": "What shoppers can see (the whole store, or prices) is set in the storefront editor under Storefront settings › Store access. There, add this app's application page, /wholesale/apply, under Pages with their own access as Everyone, and set the Apply link to it.",
   "position": 1,
   "fields": [
     {
@@ -8,7 +8,7 @@
       "label": "Customer group given on approval",
       "type": "text",
       "default": "trade",
-      "hint": "The customer group ID an approved business joins (Settings \u2192 Customers \u2192 Groups). Its price rules become the business's prices."
+      "hint": "A group ID from Settings \u2192 Customers \u2192 Groups. Its price rules become the business's prices."
     },
     {
       "id": "auto_approve",
@@ -29,13 +29,13 @@
           "label": "Applications from these email domains"
         }
       ],
-      "hint": "Approval gives trade prices only. Payment terms are always a separate step you take for each business."
+      "hint": "Approval gives trade prices only. You give payment terms to each business separately."
     },
     {
       "id": "auto_approve_domains",
       "label": "Email domains",
       "type": "text",
-      "hint": "Comma-separated (for example: harborcafe.com, example.org). Free email domains like gmail.com are never approved automatically.",
+      "hint": "Comma-separated, e.g. harborcafe.com, example.org. Free email domains like gmail.com are never approved automatically.",
       "conditions": {
         "auto_approve": "domains"
       }
@@ -52,19 +52,19 @@
       "label": "Only approved customers can order",
       "type": "toggle",
       "default": false,
-      "hint": "Checkout refuses guests and customers who aren't approved. To also hide the store or its prices, set Store access in the storefront editor."
+      "hint": "Checkout refuses guests and customers who aren't approved."
     },
     {
       "id": "lead_time",
       "label": "Lead time",
       "type": "text",
-      "hint": "When wholesale orders ship, e.g. \u201cShips within 3 business days\u201d. Shown in the Wholesale info block."
+      "hint": "E.g. \u201cShips within 3 business days\u201d. Shown in the Wholesale info block."
     },
     {
       "id": "contact_email",
       "label": "Wholesale contact email",
       "type": "text",
-      "hint": "Where businesses send questions. Shown in the Wholesale info block."
+      "hint": "Shown in the Wholesale info block."
     },
     {
       "id": "delete_declined_months",
