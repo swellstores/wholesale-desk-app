@@ -3,8 +3,8 @@
 //   node scripts/component-shots.mjs [--out /path/to/folder]
 //
 // Bundles the three components with Swell UI and Preact (esbuild), mounts each in a box the size of its place in the
-// dashboard (a tab, or the order sidebar) and answers its calls from the fixtures below. Headless Chrome through
-// playwright-core. Light and dark, every state.
+// dashboard (a tab, or the order sidebar), in the dashboard's standard look (scripts/dashboard-look/), and answers its
+// calls from the fixtures below. Headless Chrome through playwright-core. Light and dark, every state.
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
@@ -19,12 +19,13 @@ const { build } = createRequire(join(ROOT, 'x.js'))('esbuild');
 const entry = `
 import { configure } from '@swell/swell-ui';
 import { h, render } from 'preact';
+import look from './scripts/dashboard-look/dashboard.js';
 import CustomerWholesale from './components/CustomerWholesale.tsx';
 import OrderWholesale from './components/OrderWholesale.tsx';
 import ProductTradePrices from './components/ProductTradePrices.tsx';
 const all = { CustomerWholesale, OrderWholesale, ProductTradePrices };
 window.mount = (name, id, api, theme) => {
-  configure({ theme });
+  configure({ ...look, theme });
   document.documentElement.dataset.theme = theme;
   const fetchFn = async (url, init) => {
     const key = String(url).replace('/app-api/admin', '');

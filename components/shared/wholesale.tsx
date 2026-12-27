@@ -28,37 +28,37 @@ export const late = (days: number) => (days === 1 ? '1 day late' : `${days} days
 
 // The components' own markup, in the dashboard's colors: Swell UI defines these tokens in the frame for light and dark
 const CSS = `
-.wd{display:grid;gap:16px;font-family:var(--swell-font-family,system-ui,sans-serif);font-size:var(--swell-font-size,14px);line-height:1.5;color:var(--swell-color-foreground,inherit)}
+.wd{display:grid;gap:16px;font-family:var(--swell-font-family);font-size:var(--swell-font-size);line-height:1.5;color:var(--swell-color-foreground)}
 .wd p{margin:0}
 .wd-head{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center}
 .wd-name{font-size:16px;font-weight:600}
-.wd-muted{color:var(--swell-color-muted,#667085)}
+.wd-muted{color:var(--swell-color-muted)}
 .wd-small{font-size:12px}
-.wd-warn{color:var(--swell-color-danger,#c8281e)}
+.wd-warn{color:var(--swell-color-danger)}
 .wd-num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .wd-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.wd-stat{display:grid;gap:2px;align-content:start;padding:12px 14px;border:1px solid var(--swell-color-border,#e4e6eb);border-radius:var(--swell-border-radius,10px);min-width:0}
-.wd-stat b{font-size:17px;font-weight:650;line-height:1.3;font-variant-numeric:tabular-nums}
-.wd-meter{height:6px;margin-top:6px;border-radius:3px;background:var(--swell-color-secondary-background,#f1f2f4);overflow:hidden}
-.wd-meter>span{display:block;height:100%;border-radius:3px;background:var(--swell-color-accent,#3b63f6)}
-.wd-meter.high>span{background:var(--swell-color-danger,#c8281e)}
+.wd-stat{display:grid;gap:2px;align-content:start;padding:12px 14px;border:1px solid var(--swell-color-border);border-radius:var(--swell-overlay-border-radius);min-width:0}
+.wd-stat b{font-size:16px;font-weight:600;line-height:1.3;font-variant-numeric:tabular-nums}
+.wd-meter{height:6px;margin-top:6px;border-radius:3px;background:var(--swell-color-secondary-background);overflow:hidden}
+.wd-meter>span{display:block;height:100%;border-radius:3px;background:var(--swell-color-accent)}
+.wd-meter.high>span{background:var(--swell-color-danger)}
 .wd-h{margin:0 0 6px;font-size:13px;font-weight:600}
-.wd-list{list-style:none;margin:0;padding:0;border:1px solid var(--swell-color-border,#e4e6eb);border-radius:var(--swell-border-radius,10px)}
-.wd-list li{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between;padding:9px 14px;border-top:1px solid var(--swell-color-border,#e4e6eb)}
+.wd-list{list-style:none;margin:0;padding:0;border:1px solid var(--swell-color-border);border-radius:var(--swell-overlay-border-radius)}
+.wd-list li{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:baseline;justify-content:space-between;padding:9px 14px;border-top:1px solid var(--swell-color-border)}
 .wd-list li:first-child{border-top:0}
 .wd-dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 0;margin:0}
-.wd-dl dt{padding-right:16px;color:var(--swell-color-muted,#667085)}
+.wd-dl dt{padding-right:16px;color:var(--swell-color-muted)}
 .wd-dl dd{margin:0;text-align:right;overflow-wrap:anywhere}
-.wd-dl .wd-total{padding-top:10px;border-top:1px solid var(--swell-color-border,#e4e6eb);font-weight:650}
+.wd-dl .wd-total{padding-top:10px;border-top:1px solid var(--swell-color-border);font-weight:600}
 .wd-dl dt.wd-total{color:inherit}
-.wd-dl dd.wd-total{font-size:17px}
+.wd-dl dd.wd-total{font-size:16px}
 .wd-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.wd-form{display:grid;gap:10px;padding:14px;border:1px solid var(--swell-color-border,#e4e6eb);border-radius:var(--swell-border-radius,10px)}
+.wd-form{display:grid;gap:10px;padding:14px;border:1px solid var(--swell-color-border);border-radius:var(--swell-overlay-border-radius)}
 .wd-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 16px;padding-left:28px}
-.wd-scroll{overflow-x:auto;border:1px solid var(--swell-color-border,#e4e6eb);border-radius:var(--swell-border-radius,10px)}
+.wd-scroll{overflow-x:auto;border:1px solid var(--swell-color-border);border-radius:var(--swell-overlay-border-radius)}
 .wd-table{width:100%;border-collapse:collapse}
-.wd-table th,.wd-table td{padding:9px 14px;text-align:left;border-bottom:1px solid var(--swell-color-border,#e4e6eb)}
-.wd-table th{font-size:12px;font-weight:600;color:var(--swell-color-muted,#667085);white-space:nowrap}
+.wd-table th,.wd-table td{padding:9px 14px;text-align:left;border-bottom:1px solid var(--swell-color-border)}
+.wd-table th{font-size:12px;font-weight:500;color:var(--swell-color-muted);white-space:nowrap}
 .wd-table tbody tr:last-child td{border-bottom:0}
 .wd-table .wd-num{text-align:right}
 `;
