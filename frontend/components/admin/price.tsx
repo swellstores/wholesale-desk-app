@@ -306,7 +306,7 @@ function DeleteDialog({ id, name, onClose }: { id: string; name: string; onClose
     <Dialog
       title={`Delete ${name || "this price list"}?`}
       onClose={onClose}
-      busy={work.busy}
+      busy={work.saving}
       problem={work.problem}
       foot={
         <SwellButton
@@ -315,7 +315,7 @@ function DeleteDialog({ id, name, onClose }: { id: string; name: string; onClose
           onClick={() =>
             work.run(async () => {
               await api(`/prices/${id}/delete`, {});
-              await leaveTo("/prices");
+              await work.leave("/prices");
             })
           }
         >

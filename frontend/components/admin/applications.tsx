@@ -214,7 +214,7 @@ export default function ApplicationsPage() {
           >
             Approve
           </SwellButton>
-          <SwellButton variant="secondary" onClick={() => setDeclining(selected)}>
+          <SwellButton variant="secondary" disabled={approving} onClick={() => setDeclining(selected)}>
             Decline
           </SwellButton>
           <SwellButton
@@ -310,7 +310,7 @@ function ApplicationPanel({ id, onClose, onApprove, onDecline }: { id: string; o
       foot={
         a?.status === "new" ? (
           <>
-            <SwellButton variant="secondary" onClick={onDecline}>
+            <SwellButton variant="secondary" disabled={work.busy} onClick={onDecline}>
               Decline
             </SwellButton>
             <SwellButton loading={work.busy} onClick={() => work.run(() => onApprove(group))}>

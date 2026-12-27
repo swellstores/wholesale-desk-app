@@ -309,6 +309,8 @@ dialog {
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   row-gap: 14px;
   overflow: hidden;
+  /* an amount stays whole, in a card too */
+  overflow-wrap: normal;
 }
 /* the line before each number: the first of a row is cut off at the edge */
 .strip > div {
@@ -371,6 +373,8 @@ dialog {
 }
 .rows > li {
   display: flex;
+  /* a long address goes on a line of its own before it breaks */
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
@@ -385,11 +389,9 @@ dialog {
 .rows > li + li {
   border-top: 1px solid var(--swell-dashboard-border);
 }
-.rows > li > :last-child {
-  text-align: right;
-}
 /* What needs doing: its count as a link, more about it under it, and the button to start */
 .todo > li {
+  flex-wrap: nowrap;
   padding-block: 12px;
 }
 .todo a {
@@ -985,12 +987,6 @@ dialog table.data :is(th, td):last-child {
   .views,
   .search {
     flex: 1 1 100%;
-  }
-  .rows > li:not(.todo > li) {
-    flex-wrap: wrap;
-  }
-  .rows > li:not(.todo > li) > :last-child {
-    text-align: left;
   }
   .toasts {
     inset: auto 16px 16px;

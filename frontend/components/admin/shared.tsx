@@ -329,21 +329,26 @@ export function useNotice() {
   return { el, run, say };
 }
 
-// What a dialog's button does: whether it's still going, and what went wrong, which the dialog shows
+// What a dialog's button does: whether it's still going, and what went wrong, which the dialog shows. While it goes to
+// another page with `leave` it's `busy` but no longer `saving`: a load can be stopped, and nothing says so
 export function useWork() {
-  const [busy, setBusy] = useState(false);
+  const [state, setState] = useState<"" | "saving" | "leaving">("");
   const [problem, setProblem] = useState("");
   const run = async (work: () => Promise<unknown>) => {
-    setBusy(true);
+    setState("saving");
     setProblem("");
     try {
       await work();
     } catch (e) {
       setProblem((e as Error).message);
     }
-    setBusy(false);
+    setState("");
   };
-  return { busy, problem, run, clear: () => setProblem("") };
+  const leave = (href: string) => {
+    setState("leaving");
+    return leaveTo(href);
+  };
+  return { busy: state !== "", saving: state === "saving", problem, run, leave, clear: () => setProblem("") };
 }
 
 // Goes to another page. The button that did it stays busy until that page is there, or this one is back

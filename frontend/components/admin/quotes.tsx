@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SwellButton, SwellLookup, SwellLookupList, SwellLookupOption } from "@swell/swell-ui/react";
 import { Shell } from "./frame";
-import { api, Badge, Dash, Dialog, Empty, formatDate, leaveTo, List, money, TextArea, TextField, useApi, useQueryState, useWork, valueOf, Views } from "./shared";
+import { api, Badge, Dash, Dialog, Empty, formatDate, List, money, TextArea, TextField, useApi, useQueryState, useWork, valueOf, Views } from "./shared";
 
 interface Quote {
   id: string; number: string; status: string; customer: string; company_id?: string; item_count: number;
@@ -118,7 +118,7 @@ function NewQuote({ draft, onChange, onClose }: { draft: Draft; onChange: (chang
     <Dialog
       title="New quote for a customer"
       onClose={onClose}
-      busy={work.busy}
+      busy={work.saving}
       problem={work.problem || companies.error}
       foot={
         <SwellButton
@@ -131,7 +131,7 @@ function NewQuote({ draft, onChange, onClose }: { draft: Draft; onChange: (chang
                 return { sku, quantity: Number(qty) || 1 };
               });
               const r = await api<{ id: string }>("/quotes", { company_id: companyId, lines: parsed, po_number: po });
-              await leaveTo(`/quotes/${r.id}`);
+              await work.leave(`/quotes/${r.id}`);
             })
           }
         >
