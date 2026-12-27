@@ -8,6 +8,9 @@ function show({ scheme, ui = {} }) {
   root.dataset.theme = scheme;
   // what this theme leaves out goes back to the standard look (/.swell/ui/v1/dashboard.css)
   for (const name of drawn) root.style.removeProperty(name);
+  // on a canvas that isn't the standard one, what has no card of its own gets one (app/globals.css)
+  const standard = getComputedStyle(root).getPropertyValue("--swell-dashboard-canvas");
+  root.toggleAttribute("data-own-canvas", (ui.tokens?.canvas ?? standard) !== standard);
   drawn = Object.keys(ui.tokens ?? {}).map((name) => `--swell-dashboard-${name}`);
   for (const [name, value] of Object.entries(ui.tokens ?? {})) root.style.setProperty(`--swell-dashboard-${name}`, value);
 

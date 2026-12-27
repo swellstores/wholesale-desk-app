@@ -346,19 +346,21 @@ export function useWork() {
   return { busy, problem, run, clear: () => setProblem("") };
 }
 
-// Goes to another page. It never answers, so the button that did it stays busy until that page is there
+// Goes to another page. The button that did it stays busy until that page is there, or this one is back
 export function leaveTo(href: string) {
   window.location.href = href;
-  return new Promise<never>(() => {});
+  return new Promise((back) => addEventListener("pageshow", back, { once: true }));
 }
 
 // Where the focus goes when what had it goes away, such as a row that leaves its list
 export const focusTitle = () => document.querySelector("h1")?.focus();
 
 // A native dialog in the dashboard's look (Swell UI has none yet), or with `side` a panel for one record of a list.
-// `foot` has its buttons, `problem` what went wrong with the last one. The focus goes back to what opened it.
-export function Dialog({ title, side, foot, problem, onClose, children }: { title: string; side?: boolean; foot: ReactNode; problem?: string; onClose: () => void; children: ReactNode }) {
+// `foot` has its buttons after the one that leaves it, `problem` what went wrong with the last one pressed. It stays while
+// that one is `busy`, to say how it went. The focus goes back to what opened it.
+export function Dialog({ title, side, foot, busy, problem, onClose, children }: { title: string; side?: boolean; foot: ReactNode; busy?: boolean; problem?: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const close = () => busy || onClose();
   // before React takes it out: a dialog has to be there to give the focus back
   useLayoutEffect(() => {
     const dialog = ref.current!;
@@ -373,12 +375,14 @@ export function Dialog({ title, side, foot, problem, onClose, children }: { titl
       ref={ref}
       className={side ? "side" : undefined}
       aria-label={title}
+      // Chrome closes it at a second Escape, whatever onCancel does
+      closedby={busy ? "none" : undefined}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        close();
       }}
       // the page beside the panel
-      onClick={(e) => side && e.target === ref.current && onClose()}
+      onClick={(e) => side && e.target === ref.current && close()}
     >
       <h2>{title}</h2>
       <div className="dialog-body">
@@ -389,20 +393,17 @@ export function Dialog({ title, side, foot, problem, onClose, children }: { titl
           </SwellStatus>
         )}
       </div>
-      <div className="dialog-foot">{foot}</div>
+      <div className="dialog-foot">
+        <SwellButton variant="secondary" appearance="plain" disabled={busy} onClick={close}>
+          {side ? "Close" : "Cancel"}
+        </SwellButton>
+        {foot}
+      </div>
       {/* last, so the focus starts in the first field */}
-      <button type="button" className="close" aria-label="Close" onClick={onClose}>
+      <button type="button" className="close" aria-label="Close" disabled={busy} onClick={close}>
         <Cross />
       </button>
     </dialog>
-  );
-}
-
-export function Cancel({ onClick }: { onClick: () => void }) {
-  return (
-    <SwellButton variant="secondary" appearance="plain" onClick={onClick}>
-      Cancel
-    </SwellButton>
   );
 }
 

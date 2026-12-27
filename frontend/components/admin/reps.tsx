@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SwellButton } from "@swell/swell-ui/react";
 import { Shell } from "./frame";
-import { api, Badge, Cancel, Dash, Dialog, Empty, List, plural, TextField, useApi, useNotice, useWork } from "./shared";
+import { api, Badge, Dash, Dialog, Empty, List, plural, TextField, useApi, useNotice, useWork } from "./shared";
 
 interface Rep { id: string; name: string; email: string; phone: string; companies: number; me: boolean; linked: boolean }
 interface RepList { results: Rep[]; can_link: boolean; max: number }
@@ -30,10 +30,13 @@ export default function RepsPage() {
   return (
     <Shell current="/reps" actions={add()}>
       {notice.el}
-      <p className="lead">
-        Choose each company's rep on its page. Buyers see their rep as their contact, and the rep gets an email when the company requests a quote, when one of its invoices is overdue, and when a business they invited applies. Choose This is me on your own row to see your companies under My accounts.
-      </p>
-      <List of={reps} noun="sales rep" empty={(d) => (d.results.length ? null : <Empty title="No sales reps yet" action={add("secondary")}>Add the people who look after your companies.</Empty>)}>
+      <p className="lead">Buyers see their rep as their contact, and the rep is emailed about quote requests and overdue invoices.</p>
+      <List
+        of={reps}
+        note={data?.can_link && data.results.length > 0 && !data.results.some((r) => r.me) && "Choose This is me on your own row to see your companies under My accounts."}
+        noun="sales rep"
+        empty={(d) => (d.results.length ? null : <Empty title="No sales reps yet" action={add("secondary")}>Add the people who look after your companies, then choose a rep on each company's page.</Empty>)}
+      >
         {(d) => (
           <table className="data">
             <thead>
@@ -125,14 +128,12 @@ function RepDialog({ rep, onClose, onSave }: { rep: Rep | null; onClose: () => v
     <Dialog
       title={rep ? `Edit ${rep.name}` : "Add a sales rep"}
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton loading={work.busy} onClick={() => work.run(() => onSave(form))}>
-            {rep ? "Save" : "Add rep"}
-          </SwellButton>
-        </>
+        <SwellButton loading={work.busy} onClick={() => work.run(() => onSave(form))}>
+          {rep ? "Save" : "Add rep"}
+        </SwellButton>
       }
     >
       <TextField label="Name" value={form.name} onChange={set("name")} />
@@ -148,14 +149,12 @@ function DeleteDialog({ rep, onClose, onDelete }: { rep: Rep; onClose: () => voi
     <Dialog
       title={`Delete ${rep.name}?`}
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton variant="destructive" loading={work.busy} onClick={() => work.run(onDelete)}>
-            Delete rep
-          </SwellButton>
-        </>
+        <SwellButton variant="destructive" loading={work.busy} onClick={() => work.run(onDelete)}>
+          Delete rep
+        </SwellButton>
       }
     >
       <p>{rep.companies > 0 ? `Their ${companies(rep.companies)} will have no sales rep until you choose another on each company's page.` : "They don't look after any company."}</p>

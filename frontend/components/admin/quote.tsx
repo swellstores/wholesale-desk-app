@@ -77,10 +77,10 @@ export default function QuotePage({ id }: { id?: string }) {
       actions={
         editable && (
           <>
-            <SwellButton variant="secondary" loading={busy === "save"} disabled={Boolean(busy)} onClick={() => save(false)}>
+            <SwellButton variant="secondary" loading={busy === "save"} disabled={busy === "send"} onClick={() => save(false)}>
               Save draft
             </SwellButton>
-            <SwellButton loading={busy === "send"} disabled={Boolean(busy)} onClick={() => save(true)}>
+            <SwellButton loading={busy === "send"} disabled={busy === "save"} onClick={() => save(true)}>
               {q.status === "quoted" ? "Send again" : "Send quote"}
             </SwellButton>
           </>

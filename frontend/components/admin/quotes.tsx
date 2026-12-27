@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { SwellButton, SwellLookup, SwellLookupList, SwellLookupOption } from "@swell/swell-ui/react";
 import { Shell } from "./frame";
-import { api, Badge, Cancel, Dash, Dialog, Empty, formatDate, leaveTo, List, money, TextArea, TextField, useApi, useQueryState, useWork, valueOf, Views } from "./shared";
+import { api, Badge, Dash, Dialog, Empty, formatDate, leaveTo, List, money, TextArea, TextField, useApi, useQueryState, useWork, valueOf, Views } from "./shared";
 
 interface Quote {
   id: string; number: string; status: string; customer: string; company_id?: string; item_count: number;
   total_requested: number; total: number | null; currency: string; po_number?: string; date_created: string; date_expires?: string; order_number?: string;
 }
+interface Draft { search: string; companyId: string; lines: string; po: string }
 interface QuoteList { results: Quote[]; count: number; page: number; pages: number; counts: Record<string, number> }
 
 export const QUOTE_STATUS: Record<string, { label: string; type?: "success" | "warning" | "danger" }> = {
@@ -25,6 +26,8 @@ export default function QuotesPage() {
   const tab = params.get("tab") || "requested";
   const quotes = useApi<QuoteList>(`/quotes?${params}`);
   const [creating, setCreating] = useState(false);
+  // kept here, so what's typed is still there when the dialog opens again
+  const [draft, setDraft] = useState({ search: "", companyId: "", lines: "", po: "" });
   return (
     <Shell current="/quotes" actions={<SwellButton onClick={() => setCreating(true)}>New quote</SwellButton>}>
       <List
@@ -101,44 +104,39 @@ export default function QuotesPage() {
           </table>
         )}
       </List>
-      {creating && <NewQuote onClose={() => setCreating(false)} />}
+      {creating && <NewQuote draft={draft} onChange={(changes) => setDraft((d) => ({ ...d, ...changes }))} onClose={() => setCreating(false)} />}
     </Shell>
   );
 }
 
 // A quote for a company's buyer, by SKU: one "SKU quantity" a line
-function NewQuote({ onClose }: { onClose: () => void }) {
-  const [search, setSearch] = useState("");
+function NewQuote({ draft, onChange, onClose }: { draft: Draft; onChange: (changes: Partial<Draft>) => void; onClose: () => void }) {
+  const { search, companyId, lines, po } = draft;
   const companies = useApi<{ results: { id: string; name: string; group?: string }[] }>(`/companies?search=${encodeURIComponent(search)}`);
-  const [companyId, setCompanyId] = useState("");
-  const [lines, setLines] = useState("");
-  const [po, setPo] = useState("");
   const work = useWork();
   return (
     <Dialog
       title="New quote for a customer"
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem || companies.error}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton
-            loading={work.busy}
-            disabled={!companyId || !lines.trim()}
-            onClick={() =>
-              work.run(async () => {
-                const parsed = lines.split(/\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
-                  const [sku, qty] = l.split(/[\s,;\t]+/);
-                  return { sku, quantity: Number(qty) || 1 };
-                });
-                const r = await api<{ id: string }>("/quotes", { company_id: companyId, lines: parsed, po_number: po });
-                await leaveTo(`/quotes/${r.id}`);
-              })
-            }
-          >
-            Start quote
-          </SwellButton>
-        </>
+        <SwellButton
+          loading={work.busy}
+          disabled={!companyId || !lines.trim()}
+          onClick={() =>
+            work.run(async () => {
+              const parsed = lines.split(/\n/).map((l) => l.trim()).filter(Boolean).map((l) => {
+                const [sku, qty] = l.split(/[\s,;\t]+/);
+                return { sku, quantity: Number(qty) || 1 };
+              });
+              const r = await api<{ id: string }>("/quotes", { company_id: companyId, lines: parsed, po_number: po });
+              await leaveTo(`/quotes/${r.id}`);
+            })
+          }
+        >
+          Start quote
+        </SwellButton>
       }
     >
       <p className="muted">You set your prices and send it on the next page.</p>
@@ -149,21 +147,20 @@ function NewQuote({ onClose }: { onClose: () => void }) {
         autocomplete="off"
         value={search}
         onInput={(e) => {
-          setSearch(valueOf(e));
           // typing clears the choice; the kit's own write of a chosen name keeps it
-          if ((e as unknown as InputEvent).inputType !== "insertReplacementText") setCompanyId("");
+          onChange({ search: valueOf(e), ...((e as unknown as InputEvent).inputType !== "insertReplacementText" ? { companyId: "" } : {}) });
         }}
       >
         <SwellLookupList>
           {(companies.data?.results ?? []).slice(0, 8).map((c) => (
-            <SwellLookupOption key={c.id} value={c.id} hint={c.group ? `Group: ${c.group}` : undefined} onClick={() => setCompanyId(c.id)}>
+            <SwellLookupOption key={c.id} value={c.id} hint={c.group ? `Group: ${c.group}` : undefined} onClick={() => onChange({ companyId: c.id })}>
               {c.name}
             </SwellLookupOption>
           ))}
         </SwellLookupList>
       </SwellLookup>
-      <TextArea label="Lines" rows={5} placeholder={"ESP-1K 24\nCUP-12-1000 4"} hint="One SKU and quantity a line. Paste from a spreadsheet if you like." value={lines} onChange={setLines} />
-      <TextField label="PO number" optional="Optional" value={po} onChange={setPo} />
+      <TextArea label="Lines" rows={5} placeholder={"ESP-1K 24\nCUP-12-1000 4"} hint="One SKU and quantity a line. Paste from a spreadsheet if you like." value={lines} onChange={(v) => onChange({ lines: v })} />
+      <TextField label="PO number" optional="Optional" value={po} onChange={(v) => onChange({ po: v })} />
     </Dialog>
   );
 }

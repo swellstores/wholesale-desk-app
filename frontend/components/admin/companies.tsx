@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { SwellButton } from "@swell/swell-ui/react";
 import { Shell } from "./frame";
-import { api, Badge, Cancel, Chip, Dash, Dialog, Empty, focusTitle, formatDate, leaveTo, List, money, NoMatch, Search, TextField, useApi, useQueryState, useWork, Views } from "./shared";
+import { api, Badge, Chip, Dash, Dialog, Empty, focusTitle, formatDate, leaveTo, List, money, NoMatch, Search, TextField, useApi, useQueryState, useWork, Views } from "./shared";
 
 interface Company {
   id: string; name: string; group: string; net_days: number | null; credit_limit: number | null; credit_used?: number;
@@ -198,23 +198,21 @@ function MakeCompanyDialog({ customer, onClose }: { customer: Customer; onClose:
     <Dialog
       title={`Make a company for ${nameOf(customer)}`}
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton
-            loading={work.busy}
-            disabled={!name.trim()}
-            onClick={() =>
-              work.run(async () => {
-                const { id } = await api<{ id: string }>("/companies", { account_id: customer.id, name });
-                await leaveTo(`/companies/${id}`);
-              })
-            }
-          >
-            Make company
-          </SwellButton>
-        </>
+        <SwellButton
+          loading={work.busy}
+          disabled={!name.trim()}
+          onClick={() =>
+            work.run(async () => {
+              const { id } = await api<{ id: string }>("/companies", { account_id: customer.id, name });
+              await leaveTo(`/companies/${id}`);
+            })
+          }
+        >
+          Make company
+        </SwellButton>
       }
     >
       <TextField

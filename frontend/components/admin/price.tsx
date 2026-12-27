@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SwellButton, SwellSelect, SwellSelectOption, SwellStatus } from "@swell/swell-ui/react";
 import { CardShapes, Shell } from "./frame";
-import { api, Badge, Cancel, Card, Dialog, Failed, formatDate, leaveTo, plural, TextArea, TextField, useApi, useNotice, useWork, valueOf } from "./shared";
+import { api, Badge, Card, Dialog, Failed, formatDate, leaveTo, plural, TextArea, TextField, useApi, useNotice, useWork, valueOf } from "./shared";
 import { LIST_STATUS } from "./prices";
 
 interface Row { sku: string; price: string; quantity_min: string }
@@ -161,15 +161,23 @@ export default function PricePage({ id }: { id?: string }) {
       {notice.el}
       {!data.groups.length && <SwellStatus type="warning">Your store has no customer groups yet. Create one in Settings › Customer accounts, then come back.</SwellStatus>}
       {l && l.status !== "failed" && (
-        <p className="lead" role="status">
-          {running
-            ? `Applying now: ${plural(l.applied_count, "product")} so far.`
-            : l.status === "done"
-              ? `Applied ${formatDate(l.date_applied)} to ${plural(l.applied_count, "product")}.${dirty ? " Save, then apply again to update your products." : ""}`
-              : "Not applied yet. Apply prices writes them into your products, so your storefront and checkout show them."}
+        <p className="lead">
+          <span role="status">
+            {running
+              ? "Applying now: "
+              : l.status === "done"
+                ? `Applied ${formatDate(l.date_applied)} to ${plural(l.applied_count, "product")}.${dirty ? " Save, then apply again to update your products." : ""}`
+                : "Not applied yet. Apply prices writes them into your products, so your storefront and checkout show them."}
+          </span>
+          {/* not read aloud each time it grows */}
+          {running && `${plural(l.applied_count, "product")} so far.`}
         </p>
       )}
-      {l?.status === "failed" && l.error && <SwellStatus type="danger">{l.error}</SwellStatus>}
+      {l?.status === "failed" && l.error && (
+        <SwellStatus type="danger" role="alert">
+          {l.error}
+        </SwellStatus>
+      )}
 
       <div className="split">
         <div className="stack">
@@ -246,7 +254,7 @@ export default function PricePage({ id }: { id?: string }) {
                 variant="secondary"
                 disabled={rows.length >= 1000}
                 onClick={() => {
-                  setRows([...rows, blank()]);
+                  change(setRows)([...rows, blank()]);
                   setTimeout(lastRow);
                 }}
               >
@@ -298,23 +306,21 @@ function DeleteDialog({ id, name, onClose }: { id: string; name: string; onClose
     <Dialog
       title={`Delete ${name || "this price list"}?`}
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton
-            variant="destructive"
-            loading={work.busy}
-            onClick={() =>
-              work.run(async () => {
-                await api(`/prices/${id}/delete`, {});
-                await leaveTo("/prices");
-              })
-            }
-          >
-            Delete price list
-          </SwellButton>
-        </>
+        <SwellButton
+          variant="destructive"
+          loading={work.busy}
+          onClick={() =>
+            work.run(async () => {
+              await api(`/prices/${id}/delete`, {});
+              await leaveTo("/prices");
+            })
+          }
+        >
+          Delete price list
+        </SwellButton>
       }
     >
       <p>Prices it already wrote to your products stay until you change them.</p>
@@ -331,7 +337,6 @@ function PasteDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (rows: Ro
       onClose={onClose}
       foot={
         <>
-          <Cancel onClick={onClose} />
           <SwellButton variant="secondary" disabled={!rows.length} onClick={() => onAdd(rows, true)}>
             Replace all rows
           </SwellButton>

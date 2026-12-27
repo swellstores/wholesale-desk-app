@@ -93,9 +93,34 @@ code {
     position: sticky;
     top: 0;
     z-index: 10;
+    min-height: 56px;
     margin: -12px 0;
     padding: 12px 0;
     background: var(--swell-dashboard-canvas);
+  }
+  /* what gets the focus stops under it */
+  html {
+    scroll-padding-top: 90px;
+  }
+  /* its shadow, once something is under it */
+  @supports (animation-timeline: scroll()) {
+    .page-head::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      box-shadow: 0 1px 0 var(--swell-dashboard-border), 0 8px 12px -8px light-dark(rgb(16 24 40 / 0.14), rgb(0 0 0 / 0.6));
+      clip-path: inset(0 0 -24px);
+      opacity: 0;
+      animation: lift linear both;
+      animation-timeline: scroll();
+      animation-range: 12px 13px;
+    }
+  }
+}
+@keyframes lift {
+  to {
+    opacity: 1;
   }
 }
 .title {
@@ -185,7 +210,6 @@ code {
 }
 .pre {
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .lead {
   max-width: 760px;
@@ -213,7 +237,13 @@ button.link:hover {
 }
 
 /* ---- cards ---- */
-.card {
+/* an address or a name without a space breaks, wherever it is */
+.card,
+dialog {
+  overflow-wrap: anywhere;
+}
+.card,
+[data-own-canvas] .page > .strip {
   min-width: 0;
   background: var(--swell-dashboard-surface);
   border: 1px solid var(--swell-dashboard-border);
@@ -239,7 +269,7 @@ button.link:hover {
   gap: 0;
   margin: 8px -18px -16px;
 }
-/* A record: what's done with it, and what's known about it at its side */
+/* A record: what's done with it, and what's known about it at its side, which has no frames on the standard canvas */
 .split {
   display: grid;
   gap: 24px;
@@ -247,22 +277,23 @@ button.link:hover {
 @media (min-width: 887px) {
   .split {
     grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 40px;
   }
   .split.even {
     grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
-    gap: 24px;
   }
-  .split:not(.even) > .stack:last-child {
+  :root:not([data-own-canvas]) .split:not(.even) {
+    gap: 40px;
+  }
+  :root:not([data-own-canvas]) .split:not(.even) > .stack:last-child {
     gap: 0;
   }
-  .split:not(.even) > .stack:last-child > .card {
+  :root:not([data-own-canvas]) .split:not(.even) > .stack:last-child > .card {
     padding: 22px 0;
     background: none;
     border-width: 1px 0 0;
     border-radius: 0;
   }
-  .split:not(.even) > .stack:last-child > .card:first-child {
+  :root:not([data-own-canvas]) .split:not(.even) > .stack:last-child > .card:first-child {
     padding-top: 16px;
     border: 0;
   }
@@ -288,13 +319,17 @@ button.link:hover {
   padding: 2px 16px;
   border-left: 1px solid var(--swell-dashboard-border);
 }
-.page > .strip > div:first-child {
+:root:not([data-own-canvas]) .page > .strip > div:first-child {
   padding-left: 1px;
 }
 .card .strip {
   padding-bottom: 16px;
 }
-.card .strip > div {
+[data-own-canvas] .page > .strip {
+  padding-block: 14px;
+}
+.card .strip > div,
+[data-own-canvas] .page > .strip > div {
   padding-inline: 18px;
 }
 .strip dt,
@@ -334,9 +369,6 @@ button.link:hover {
   color: var(--swell-dashboard-muted);
   font-size: 12.5px;
 }
-.facts dd {
-  overflow-wrap: anywhere;
-}
 .rows > li {
   display: flex;
   align-items: center;
@@ -355,7 +387,6 @@ button.link:hover {
 }
 .rows > li > :last-child {
   text-align: right;
-  overflow-wrap: anywhere;
 }
 /* What needs doing: its count as a link, more about it under it, and the button to start */
 .todo > li {
@@ -373,7 +404,6 @@ button.link:hover {
 .changes > li {
   position: relative;
   padding: 7px 0 7px 21px;
-  overflow-wrap: anywhere;
 }
 .changes > li:first-child {
   padding-top: 0;
@@ -519,7 +549,15 @@ input::placeholder {
   font-size: 12.5px;
 }
 .table-wrap {
+  /* keeps headings for screen readers in its scroll */
+  position: relative;
   overflow-x: auto;
+}
+/* A list that's too wide scrolls, so its words stay whole; on a phone it doesn't get too wide */
+@media (min-width: 641px) {
+  .table-wrap {
+    overflow-wrap: break-word;
+  }
 }
 /* What a list asks for again stays while it waits */
 [aria-busy="true"] > table.data {
@@ -551,7 +589,6 @@ table.data :is(th, td):last-child {
 table.data td:first-child,
 table.data .check + td {
   font-weight: 500;
-  overflow-wrap: break-word;
 }
 table.data .num {
   text-align: right;
@@ -764,7 +801,6 @@ dialog::backdrop {
 dialog h2 {
   padding: 16px 52px 12px 18px;
   font-size: 15px;
-  overflow-wrap: anywhere;
 }
 .dialog-body {
   display: grid;
@@ -800,6 +836,10 @@ dialog h2 {
 .close:hover {
   background: var(--swell-dashboard-hover);
   color: var(--swell-dashboard-text);
+}
+.close:disabled {
+  opacity: 0.5;
+  pointer-events: none;
 }
 .close svg,
 .chip svg {
@@ -850,7 +890,7 @@ dialog table.data :is(th, td):last-child {
 }
 
 /* ---- what an action did ---- */
-/* under the page's buttons, so the one to press again after a failure isn't covered */
+/* under the page's buttons, so the one to press again after a failure isn't covered; on a phone at the bottom */
 .toasts {
   position: fixed;
   top: 76px;
@@ -939,7 +979,7 @@ dialog table.data :is(th, td):last-child {
   .strip {
     grid-template-columns: 1fr 1fr;
   }
-  .page > .strip > div:nth-child(odd) {
+  :root:not([data-own-canvas]) .page > .strip > div:nth-child(odd) {
     padding-left: 1px;
   }
   .views,
@@ -953,9 +993,11 @@ dialog table.data :is(th, td):last-child {
     text-align: left;
   }
   .toasts {
-    top: 12px;
-    left: 16px;
+    inset: auto 16px 16px;
     max-width: none;
+  }
+  .page:has(.bulk) .toasts {
+    bottom: 86px;
   }
   /* A row of a table: its first cell, then the rest under it, each with its name */
   table.data,

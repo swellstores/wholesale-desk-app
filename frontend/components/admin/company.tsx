@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { SwellButton, SwellSelect, SwellSelectOption, SwellStatus, SwellSwitch } from "@swell/swell-ui/react";
 import { CardShapes, Shell } from "./frame";
-import { afterShipping, api, Badge, Cancel, Card, Dash, DateField, Dialog, Failed, formatDate, lateBy, money, plural, Stat, TextArea, TextField, today, useApi, useNotice, useWork, valueOf, VatStatus } from "./shared";
+import { afterShipping, api, Badge, Card, Dash, DateField, Dialog, Failed, formatDate, lateBy, money, plural, Stat, TextArea, TextField, today, useApi, useNotice, useWork, valueOf, VatStatus } from "./shared";
 import { QUOTE_STATUS } from "./quotes";
 
 interface Invoice { id: string; number: string; invoice_number: string; owed: number; total: number; currency: string; date_due: string | null; due_after_shipping: number | null; days_late: number; po_number: string | null }
@@ -19,6 +19,10 @@ interface Detail {
   credit_notices?: boolean; // removing terms or lowering the limit needs reasons, sent with the ECOA notice
 }
 
+// A payment being typed; without a date it's today's
+interface Payment { amounts: Record<string, string>; date?: string; method: string; reference: string }
+const NO_PAYMENT: Payment = { amounts: {}, method: "Check", reference: "" };
+
 // Ship-to locations the company's admins keep on the storefront; each buyer's address book has a copy
 type Location = { id: string; name: string; address1: string; address2?: string; city: string; state?: string; zip?: string; country: string };
 
@@ -32,6 +36,8 @@ export default function CompanyPage({ id }: { id?: string }) {
   const notice = useNotice();
   const [dialog, setDialog] = useState<"terms" | "remove" | "pay" | null>(null);
   const [busy, setBusy] = useState("");
+  // kept here, so what's typed is still there when the dialog opens again
+  const [payment, setPayment] = useState(NO_PAYMENT);
   const ready = Boolean(data?.invoices.length);
   // "Record payment" on the invoices page lands here with #pay
   useEffect(() => {
@@ -300,9 +306,12 @@ export default function CompanyPage({ id }: { id?: string }) {
       {dialog === "pay" && (
         <PaymentDialog
           invoices={data.invoices}
+          payment={payment}
+          onChange={(changes) => setPayment((p) => ({ ...p, ...changes }))}
           onClose={close}
           onDone={() => {
             close();
+            setPayment(NO_PAYMENT);
             reload();
             notice.say("Payment recorded.");
           }}
@@ -326,18 +335,16 @@ function TermsDialog({ data, onClose, onSave }: { data: Detail; onClose: () => v
     <Dialog
       title={data.terms.netDays ? "Change payment terms" : "Give payment terms"}
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton
-            loading={work.busy}
-            disabled={!days || limit === "" || (lowering && !reason.trim())}
-            onClick={() => work.run(() => onSave({ net_days: Number(days), credit_limit: Number(limit), ...(lowering ? { reason } : {}) }))}
-          >
-            {lowering ? "Save and send notice" : "Save terms"}
-          </SwellButton>
-        </>
+        <SwellButton
+          loading={work.busy}
+          disabled={!days || limit === "" || (lowering && !reason.trim())}
+          onClick={() => work.run(() => onSave({ net_days: Number(days), credit_limit: Number(limit), ...(lowering ? { reason } : {}) }))}
+        >
+          {lowering ? "Save and send notice" : "Save terms"}
+        </SwellButton>
       }
     >
       <p className="muted">Each order on terms is due this many days after it's placed. Checkout refuses terms orders over the credit limit.</p>
@@ -357,14 +364,12 @@ function RemoveTermsDialog({ data, onClose, onRemove }: { data: Detail; onClose:
     <Dialog
       title="Remove payment terms?"
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton variant="destructive" loading={work.busy} disabled={Boolean(data.credit_notices) && !reason.trim()} onClick={() => work.run(() => onRemove(reason))}>
-            {data.credit_notices ? "Remove terms and send notice" : "Remove terms"}
-          </SwellButton>
-        </>
+        <SwellButton variant="destructive" loading={work.busy} disabled={Boolean(data.credit_notices) && !reason.trim()} onClick={() => work.run(() => onRemove(reason))}>
+          {data.credit_notices ? "Remove terms and send notice" : "Remove terms"}
+        </SwellButton>
       }
     >
       <p>New orders from {data.company.name} are paid at checkout. Invoices already open on terms stay due on their due dates.</p>
@@ -373,35 +378,31 @@ function RemoveTermsDialog({ data, onClose, onRemove }: { data: Detail; onClose:
   );
 }
 
-function PaymentDialog({ invoices, onClose, onDone }: { invoices: Invoice[]; onClose: () => void; onDone: () => void }) {
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
-  const [date, setDate] = useState(today);
-  const [method, setMethod] = useState("Check");
-  const [reference, setReference] = useState("");
+function PaymentDialog({ invoices, payment, onChange, onClose, onDone }: { invoices: Invoice[]; payment: Payment; onChange: (changes: Partial<Payment>) => void; onClose: () => void; onDone: () => void }) {
+  const { amounts, date = today(), method, reference } = payment;
+  const pay = (i: Invoice, amount: string) => onChange({ amounts: { ...amounts, [i.id]: amount } });
   const work = useWork();
-  const total = Object.values(amounts).reduce((s, a) => s + (Number(a) || 0), 0);
+  const paid = invoices.filter((i) => Number(amounts[i.id]) > 0);
+  const total = paid.reduce((s, i) => s + Number(amounts[i.id]), 0);
   return (
     <Dialog
       title="Record payment"
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton
-            loading={work.busy}
-            disabled={total <= 0}
-            onClick={() =>
-              work.run(async () => {
-                const allocations = Object.entries(amounts).filter(([, a]) => Number(a) > 0).map(([order_id, a]) => ({ order_id, amount: Number(a) }));
-                await api("/invoices/payment", { allocations, date, method, reference });
-                onDone();
-              })
-            }
-          >
-            {total > 0 ? `Record ${money(total)}` : "Record payment"}
-          </SwellButton>
-        </>
+        <SwellButton
+          loading={work.busy}
+          disabled={!paid.length}
+          onClick={() =>
+            work.run(async () => {
+              await api("/invoices/payment", { allocations: paid.map((i) => ({ order_id: i.id, amount: Number(amounts[i.id]) })), date, method, reference });
+              onDone();
+            })
+          }
+        >
+          {paid.length ? `Record ${money(total, paid[0]!.currency)}` : "Record payment"}
+        </SwellButton>
       }
     >
       <p className="muted">Split one payment across invoices. A partial amount leaves the rest open. Select an amount owed to pay it in full.</p>
@@ -421,22 +422,22 @@ function PaymentDialog({ invoices, onClose, onDone }: { invoices: Invoice[]; onC
                 {i.days_late > 0 && <span className="sub late">{lateBy(i.days_late)}</span>}
               </td>
               <td className="num" data-label="Owed">
-                <button type="button" className="link" onClick={() => setAmounts({ ...amounts, [i.id]: String(i.owed) })} aria-label={`Pay all of ${i.invoice_number}: ${money(i.owed, i.currency)}`}>
+                <button type="button" className="link" onClick={() => pay(i, String(i.owed))} aria-label={`Pay all of ${i.invoice_number}: ${money(i.owed, i.currency)}`}>
                   {money(i.owed, i.currency)}
                 </button>
               </td>
               <td className="num">
-                <input className="cell-input" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" aria-label={`Amount for ${i.invoice_number}`} value={amounts[i.id] ?? ""} onChange={(e) => setAmounts({ ...amounts, [i.id]: e.currentTarget.value })} />
+                <input className="cell-input" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" aria-label={`Amount for ${i.invoice_number}`} value={amounts[i.id] ?? ""} onChange={(e) => pay(i, e.currentTarget.value)} />
               </td>
             </tr>
           ))}
         </tbody>
       </table>
       <div className="fields">
-        <DateField label="Received" value={date} onChange={setDate} />
-        <TextField label="Method" value={method} onChange={setMethod} />
+        <DateField label="Received" value={date} onChange={(v) => onChange({ date: v })} />
+        <TextField label="Method" value={method} onChange={(v) => onChange({ method: v })} />
       </div>
-      <TextField label="Reference" optional="Optional" placeholder="Check number, transfer ID" value={reference} onChange={setReference} />
+      <TextField label="Reference" optional="Optional" placeholder="Check number, transfer ID" value={reference} onChange={(v) => onChange({ reference: v })} />
     </Dialog>
   );
 }

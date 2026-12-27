@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { flushSync } from "react-dom";
 import { SwellButton } from "@swell/swell-ui/react";
 import { RowShapes, Shell } from "./frame";
-import { api, Badge, Cancel, Dialog, Empty, Failed, focusTitle, formatDate, formatDay, List, NoMatch, plural, Search, TextArea, TextField, useApi, useNotice, useQueryState, useWork, VatStatus, Views } from "./shared";
+import { api, Badge, Dialog, Empty, Failed, focusTitle, formatDate, formatDay, List, NoMatch, plural, Search, TextArea, TextField, useApi, useNotice, useQueryState, useWork, VatStatus, Views } from "./shared";
 import { InviteDialog, InvitesTable, type InviteList } from "./invites";
 
 interface Application {
@@ -32,6 +32,8 @@ export default function ApplicationsPage() {
   const [declining, setDeclining] = useState<string[] | null>(null);
   const [approving, setApproving] = useState(false);
   const notice = useNotice();
+  // only rows that show are selected: another view, search or page starts with none
+  useEffect(() => setSelected([]), [params, data]);
   // the Overview's "Invite a business" lands here with #invite
   useEffect(() => {
     if (window.location.hash !== "#invite") return;
@@ -77,15 +79,30 @@ export default function ApplicationsPage() {
     <Shell current="/applications" actions={invite}>
       {notice.el}
       {invitedTab ? (
-        <InvitesTable
+        <List
           of={invites}
           bar={bar}
-          search={search}
-          onClear={() => setParams({ search: null })}
-          notice={notice}
+          noun="invitation"
           onPage={onPage}
-          onInvite={() => setInviting(true)}
-        />
+          empty={(d) =>
+            d.results.length ? null : search ? (
+              <NoMatch noun="invitation" search={search} onClear={() => setParams({ search: null })} />
+            ) : (
+              <Empty
+                title="No invitations yet"
+                action={
+                  <SwellButton variant="secondary" onClick={() => setInviting(true)}>
+                    Invite businesses
+                  </SwellButton>
+                }
+              >
+                Invite a business you already work with, and its account is approved as soon as it applies.
+              </Empty>
+            )
+          }
+        >
+          {(d) => <InvitesTable invites={d.results} notice={notice} onChanged={invites.reload} />}
+        </List>
       ) : (
         <List
           of={applications}
@@ -252,14 +269,12 @@ function DeclineDialog({ count, notices, onClose, onDecline }: { count: number; 
     <Dialog
       title={count > 1 ? `Decline ${count} applications?` : "Decline this application?"}
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          <SwellButton variant="destructive" loading={work.busy} disabled={notices && !reason.trim()} onClick={() => work.run(() => onDecline(reason))}>
-            {count > 1 ? `Decline ${count}` : "Decline"}
-          </SwellButton>
-        </>
+        <SwellButton variant="destructive" loading={work.busy} disabled={notices && !reason.trim()} onClick={() => work.run(() => onDecline(reason))}>
+          {count > 1 ? `Decline ${count}` : "Decline"}
+        </SwellButton>
       }
     >
       <p>
@@ -285,21 +300,16 @@ function ApplicationPanel({ id, onClose, onApprove, onDecline }: { id: string; o
         <dd>{String(value)}</dd>
       </>
     ) : null;
-  const close = (
-    <SwellButton variant="secondary" appearance="plain" onClick={onClose}>
-      Close
-    </SwellButton>
-  );
   return (
     <Dialog
       side
       title={a ? a.company : "Application"}
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
         a?.status === "new" ? (
           <>
-            {close}
             <SwellButton variant="secondary" onClick={onDecline}>
               Decline
             </SwellButton>
@@ -308,14 +318,11 @@ function ApplicationPanel({ id, onClose, onApprove, onDecline }: { id: string; o
             </SwellButton>
           </>
         ) : (
-          <>
-            {close}
-            {a?.company_id && (
-              <SwellButton variant="secondary" href={`/companies/${a.company_id}`}>
-                View company
-              </SwellButton>
-            )}
-          </>
+          a?.company_id && (
+            <SwellButton variant="secondary" href={`/companies/${a.company_id}`}>
+              View company
+            </SwellButton>
+          )
         )
       }
     >

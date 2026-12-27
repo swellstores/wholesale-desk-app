@@ -2,10 +2,10 @@
 
 // The store's invitations to apply: an email with a link that opens the application prefilled and approves it as soon
 // as the business sends it, into the chosen group, with payment terms if given here.
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { SwellButton, SwellRadio, SwellRadioOption, SwellSelect, SwellSelectOption, SwellStatus } from "@swell/swell-ui/react";
 import { RowShapes } from "./frame";
-import { api, Badge, Cancel, Dialog, Empty, Failed, focusTitle, formatDate, List, money, NoMatch, plural, TextArea, TextField, useApi, useNotice, useWork, valueOf } from "./shared";
+import { api, Badge, Dialog, Failed, focusTitle, formatDate, money, plural, TextArea, TextField, useApi, useNotice, useWork, valueOf } from "./shared";
 
 export interface Invite {
   id: string; email: string; company_name?: string; first_name?: string; last_name?: string; group: string; net_days?: number; credit_limit?: number;
@@ -64,86 +64,68 @@ export function parseInvites(text: string): { rows: Row[]; header: boolean } {
   return { rows, header };
 }
 
-export function InvitesTable({ of, bar, search, notice, onClear, onPage, onInvite }: { of: ReturnType<typeof useApi<InviteList>>; bar: ReactNode; search: string; notice: ReturnType<typeof useNotice>; onClear: () => void; onPage: (p: number) => void; onInvite: () => void }) {
+export function InvitesTable({ invites, notice, onChanged }: { invites: Invite[]; notice: ReturnType<typeof useNotice>; onChanged: () => void }) {
   const [busy, setBusy] = useState("");
   const change = async (i: Invite, action: "cancel" | "resend") => {
     setBusy(`${i.id} ${action}`);
     await notice.run(async () => {
       await api(`/invites/${i.id}`, { action });
-      of.reload();
+      onChanged();
       if (action === "cancel") focusTitle();
       return action === "cancel" ? `Invitation to ${i.email} canceled. Its link no longer works.` : `New invitation sent to ${i.email}. The old link no longer works.`;
     });
     setBusy("");
   };
   return (
-    <List
-      of={of}
-      bar={bar}
-      noun="invitation"
-      onPage={onPage}
-      empty={(d) =>
-        d.results.length ? null : search ? (
-          <NoMatch noun="invitation" search={search} onClear={onClear} />
-        ) : (
-          <Empty title="No invitations yet" action={<SwellButton variant="secondary" onClick={onInvite}>Invite businesses</SwellButton>}>
-            Invite a business you already work with, and its account is approved as soon as it applies.
-          </Empty>
-        )
-      }
-    >
-      {(d) => (
-        <table className="data">
-          <thead>
-            <tr>
-              <th>Business</th>
-              <th>Group and terms</th>
-              <th>Sent</th>
-              <th>Status</th>
-              <th>
-                <span className="sr">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {d.results.map((i) => (
-              <tr key={i.id}>
-                <td>
-                  {i.company_name || i.email}
-                  <span className="sub">{[[i.first_name, i.last_name].filter(Boolean).join(" "), i.company_name ? i.email : ""].filter(Boolean).join(" · ")}</span>
-                </td>
-                <td data-label="Group">
-                  {i.group}
-                  <span className="sub">{i.net_days ? `Net ${i.net_days} · ${money(i.credit_limit ?? 0)} limit` : "No terms"}</span>
-                </td>
-                <td className="nowrap" data-label="Sent">
-                  {formatDate(i.date_created)}
-                  {i.status === "pending" && <span className="sub">Link works until {formatDate(i.date_expires)}</span>}
-                  {i.status === "accepted" && i.date_accepted && <span className="sub">Applied {formatDate(i.date_accepted)}</span>}
-                </td>
-                <td>
-                  <Badge type={STATUS[i.status]?.type}>{STATUS[i.status]?.label ?? i.status}</Badge>
-                </td>
-                <td className={i.status === "accepted" ? "none" : "actions"}>
-                  {i.status !== "accepted" && (
-                    <div className="row">
-                      {i.status === "pending" && (
-                        <SwellButton size="small" variant="destructive" appearance="plain" loading={busy === `${i.id} cancel`} disabled={Boolean(busy)} onClick={() => change(i, "cancel")}>
-                          Cancel
-                        </SwellButton>
-                      )}
-                      <SwellButton size="small" variant="secondary" loading={busy === `${i.id} resend`} disabled={Boolean(busy)} onClick={() => change(i, "resend")}>
-                        Resend
-                      </SwellButton>
-                    </div>
+    <table className="data">
+      <thead>
+        <tr>
+          <th>Business</th>
+          <th>Group and terms</th>
+          <th>Sent</th>
+          <th>Status</th>
+          <th>
+            <span className="sr">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>
+        {invites.map((i) => (
+          <tr key={i.id}>
+            <td>
+              {i.company_name || i.email}
+              <span className="sub">{[[i.first_name, i.last_name].filter(Boolean).join(" "), i.company_name ? i.email : ""].filter(Boolean).join(" · ")}</span>
+            </td>
+            <td data-label="Group">
+              {i.group}
+              <span className="sub">{i.net_days ? `Net ${i.net_days} · ${money(i.credit_limit ?? 0)} limit` : "No terms"}</span>
+            </td>
+            <td className="nowrap" data-label="Sent">
+              {formatDate(i.date_created)}
+              {i.status === "pending" && <span className="sub">Link works until {formatDate(i.date_expires)}</span>}
+              {i.status === "accepted" && i.date_accepted && <span className="sub">Applied {formatDate(i.date_accepted)}</span>}
+            </td>
+            <td>
+              <Badge type={STATUS[i.status]?.type}>{STATUS[i.status]?.label ?? i.status}</Badge>
+            </td>
+            <td className={i.status === "accepted" ? "none" : "actions"}>
+              {i.status !== "accepted" && (
+                <div className="row">
+                  {i.status === "pending" && (
+                    <SwellButton size="small" variant="destructive" appearance="plain" loading={busy === `${i.id} cancel`} disabled={Boolean(busy)} onClick={() => change(i, "cancel")}>
+                      Cancel
+                    </SwellButton>
                   )}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </List>
+                  <SwellButton size="small" variant="secondary" loading={busy === `${i.id} resend`} disabled={Boolean(busy)} onClick={() => change(i, "resend")}>
+                    Resend
+                  </SwellButton>
+                </div>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 
@@ -174,20 +156,18 @@ export function InviteDialog({ of, onClose, onSent }: { of: ReturnType<typeof us
     <Dialog
       title="Invite businesses"
       onClose={onClose}
+      busy={work.busy}
       problem={work.problem}
       foot={
-        <>
-          <Cancel onClick={onClose} />
-          {mode === "csv" && !checked ? (
-            <SwellButton loading={work.busy} disabled={!rows.length || rows.length > (data?.max ?? 200)} onClick={() => send(true)}>
-              Check {rows.length ? plural(rows.length, "business", "businesses") : ""}
-            </SwellButton>
-          ) : (
-            <SwellButton loading={work.busy} disabled={mode === "one" ? !one.email.trim() : !checked?.ready} onClick={() => send(false)}>
-              {mode === "one" ? "Send invitation" : `Send ${plural(checked?.ready ?? 0, "invitation")}`}
-            </SwellButton>
-          )}
-        </>
+        mode === "csv" && !checked ? (
+          <SwellButton loading={work.busy} disabled={!rows.length || rows.length > (data?.max ?? 200)} onClick={() => send(true)}>
+            Check {rows.length ? plural(rows.length, "business", "businesses") : ""}
+          </SwellButton>
+        ) : (
+          <SwellButton loading={work.busy} disabled={mode === "one" ? !one.email.trim() : !checked?.ready} onClick={() => send(false)}>
+            {mode === "one" ? "Send invitation" : `Send ${plural(checked?.ready ?? 0, "invitation")}`}
+          </SwellButton>
+        )
       }
     >
       <p className="muted">
