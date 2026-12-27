@@ -68,6 +68,31 @@ describe('order-guard (before:order.created)', () => {
     expect(await guard(order(), { settings: membersOnly }).run()).toMatchObject({ $app: { wholesale_desk: { company_id: ids.company } } });
   });
 
+  // What Swell sends for every checkout: the order says guest, only its cart says who signed in
+  describe('an order Swell marks as a guest\'s', () => {
+    const cart = (over: Rec = {}) => ({ carts: [{ id: ids.cart, account_id: ids.account, account_logged_in: true, ...over }] });
+    const marked = (over: Rec = {}) => order({ guest: true, account_logged_in: false, ...over });
+
+    it('is the buyer\'s when its cart was signed in: members only, terms and the company', async () => {
+      expect(await guard(marked(), { settings: membersOnly, db: cart() }).run()).toEqual({ $app: { wholesale_desk: { company_id: ids.company } } });
+      expect(await guard(marked(onTerms), { db: cart() }).run()).toMatchObject({ $app: { wholesale_desk: { terms: true, company_id: ids.company } } });
+    });
+
+    it('stays a guest\'s when only the email was typed, or the cart is another account\'s', async () => {
+      for (const db of [cart({ account_logged_in: false }), cart({ account_logged_in: undefined }), cart({ account_id: ids.other }), {}]) {
+        expect((await rejection(guard(marked(), { settings: membersOnly, db }).run())).code).toBe('wholesale_not_approved');
+        expect((await rejection(guard(marked(onTerms), { db }).run())).message).toBe('Sign in to your account to pay on terms.');
+      }
+    });
+
+    it('whose cart can\'t be read: refused for members only, asked to try again on terms', async () => {
+      const fail = (m: string, url: string) => (url.startsWith('/carts/') ? new Error('down') : null);
+      expect((await rejection(guard(marked(), { settings: membersOnly, db: cart(), fail }).run())).code).toBe('wholesale_not_approved');
+      expect((await rejection(guard(marked(onTerms), { db: cart(), fail }).run())).code).toBe('wholesale_credit_unknown');
+      expect(await guard(marked(), { db: cart(), fail }).run()).toBeUndefined();
+    });
+  });
+
   it('members only off (the default): anyone may order; an unreadable buyer only means no terms', async () => {
     expect(await guard(order(), { company: null }).run()).toBeUndefined();
     expect(await guard(order({ guest: true })).run()).toBeUndefined();

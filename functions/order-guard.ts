@@ -1,7 +1,7 @@
 // Checkout guard (before:order.created, storefront checkouts only: an order converted from a cart, not a draft).
 // Store access in the storefront never covers Swell's checkout or API, so the app checks here, in order:
 // 1. members only: with "Only approved customers can order" on, only a signed-in approved buyer may order (a guest
-//    checkout under a buyer's email is a guest: Swell sets guest when the buyer wasn't signed in);
+//    checkout under a buyer's email is a guest: its cart says who signed in, since Swell marks every order `guest`);
 // 2. a quote's checkout: the cart must still be the accepted quote's own cart, with its lines, quantities and
 //    prices, for the quote's company, before the quote expires, once;
 // 3. the minimum order of the company's group (before shipping and tax), or its first order minimum for the
@@ -66,7 +66,6 @@ export default async function (req: SwellRequest) {
   const currency = typeof order.currency_base === 'string' ? order.currency_base : typeof order.currency === 'string' ? order.currency : 'USD';
   const locale = typeof order.display_locale === 'string' && order.display_locale ? order.display_locale : 'en-US';
   const fmt = (amount: number) => formatMoney(amount, currency, locale);
-  const signedIn = order.guest !== true;
   const meta = isObj(order.metadata) ? order.metadata : {};
   const app: Obj = {};
 
@@ -81,6 +80,17 @@ export default async function (req: SwellRequest) {
   let account: Obj | null = null;
   let company: Obj | null = null;
   let buyerFailed = false;
+  let signedIn = order.guest !== true;
+  // Swell marks the order of a signed-in buyer `guest` too (schema-api-server features/orders/accounts.js, on create)
+  if (!signedIn && isRecordId(order.account_id)) {
+    try {
+      const cart = await req.swell.get(`/carts/${order.cart_id}`, { fields: 'account_id,account_logged_in' });
+      signedIn = isObj(cart) && cart.account_logged_in === true && cart.account_id === order.account_id;
+    } catch (err) {
+      buyerFailed = true;
+      console.error(`wholesale: order-guard: cart ${order.cart_id} not read: ${errorText(err)}`);
+    }
+  }
   if (signedIn && isRecordId(order.account_id)) {
     try {
       account = await readAccount(req.swell, order.account_id);
@@ -202,7 +212,7 @@ export default async function (req: SwellRequest) {
     const method = isObj(order.billing) && typeof order.billing.method === 'string' ? order.billing.method : null;
     const onTerms = terms.terms_method !== null && method === terms.terms_method;
     if (onTerms) {
-      if (!signedIn) throw req.reject('wholesale_terms_unavailable', 'Sign in to your account to pay on terms.', { status: 422 });
+      if (!signedIn && !buyerFailed) throw req.reject('wholesale_terms_unavailable', 'Sign in to your account to pay on terms.', { status: 422 });
       if (buyerFailed) throw req.reject('wholesale_credit_unknown', TRY_AGAIN_TEXT, { status: 422 });
       const t = termsOf(buyer ? company : null);
       if (!t.eligible) {
