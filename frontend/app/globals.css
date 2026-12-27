@@ -1,149 +1,195 @@
-/* Wholesale Desk's admin pages. Colors, fonts and corners come from Swell UI's global tokens (--swell-color-background,
-   -foreground, -border, -muted, -accent, -danger; --swell-font-family; --swell-border-radius), which the kit defines on
-   the page for light and dark, so the app's own markup matches its components in both. */
+/* The dashboard's look for the app's pages. Every color, font and corner is one of its variables:
+   /.swell/ui/v1/dashboard.css has the standard ones, public/dashboard-theme.js sets a theme's own. */
 :root {
   color-scheme: light dark;
-  --wd-bg: var(--swell-color-background, light-dark(#fff, #14161f));
-  --wd-fg: var(--swell-color-foreground, light-dark(#14161f, #f2f3f5));
-  --wd-muted: var(--swell-color-muted, light-dark(#667085, #9aa1b2));
-  --wd-line: var(--swell-color-border, light-dark(#e4e6eb, #2a2e3b));
-  --wd-soft: var(--swell-color-secondary-background, light-dark(#f5f6f8, #1c1f2a));
-  --wd-accent: var(--swell-color-accent, light-dark(#3b63f6, #7d97ff));
-  --wd-danger: var(--swell-color-danger, light-dark(#c8281e, #ff7a70));
-  --wd-success: var(--swell-color-success, light-dark(#1b7f4b, #5fd39a));
-  --wd-radius: var(--swell-border-radius, 10px);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
 }
 * {
   box-sizing: border-box;
 }
 body {
   margin: 0;
-  background: var(--wd-bg);
-  color: var(--wd-fg);
-  font-family: var(--swell-font-family, system-ui, -apple-system, "Segoe UI", sans-serif);
-  font-size: 14px;
-  line-height: 1.5;
+  background: var(--swell-dashboard-canvas);
+  color: var(--swell-dashboard-text);
+  font: 13px/1.5 var(--swell-dashboard-font);
   -webkit-font-smoothing: antialiased;
 }
-a {
-  color: inherit;
-}
-h1,
-h2,
-h3,
-p {
+:where(h1, h2, p, dl, dd, ul, ol, blockquote) {
   margin: 0;
+  padding: 0;
 }
+:where(ul, ol) {
+  list-style: none;
+}
+:is(h1, h2) {
+  font-family: var(--swell-font-heading-family, inherit);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+h1 {
+  min-width: 0;
+  font-size: 21px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+h2 {
+  font-size: 15.5px;
+}
+strong {
+  font-weight: 500;
+}
+a {
+  color: var(--swell-dashboard-accent);
+  text-decoration: none;
+}
+a:hover {
+  color: var(--swell-dashboard-accent-strong);
+  text-decoration: underline;
+}
+:focus-visible {
+  outline: 2px solid var(--swell-dashboard-accent);
+  outline-offset: 2px;
+  border-radius: var(--swell-dashboard-radius-sm);
+}
+code {
+  font-family: var(--swell-dashboard-mono);
+  font-size: 12px;
+}
+
+/* ---- the page ---- */
 .page {
-  max-width: 1120px;
-  margin: 0 auto;
-  padding: 16px 24px 64px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+  max-width: 1296px;
+  margin: 0 auto;
+  padding: 24px 28px 64px;
+}
+/* Room for the bar over the rows that are selected */
+.page:has(.bulk) {
+  padding-bottom: 96px;
 }
 .page-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
   align-items: center;
-  justify-content: space-between;
+  gap: 16px;
+  min-height: 32px;
 }
-.page-head h1 {
-  font-size: 24px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
+.page-head > :first-child {
+  display: grid;
+  flex: 1;
+  gap: 4px;
+  min-width: 0;
 }
-.crumb {
-  font-size: 13px;
-  color: var(--wd-muted);
+/* It stays while the page goes under it, so what the page is saved or sent with is always there */
+@media (min-width: 641px) {
+  .page-head {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    margin: -12px 0;
+    padding: 12px 0;
+    background: var(--swell-dashboard-canvas);
+  }
+}
+.title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+.back {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  color: var(--swell-dashboard-muted);
+  font-size: 12.5px;
+}
+.back:hover {
+  color: var(--swell-dashboard-text);
   text-decoration: none;
 }
-.crumb:hover {
-  color: var(--wd-fg);
+.back svg {
+  width: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-
-/* Tabs: the app's pages, and a page's filters */
-.nav {
+.sections {
   display: flex;
   gap: 2px;
-  border-bottom: 1px solid var(--wd-line);
+  margin-top: -8px;
   overflow-x: auto;
+  border-bottom: 1px solid var(--swell-dashboard-border);
   scrollbar-width: none;
 }
-.nav::-webkit-scrollbar {
-  display: none;
-}
-.nav a {
+.sections a {
+  position: relative;
   flex: none;
-  padding: 10px 12px;
-  text-decoration: none;
-  white-space: nowrap;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  color: var(--wd-muted);
+  padding: 0 12px;
+  color: var(--swell-dashboard-text-secondary);
   font-weight: 500;
+  line-height: 36px;
 }
-.nav a:hover {
-  color: var(--wd-fg);
+.sections a:hover,
+.sections a[aria-current] {
+  color: var(--swell-dashboard-text);
+  text-decoration: none;
 }
-.nav a[aria-current="page"] {
-  color: var(--wd-fg);
-  border-bottom-color: var(--wd-fg);
-  font-weight: 600;
+.sections a[aria-current]::after {
+  content: "";
+  position: absolute;
+  inset: auto 6px 0;
+  height: 2px;
+  background: var(--swell-dashboard-accent);
+  border-radius: 2px;
 }
-.nav .count {
-  margin-left: 6px;
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--wd-soft);
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--wd-muted);
-}
-.nav a[aria-current="page"] .count {
-  color: var(--wd-fg);
+.sections a:focus-visible {
+  outline-offset: -2px;
 }
 
+/* ---- small parts ---- */
 .row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
   align-items: center;
+  gap: 8px;
 }
-.spread {
-  justify-content: space-between;
-}
-.nowrap {
-  white-space: nowrap;
+/* a button without a fill lines up by its words */
+.row > swell-button[appearance="plain"]:first-child {
+  margin-left: -10px;
 }
 .stack {
   display: grid;
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
   align-content: start;
 }
-.two {
-  display: grid;
-  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
-  gap: 20px;
-  align-items: start;
-}
 .muted {
-  color: var(--wd-muted);
+  color: var(--swell-dashboard-muted);
 }
 .small {
-  font-size: 13px;
+  font-size: 12px;
 }
-.warn {
-  color: var(--wd-danger);
+.late {
+  color: var(--swell-dashboard-danger);
 }
 .pre {
-  white-space: pre-line;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .lead {
-  max-width: 76ch;
-  color: var(--wd-muted);
+  max-width: 760px;
+  color: var(--swell-dashboard-muted);
 }
 .sr {
   position: absolute;
@@ -153,397 +199,900 @@ p {
   clip-path: inset(50%);
   white-space: nowrap;
 }
-.num {
-  font-variant-numeric: tabular-nums;
+button.link {
+  padding: 0;
+  background: none;
+  border: 0;
+  color: var(--swell-dashboard-accent);
+  font: inherit;
+  cursor: pointer;
+}
+button.link:hover {
+  color: var(--swell-dashboard-accent-strong);
+  text-decoration: underline;
 }
 
-/* A titled panel */
-.panel {
-  border: 1px solid var(--wd-line);
-  border-radius: var(--wd-radius);
-  background: var(--wd-bg);
+/* ---- cards ---- */
+.card {
   min-width: 0;
+  background: var(--swell-dashboard-surface);
+  border: 1px solid var(--swell-dashboard-border);
+  border-radius: var(--swell-dashboard-radius-lg);
 }
-.panel-head {
+.card.pad {
+  padding: 16px 18px;
+}
+.card-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
   align-items: center;
   justify-content: space-between;
-  min-height: 56px;
-  padding: 10px 18px;
-  border-bottom: 1px solid var(--wd-line);
+  gap: 10px;
+  min-height: 26px;
 }
-.panel-head h2 {
-  font-size: 15px;
-  font-weight: 600;
-}
-.panel-body {
-  padding: 18px;
+.card-body {
   display: grid;
-  gap: 14px;
+  gap: 16px;
+  margin-top: 12px;
 }
-.panel-body.flush {
-  padding: 0;
+/* What runs from edge to edge: a table, or numbers */
+.card.pad > .card-body.flush {
+  gap: 0;
+  margin: 8px -18px -16px;
 }
-.panel-body code {
-  font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--wd-soft);
-  color: var(--wd-fg);
+/* A record: what's done with it, and what's known about it at its side */
+.split {
+  display: grid;
+  gap: 24px;
 }
-.panel-body.flush > .table-wrap {
-  border: 0;
-  border-radius: 0 0 var(--wd-radius) var(--wd-radius);
-}
-.panel-body.flush > .table-wrap th {
-  background: none;
+@media (min-width: 887px) {
+  .split {
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 40px;
+  }
+  .split.even {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    gap: 24px;
+  }
+  .split:not(.even) > .stack:last-child {
+    gap: 0;
+  }
+  .split:not(.even) > .stack:last-child > .card {
+    padding: 22px 0;
+    background: none;
+    border-width: 1px 0 0;
+    border-radius: 0;
+  }
+  .split:not(.even) > .stack:last-child > .card:first-child {
+    padding-top: 16px;
+    border: 0;
+  }
+  .split:not(.even) > .stack:last-child h2 {
+    font-size: 14px;
+    font-weight: 500;
+  }
 }
 
-/* Numbers at a glance */
-.stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
-}
-.stat {
-  display: grid;
-  gap: 4px;
-  align-content: start;
-  padding: 14px 16px;
-  border: 1px solid var(--wd-line);
-  border-radius: var(--wd-radius);
-  color: inherit;
-  text-decoration: none;
-  min-width: 0;
-}
-a.stat:hover {
-  background: var(--wd-soft);
-}
-.stat .label {
-  font-size: 13px;
-  color: var(--wd-muted);
-}
-.stat .value {
-  font-size: 22px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-  font-variant-numeric: tabular-nums;
-}
-.stat .note {
-  font-size: 12px;
-  color: var(--wd-muted);
-}
+/* ---- numbers in a line ---- */
 .strip {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  row-gap: 14px;
+  overflow: hidden;
 }
+/* the line before each number: the first of a row is cut off at the edge */
 .strip > div {
-  padding: 14px 18px;
   display: grid;
   gap: 2px;
-  border-left: 1px solid var(--wd-line);
-  min-width: 0;
+  align-content: start;
+  margin-left: -1px;
+  padding: 2px 16px;
+  border-left: 1px solid var(--swell-dashboard-border);
 }
-.strip .small {
-  white-space: nowrap;
+.page > .strip > div:first-child {
+  padding-left: 1px;
 }
-.strip > div:first-child {
-  border-left: 0;
+.card .strip {
+  padding-bottom: 16px;
 }
-.strip .value {
-  font-size: 17px;
-  font-weight: 600;
+.card .strip > div {
+  padding-inline: 18px;
+}
+.strip dt,
+.strip .note {
+  color: var(--swell-dashboard-muted);
+  font-size: 12px;
+}
+.strip dd:not(.note) {
+  font-size: 16px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
-}
-.dot {
-  display: inline-block;
-  width: 8px;
-  height: 8px;
-  margin-right: 6px;
-  border-radius: 50%;
 }
 .bar {
   display: flex;
-  height: 8px;
-  margin: 0 18px 16px;
-  border-radius: 4px;
+  gap: 2px;
+  height: 6px;
+  margin: 0 18px 18px;
   overflow: hidden;
-  background: var(--wd-soft);
+  border-radius: 3px;
 }
-.bar > span {
-  display: block;
-  min-width: 2px;
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
 }
 
-/* Tables: Swell UI has none yet, so a plain table in the kit's colors (a Swell UI gap). On a narrow screen a table
-   keeps its columns and scrolls sideways. */
-.table-wrap {
+/* ---- names and values, short lists ---- */
+.facts {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  gap: 8px 16px;
+  align-items: baseline;
+}
+.facts dt {
+  color: var(--swell-dashboard-muted);
+  font-size: 12.5px;
+}
+.facts dd {
+  overflow-wrap: anywhere;
+}
+.rows > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding: 10px 0;
+}
+.rows > li:first-child {
+  padding-top: 0;
+}
+.rows > li:last-child {
+  padding-bottom: 0;
+}
+.rows > li + li {
+  border-top: 1px solid var(--swell-dashboard-border);
+}
+.rows > li > :last-child {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+/* What needs doing: its count as a link, more about it under it, and the button to start */
+.todo > li {
+  padding-block: 12px;
+}
+.todo a {
+  color: inherit;
+  font-size: 14px;
+  font-weight: 500;
+}
+.todo swell-button {
+  flex: none;
+}
+/* What happened, the latest first */
+.changes > li {
   position: relative;
+  padding: 7px 0 7px 21px;
+  overflow-wrap: anywhere;
+}
+.changes > li:first-child {
+  padding-top: 0;
+}
+.changes > li::before {
+  content: "";
+  position: absolute;
+  top: 12px;
+  left: 0;
+  width: 9px;
+  height: 9px;
+  background: var(--swell-dashboard-raised);
+  border: 1px solid var(--swell-dashboard-border-strong);
+  border-radius: 50%;
+}
+.changes > li:first-child::before {
+  top: 5px;
+}
+.changes span {
+  display: block;
+}
+
+/* ---- lists ---- */
+.list {
+  overflow: hidden;
+}
+.list-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-height: 42px;
+  padding: 5px 8px 5px 6px;
+  border-bottom: 1px solid var(--swell-dashboard-border);
+}
+/* Which rows the list shows */
+.views {
+  display: flex;
+  gap: 2px;
+  max-width: 100%;
+  padding: 2px;
   overflow-x: auto;
-  border: 1px solid var(--wd-line);
-  border-radius: var(--wd-radius);
+  scrollbar-width: none;
+}
+.views a {
+  flex: none;
+  padding: 0 10px;
+  border-radius: var(--swell-dashboard-radius);
+  color: var(--swell-dashboard-text-secondary);
+  font-weight: 500;
+  line-height: 28px;
+}
+.views a:hover {
+  background: var(--swell-dashboard-hover);
+  color: var(--swell-dashboard-text);
+  text-decoration: none;
+}
+.views a[aria-current] {
+  background: var(--swell-dashboard-raised);
+  color: var(--swell-dashboard-text);
+}
+.views .count {
+  margin-left: 6px;
+  color: var(--swell-dashboard-muted);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+.views [aria-current] .count {
+  color: inherit;
+}
+.views a:focus-visible {
+  outline-offset: -2px;
+}
+.search {
+  display: flex;
+  flex: 1 1 200px;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--swell-dashboard-radius);
+  color: var(--swell-dashboard-muted);
+}
+.search:hover,
+.search:focus-within {
+  background: var(--swell-dashboard-hover);
+}
+.search svg {
+  flex: none;
+  width: 15px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border: 0;
+  outline: none;
+  color: var(--swell-dashboard-text);
+  font: inherit;
+}
+.search:has(:focus-visible) {
+  outline: 2px solid var(--swell-dashboard-accent);
+  outline-offset: -2px;
+}
+input::placeholder {
+  color: var(--swell-dashboard-muted);
+  opacity: 1;
+}
+/* A filter that's on, with the button that takes it off */
+.chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  background: var(--swell-dashboard-accent-soft);
+  border: 0;
+  border-radius: var(--swell-dashboard-radius);
+  color: var(--swell-dashboard-text);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.list-note {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--swell-dashboard-border);
+  color: var(--swell-dashboard-muted);
+}
+.list-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 42px;
+  padding: 7px 18px;
+  border-top: 1px solid var(--swell-dashboard-border);
+  color: var(--swell-dashboard-muted);
+  font-size: 12.5px;
+}
+.table-wrap {
+  overflow-x: auto;
+}
+/* What a list asks for again stays while it waits */
+[aria-busy="true"] > table.data {
+  opacity: 0.55;
 }
 table.data {
   width: 100%;
   border-collapse: collapse;
-  font-size: 14px;
-}
-table.data th,
-table.data td {
-  text-align: left;
-  padding: 10px 14px;
-  border-bottom: 1px solid var(--wd-line);
-  vertical-align: top;
+  transition: opacity 160ms;
 }
 table.data th {
-  font-weight: 600;
-  color: var(--wd-muted);
+  padding: 9px 12px;
+  color: var(--swell-dashboard-muted);
   font-size: 12px;
-  white-space: nowrap;
-  background: var(--wd-soft);
-}
-table.data tbody tr:last-child td,
-table.data tfoot tr:last-child td {
-  border-bottom: 0;
-}
-table.data td.num,
-table.data th.num {
-  text-align: right;
-  white-space: nowrap;
-}
-table.data td.nowrap {
-  white-space: nowrap;
-}
-table.data tbody tr:hover {
-  background: var(--wd-soft);
-}
-table.data .sub {
-  display: block;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--wd-muted);
-}
-table.data .sub.warn {
-  color: var(--wd-danger);
-}
-table.data swell-badge + .sub {
-  margin-top: 4px;
-}
-a.rowlink {
-  text-decoration: none;
-  font-weight: 600;
-}
-a.rowlink:hover {
-  text-decoration: underline;
-}
-table.data input[type="checkbox"] {
-  width: 16px;
-  height: 16px;
-  accent-color: var(--wd-accent);
-}
-
-/* Plain rows (buyers, quotes, changes) */
-.rows {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.rows li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 10px 18px;
-  border-top: 1px solid var(--wd-line);
-}
-.rows li:first-child {
-  border-top: 0;
-}
-.empty {
-  padding: 28px 18px;
-  text-align: center;
-  color: var(--wd-muted);
-}
-.facts {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 14px 20px;
-}
-dl.facts {
-  margin: 0;
-}
-.quote {
-  margin: 0;
-  padding: 10px 14px;
-  border-left: 3px solid var(--wd-line);
-  background: var(--wd-soft);
-  border-radius: 0 var(--wd-radius) var(--wd-radius) 0;
-}
-.facts dt {
-  font-size: 12px;
-  color: var(--wd-muted);
-}
-.facts dd {
-  margin: 2px 0 0;
-}
-
-/* Fields the kit doesn't have yet (a date, a price inside a table row): the browser's own control drawn as the kit
-   draws its small outline field, from the same tokens, so both kinds sit side by side in one form. */
-.field {
-  display: grid;
-  gap: var(--swell-field-label-gap, 6px);
-  min-width: 0;
-  align-content: start;
-}
-.field > span {
-  font-size: var(--swell-control-small-font-size, 13px);
-  font-weight: var(--swell-field-label-font-weight, 600);
-  color: var(--swell-field-label-color-foreground, inherit);
-  line-height: 1.4;
-}
-.field > small {
-  font-size: var(--swell-font-footnote-size, 12px);
-  color: var(--wd-muted);
-}
-.field input,
-.cell-input {
-  width: 100%;
-  height: var(--swell-control-small-height, 40px);
-  padding: 0 var(--swell-field-small-padding, 13px);
-  font: inherit;
-  font-size: var(--swell-control-small-font-size, 13px);
-  color: var(--swell-field-color-foreground, inherit);
-  background: var(--swell-field-outline-color-background, transparent);
-  border: var(--swell-border-width, 1px) solid var(--swell-field-color-border, var(--wd-line));
-  border-radius: var(--swell-border-small-radius, var(--wd-radius));
-}
-.field input:hover,
-.cell-input:hover {
-  border-color: var(--swell-field-hover-color-border, var(--wd-muted));
-}
-.field input:focus-visible,
-.cell-input:focus-visible {
-  outline: 0;
-  border-color: var(--swell-focus-color, var(--wd-accent));
-  box-shadow: 0 0 0 var(--swell-field-ring-width, 3px) var(--swell-field-focus-color-ring, transparent);
-}
-.cell-input.sku {
-  width: 100%;
-  min-width: 150px;
+  font-weight: 500;
   text-align: left;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: nowrap;
 }
-.cell-input {
-  width: 116px;
-  height: var(--swell-control-xsmall-height, 32px);
-  padding: 0 10px;
+table.data td {
+  padding: 10px 12px;
+  border-top: 1px solid var(--swell-dashboard-border);
+}
+table.data :is(th, td):first-child {
+  padding-left: 18px;
+}
+table.data :is(th, td):last-child {
+  padding-right: 18px;
+}
+table.data td:first-child,
+table.data .check + td {
+  font-weight: 500;
+  overflow-wrap: break-word;
+}
+table.data .num {
   text-align: right;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+table.data .check {
+  width: 34px;
+  padding-right: 0;
+}
+table.data .actions {
+  width: 1%;
+  white-space: nowrap;
+}
+table.data .actions > .row {
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+.nowrap {
+  white-space: nowrap;
+}
+.sub {
+  display: block;
+  color: var(--swell-dashboard-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.sub.late {
+  color: var(--swell-dashboard-danger);
+}
+/* A row that opens something is one link, from its first cell; what's in it on its own stays over that */
+table.data tr:has(.rowlink) {
+  position: relative;
+}
+table.data tr:has(.rowlink):hover {
+  background: var(--swell-dashboard-hover);
+}
+.rowlink {
+  color: inherit;
+}
+.rowlink:hover {
+  color: inherit;
+  text-decoration: none;
+}
+.rowlink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.rowlink:focus-visible {
+  outline: none;
+}
+.rowlink:focus-visible::after {
+  outline: 2px solid var(--swell-dashboard-accent);
+  outline-offset: -2px;
+  border-radius: var(--swell-dashboard-radius-sm);
+}
+table.data td :is(a:not(.rowlink), input, swell-button) {
+  position: relative;
+  z-index: 1;
+}
+input[type="checkbox"] {
+  display: block;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--swell-dashboard-accent-fill, var(--swell-dashboard-accent));
+}
+.empty {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  padding: 48px 24px;
+  text-align: center;
+}
+.empty h2 {
+  font-size: 15px;
+}
+.empty p {
+  max-width: 46ch;
+  color: var(--swell-dashboard-muted);
+}
+
+/* What was selected, and what to do with it: over the list, at the bottom of the window */
+.bulk {
+  position: fixed;
+  inset: auto 12px 20px;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  margin: 0 auto;
+  padding: 9px;
+  background: var(--swell-dashboard-surface);
+  border: 1px solid var(--swell-dashboard-accent);
+  border-radius: 999px;
+  box-shadow: 0 0 0 4px var(--swell-dashboard-accent-soft), var(--swell-dashboard-shadow-pop);
+}
+.bulk > span {
+  margin-right: 8px;
+  padding: 6px 14px;
+  background: var(--swell-dashboard-accent-fill, var(--swell-dashboard-accent));
+  border-radius: 999px;
+  color: var(--swell-dashboard-accent-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---- fields ---- */
+/* No wider than what goes in them needs */
+.short {
+  max-width: 280px;
 }
 .fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(max(200px, 50% - 7px), 100%), 1fr));
+  gap: 16px 14px;
   align-items: start;
 }
-.searchbar {
+/* A date: the browser's own field, drawn as Swell UI's (it has none yet) */
+.field {
+  display: grid;
+  gap: 8px;
+  color: var(--swell-dashboard-text-secondary);
+  font-weight: 500;
+}
+.field small {
+  color: var(--swell-dashboard-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.field input,
+.cell-input {
+  min-width: 0;
+  height: 34px;
+  padding: 0 10px;
+  background: var(--swell-dashboard-field);
+  border: 1px solid var(--swell-dashboard-border-strong);
+  border-radius: var(--swell-dashboard-radius);
+  color: var(--swell-dashboard-text);
+  font: 13px var(--swell-dashboard-font);
+}
+:is(.field input, .cell-input):focus-within {
+  outline: none;
+  border-color: var(--swell-dashboard-accent);
+  box-shadow: 0 0 0 3px var(--swell-dashboard-accent-soft);
+}
+.cell-input {
+  width: 108px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.cell-input.sku {
+  width: 100%;
+  text-align: left;
+}
+table.data td:has(.cell-input) {
+  padding-block: 6px;
+}
+/* A quote's total beside the field that prices its other lines */
+.totals {
   display: flex;
   flex-wrap: wrap;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px 40px;
+  padding: 16px 18px;
+  border-top: 1px solid var(--swell-dashboard-border);
+}
+.totals > :first-child {
+  flex: 0 1 280px;
+}
+.totals dl {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 24px;
+  margin-left: auto;
+  color: var(--swell-dashboard-text-secondary);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.totals .sum {
+  color: var(--swell-dashboard-text);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+/* ---- dialogs ---- */
+dialog {
+  width: min(560px, calc(100% - 32px));
+  max-height: 76vh;
+  margin: 12vh auto auto;
+  padding: 0;
+  overflow: hidden;
+  background: var(--swell-dashboard-surface);
+  border: 0;
+  border-radius: var(--swell-dashboard-radius-lg);
+  box-shadow: var(--swell-dashboard-shadow-pop);
+  color: var(--swell-dashboard-text);
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+dialog::backdrop {
+  background: rgb(0 0 0 / 0.42);
+}
+dialog h2 {
+  padding: 16px 52px 12px 18px;
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.dialog-body {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 20px;
+  align-content: start;
+  padding: 4px 18px 18px;
+  overflow-y: auto;
+}
+.dialog-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 8px;
-  align-items: end;
+  padding: 12px 18px;
+  border-top: 1px solid var(--swell-dashboard-border);
 }
-.searchbar > swell-input {
-  flex: 1 1 240px;
-  max-width: 360px;
-}
-button.link {
+.close {
+  position: absolute;
+  top: 13px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
   background: none;
   border: 0;
-  padding: 0;
-  font: inherit;
-  color: inherit;
-  text-decoration: underline;
+  border-radius: var(--swell-dashboard-radius);
+  color: var(--swell-dashboard-muted);
   cursor: pointer;
 }
+.close:hover {
+  background: var(--swell-dashboard-hover);
+  color: var(--swell-dashboard-text);
+}
+.close svg,
+.chip svg {
+  width: 14px;
+  fill: none;
+  stroke: currentcolor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+/* One record of a list, at the side of the window */
+dialog.side {
+  width: min(520px, 100%);
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0 0 0 auto;
+  border-left: 1px solid var(--swell-dashboard-border);
+  border-radius: 0;
+}
+dialog.side h2 {
+  border-bottom: 1px solid var(--swell-dashboard-border);
+}
+dialog.side .dialog-body {
+  padding-top: 16px;
+}
+/* What a dangerous question does, in red */
+dialog swell-button[variant="destructive"]:not([appearance]) {
+  background: var(--swell-dashboard-danger);
+  border-color: transparent;
+  color: var(--swell-dashboard-surface);
+}
+/* A table in a dialog has the dialog's own edges */
+dialog table.data :is(th, td):first-child {
+  padding-left: 0;
+}
+dialog table.data :is(th, td):last-child {
+  padding-right: 0;
+}
+.quote {
+  padding: 10px 12px;
+  background: var(--swell-dashboard-raised);
+  border-radius: var(--swell-dashboard-radius);
+}
+.problems {
+  display: grid;
+  gap: 4px;
+  color: var(--swell-dashboard-text-secondary);
+}
 
-/* Dialogs: the native <dialog> in the kit's colors (Swell UI has no dialog yet) */
-dialog.sheet {
-  border: 1px solid var(--wd-line);
-  border-radius: calc(var(--wd-radius) + 4px);
-  background: var(--wd-bg);
-  color: inherit;
-  padding: 22px;
-  width: min(600px, calc(100vw - 32px));
-  max-height: calc(100vh - 48px);
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.24);
-}
-dialog.sheet::backdrop {
-  background: rgba(10, 12, 20, 0.45);
-}
-dialog.sheet h2 {
-  font-size: 18px;
-  font-weight: 650;
+/* ---- what an action did ---- */
+/* under the page's buttons, so the one to press again after a failure isn't covered */
+.toasts {
+  position: fixed;
+  top: 76px;
+  right: 16px;
+  z-index: 30;
+  max-width: min(460px, calc(100% - 32px));
 }
 .toast {
-  position: fixed;
-  right: 16px;
-  bottom: 16px;
-  z-index: 20;
-  max-width: min(440px, calc(100vw - 32px));
+  display: flex;
+  align-items: start;
+  gap: 10px;
+  padding: 10px 12px 10px 14px;
+  background: var(--swell-dashboard-surface);
+  border-radius: var(--swell-dashboard-radius);
+  box-shadow: var(--swell-dashboard-shadow-pop);
+}
+.toast::before {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-top: 6px;
+  background: var(--swell-dashboard-success);
+  border-radius: 50%;
+}
+.toast.failed::before {
+  background: var(--swell-dashboard-danger);
+}
+.toast .close {
+  position: static;
+  width: 20px;
+  height: 20px;
 }
 
-@media (max-width: 860px) {
-  .two {
-    grid-template-columns: minmax(0, 1fr);
+/* ---- gray shapes while a page loads ---- */
+.shapes {
+  display: grid;
+  gap: 14px;
+}
+.list > .shapes {
+  gap: 0;
+}
+.list > .shapes > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 44px;
+  padding: 0 18px;
+}
+.list > .shapes > div + div {
+  border-top: 1px solid var(--swell-dashboard-border);
+}
+.shape {
+  display: block;
+  height: 12px;
+  background: var(--swell-dashboard-raised);
+  border-radius: var(--swell-dashboard-radius-sm);
+  animation: wait 1.4s ease-in-out infinite;
+}
+@keyframes wait {
+  50% {
+    opacity: 0.45;
   }
-  .strip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* ---- narrow windows ---- */
+@media (max-width: 960px) {
+  table.wide .actions > .row {
+    flex-wrap: wrap;
   }
-  .strip > div:nth-child(3) {
-    border-left: 0;
-  }
-  .strip > div:nth-child(n + 3) {
-    border-top: 1px solid var(--wd-line);
+}
+@media (max-width: 760px) {
+  .page {
+    padding: 16px 16px 48px;
   }
 }
 @media (max-width: 640px) {
-  .page {
-    padding: 12px 16px 48px;
+  .page-head:has(.back) {
+    flex-direction: column;
+    align-items: stretch;
   }
-  table.data.wide {
-    min-width: 620px;
+  .sections {
+    margin-inline: -16px;
+    padding-inline: 4px;
   }
-  table.data.wide td,
-  table.data.wide th {
-    white-space: nowrap;
+  .strip {
+    grid-template-columns: 1fr 1fr;
   }
-  table.data th,
-  table.data td {
-    padding: 10px 12px;
+  .page > .strip > div:nth-child(odd) {
+    padding-left: 1px;
   }
-  .panel-head,
-  .panel-body:not(.flush),
-  .rows li {
-    padding-left: 14px;
-    padding-right: 14px;
+  .views,
+  .search {
+    flex: 1 1 100%;
+  }
+  .rows > li:not(.todo > li) {
+    flex-wrap: wrap;
+  }
+  .rows > li:not(.todo > li) > :last-child {
+    text-align: left;
+  }
+  .toasts {
+    top: 12px;
+    left: 16px;
+    max-width: none;
+  }
+  /* A row of a table: its first cell, then the rest under it, each with its name */
+  table.data,
+  table.data tbody {
+    display: block;
+  }
+  table.data thead:not(:has(input)) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* of the headings only the box that selects every row stays */
+  table.data thead:has(input) :is(tr, th.check) {
+    display: flex;
+    gap: 10px;
+    width: auto;
+  }
+  table.data th.check {
+    padding: 10px 16px;
+  }
+  table.data th.check::after {
+    content: "Select all";
+  }
+  table.data th.check ~ th {
+    display: none;
+  }
+  table.data tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 14px;
+    align-items: baseline;
+    padding: 12px 16px;
+  }
+  dialog table.data tbody tr {
+    padding-inline: 0;
+  }
+  table.data tbody tr:has(.check) {
+    position: relative;
+    padding-left: 41px;
+  }
+  table.data :is(thead:has(input) + tbody tr, tbody tr + tr) {
+    border-top: 1px solid var(--swell-dashboard-border);
+  }
+  table.data tbody td:is(*, :first-child, :last-child, .num) {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  table.data td:first-child,
+  table.data .check + td {
+    flex: 1 1 100%;
+  }
+  table.data td.check {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    width: auto;
+  }
+  table.data td[data-label]::before {
+    content: attr(data-label) " ";
+    color: var(--swell-dashboard-muted);
+  }
+  table.data td[data-label] {
+    font-size: 12.5px;
+  }
+  table.data td[data-label] .sub {
+    display: inline;
+    margin-left: 6px;
+  }
+  table.data td.none {
+    display: none;
+  }
+  table.data td.actions {
+    flex-basis: 100%;
+    padding-top: 6px;
+  }
+  table.data .actions > .row {
+    justify-content: flex-start;
+  }
+  table.data tr:has(.cell-input) {
+    row-gap: 8px;
+  }
+  table.data td:has(.cell-input) {
+    flex: 1 1 110px;
+  }
+  table.data td:has(.sku) {
+    flex-basis: 100%;
+  }
+  table.data td:has(.cell-input) ~ .actions {
+    flex: none;
+    align-self: end;
+    width: auto;
+  }
+  table.data td[data-label]:has(.cell-input)::before {
+    display: block;
+    margin-bottom: 4px;
+  }
+  .cell-input {
+    display: block;
+    width: 100%;
+    text-align: left;
+  }
+  dialog:not(.side) {
+    max-height: 88vh;
+    margin: auto 0 0;
+    width: 100%;
+    max-width: none;
+    border-radius: var(--swell-dashboard-radius-lg) var(--swell-dashboard-radius-lg) 0 0;
   }
 }
-
-.problems {
-  margin: 0;
-  padding-left: 18px;
-  display: grid;
-  gap: 4px;
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: rise 180ms ease-out;
+  }
+  dialog.side[open] {
+    animation-name: slide;
+  }
+  .bulk {
+    animation: rise 180ms ease-out;
+  }
 }
-
-.vat-status {
-  margin: 0;
+@media (prefers-reduced-motion: reduce) {
+  .shape {
+    animation: none;
+  }
 }
-.vat-status swell-badge {
-  margin-right: 4px;
-  vertical-align: 1px;
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes slide {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
 }

@@ -1,7 +1,8 @@
 "use client";
 
 import { SwellButton } from "@swell/swell-ui/react";
-import { Badge, Empty, formatDate, Loading, Shell, useApi } from "./shared";
+import { Shell } from "./frame";
+import { Badge, Dash, Empty, formatDate, List, plural, useApi } from "./shared";
 
 interface PriceList {
   id: string; name: string; group: string; discount_percent?: number | null; rounding?: string; status?: string; applied_count?: number;
@@ -18,30 +19,16 @@ export const LIST_STATUS: Record<string, { label: string; type?: "success" | "wa
 };
 
 export default function PricesPage() {
-  const { data, error } = useApi<{ results: PriceList[] }>("/prices");
+  const lists = useApi<{ results: PriceList[] }>("/prices");
   return (
-    <Shell
-      title="Group prices"
-      current="/prices"
-      actions={
-        <SwellButton size="small" href="/prices/new">
-          New price list
-        </SwellButton>
-      }
-    >
+    <Shell current="/prices" actions={<SwellButton href="/prices/new">New price list</SwellButton>}>
       <p className="lead">
         A price list gives a customer group its own prices: a percent off retail, rounded as you like, plus prices for single SKUs and quantity tiers.
         Applying it writes them into your products, so your storefront and checkout show them to that group.
       </p>
-      {!data ? (
-        <Loading error={error} />
-      ) : !data.results.length ? (
-        <div className="table-wrap">
-          <Empty>No price lists yet. Create one for your wholesale customer group.</Empty>
-        </div>
-      ) : (
-        <div className="table-wrap">
-          <table className="data wide">
+      <List of={lists} noun="price list" empty={(d) => (d.results.length ? null : <Empty title="No price lists yet" action={<SwellButton variant="secondary" href="/prices/new">New price list</SwellButton>}>Create one for your wholesale customer group.</Empty>)}>
+        {(d) => (
+          <table className="data">
             <thead>
               <tr>
                 <th>Price list</th>
@@ -52,7 +39,7 @@ export default function PricesPage() {
               </tr>
             </thead>
             <tbody>
-              {data.results.map((l) => {
+              {d.results.map((l) => {
                 const status = LIST_STATUS[l.status || "idle"] ?? { label: l.status ?? "" };
                 return (
                   <tr key={l.id}>
@@ -61,26 +48,29 @@ export default function PricesPage() {
                         {l.name || "Untitled"}
                       </a>
                     </td>
-                    <td>{l.group}</td>
-                    <td className="num">{l.discount_percent ? `${l.discount_percent}%` : <span className="muted">–</span>}</td>
-                    <td className="num">{l.sku_count || <span className="muted">–</span>}</td>
+                    <td data-label="Group">{l.group}</td>
+                    <td className={l.discount_percent ? "num" : "num none"} data-label="Off retail">
+                      {l.discount_percent ? `${l.discount_percent}%` : <Dash />}
+                    </td>
+                    <td className={l.sku_count ? "num" : "num none"} data-label="SKU prices">
+                      {l.sku_count || <Dash />}
+                    </td>
                     <td>
                       <Badge type={status.type}>{status.label}</Badge>
                       {l.status === "done" && l.date_applied && (
                         <span className="sub">
-                          {formatDate(l.date_applied)} · {l.applied_count ?? 0} {l.applied_count === 1 ? "product" : "products"}
+                          {formatDate(l.date_applied)} · {plural(l.applied_count ?? 0, "product")}
                         </span>
                       )}
-                      {l.status === "failed" && l.error && <span className="sub warn">{l.error}</span>}
+                      {l.status === "failed" && l.error && <span className="sub late">{l.error}</span>}
                     </td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
-        </div>
-      )}
+        )}
+      </List>
     </Shell>
   );
 }
-

@@ -3,8 +3,10 @@
 //   node scripts/admin-shots.mjs [--out /path/to/folder] [--only overview,company-pay] [--widths 1280] [--schemes light]
 //
 // Starts the frontend's dev server (frontend/, vite), opens each page in headless Chrome (playwright-core) and answers
-// every /app-api/admin/* call in the browser from the fixtures below, so nothing reaches a store. Writes <shot>-<width>-<scheme>.png at 1280 and 390 wide, light and dark: every page,
-// its empty state, its dialogs, and the loading and error states. Exits 1 when a page throws or scrolls sideways.
+// every /app-api/admin/* call in the browser from the fixtures below, so nothing reaches a store. The dashboard's
+// standard look comes from scripts/dashboard-look/, a copy of what Swell serves at /.swell/ui/v1/ on the app's address.
+// Writes <shot>-<width>-<scheme>.png at 1280 and 390 wide, light and dark: every page, its empty state, its dialogs, and
+// the loading and error states. Exits 1 when a page throws or scrolls sideways.
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -134,14 +136,31 @@ const NO_COMPANY = {
     { id: 'a00000000000000000000003', name: 'Dockside Provisions', email: 'buying@docksideprovisions.com', type: 'business', group: 'distributor', order_count: 0, date_created: day(-3) },
   ],
 };
+// many rows, long names, and a price list while it's applied and after it stopped
+const MANY_QUOTES = {
+  results: Array.from({ length: 25 }, (_, i) => ({ id: `q${i}`, number: `Q-${980 - i}`, status: i % 3 ? 'expired' : 'declined', customer: ['Maya Okafor', 'Jon Reyes', 'Priya Shah', 'The Northwest Independent Grocers and Provisioners Cooperative'][i % 4], item_count: 1 + (i % 9), total_requested: 340 + i * 97, total: i % 3 ? 310 + i * 90 : null, currency: 'USD', date_created: day(-60 - i * 3) })),
+  count: 63, page: 2, pages: 3, counts: { requested: 2, quoted: 1, accepted: 1, ordered: 1249, closed: 63 },
+};
+const LONG = 'The Northwest Independent Grocers, Bakers and Provisioners Cooperative Association of Greater Portland';
+const LONG_COMPANY = {
+  ...API[`/companies/${COMPANY.id}`],
+  company: { ...COMPANY, name: LONG, terms_hold: true, certificate: { ...COMPANY.certificate, expires: day(-3) }, locations: [{ ...COMPANY.locations[0], name: 'Central distribution warehouse and returns desk', address2: 'Building 14, Loading dock B, second entrance on the left' }] },
+  members: [{ id: 'a1', first_name: 'Maximiliana', last_name: 'Featherstonehaugh-Okafor', email: 'maximiliana.featherstonehaugh-okafor@northwest-independent-grocers.example', role: 'admin' }],
+};
+const priceList = (changes) => ({ ...API['/prices/p1'], list: { ...API['/prices/p1'].list, ...changes } });
 
 const PAGES = [
   { name: 'overview', path: '/' },
   { name: 'overview-empty', path: '/', api: { '/overview': { applications: { waiting: 0, oldest: null }, quotes: { to_price: 0 }, aging: { current: 0, d1_30: 0, d31_60: 0, d60: 0, total: 0, overdue: 0, overdue_count: 0 }, revenue: { this_month: 0, last_month: 0 }, top: [] } } },
+  { name: 'overview-clear', path: '/', api: { '/overview': { ...API['/overview'], applications: { waiting: 0, oldest: null }, quotes: { to_price: 0 }, aging: { current: 3180, d1_30: 0, d31_60: 0, d60: 0, total: 3180, overdue: 0, overdue_count: 0 } } } },
   { name: 'overview-loading', path: '/', slow: true },
   { name: 'overview-error', path: '/', fail: true },
   { name: 'applications', path: '/applications' },
   { name: 'applications-empty', path: '/applications', api: { '/applications': { ...empty, counts: { new: 0, approved: 0, declined: 0 } } } },
+  { name: 'applications-approved', path: '/applications?tab=approved', api: { '/applications': { ...API['/applications'], results: [app(1, 'Pine & Rye Bakery', 'approved', { company_id: 'd2' }), app(2, 'Tidewater Grocers', 'approved', { company_id: 'd3' })], count: 12 } } },
+  { name: 'applications-nomatch', path: '/applications?search=zebra' },
+  { name: 'applications-error', path: '/applications', fail: true },
+  { name: 'applications-loading', path: '/applications', slow: true },
   { name: 'applications-selected', path: '/applications', act: async (page) => { await page.locator('table.data tbody input[type=checkbox]').nth(0).check(); await page.locator('table.data tbody input[type=checkbox]').nth(1).check(); } },
   { name: 'application-dialog', path: '/applications', act: async (page) => { await page.locator('table.data a.rowlink').first().click(); await page.waitForSelector('dialog[open] dl.facts'); } },
   { name: 'application-vat', path: '/applications', api: { '/applications/e1': { ...API['/applications/e1'], application: { ...API['/applications/e1'].application, company: 'Hafen Kaffee', city: 'Lyon', country: 'France', tax_id: '', vat_number: 'FR12345678901', vat_status: 'valid', vat_name: 'HAFEN KAFFEE SARL', vat_checked_at: day(-1), vat_consultation: 'WAPIAAAA1B2C3' } } }, act: async (page) => { await page.locator('table.data a.rowlink').first().click(); await page.waitForSelector('dialog[open] dl.facts'); } },
@@ -153,16 +172,20 @@ const PAGES = [
   { name: 'invite-no-terms', path: '/applications', api: { '/invites': { ...API['/invites'], terms_ready: false } }, act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-select'); } },
   { name: 'invite-csv', path: '/applications', act: async (page) => {
     await page.locator('.page-head swell-button').click();
-    await page.locator('dialog[open] [role=tab]', { hasText: 'Paste CSV' }).click();
+    await page.locator('dialog[open] swell-radio-option', { hasText: 'Paste CSV' }).click();
     await page.locator('dialog[open] swell-textarea textarea').fill('email,company,first_name,last_name,group,net_days,credit_limit\njo@pineandrye.com,Pine & Rye Bakery,Jo,Rivera,trade,30,2500\norders@tidewater.coffee,Tidewater Coffee,,,,,\nhello@alder,Alder Kitchen,,,,,\nmaya@harborstreetcafe.com,Harbor Street Café,,,,,');
     await page.locator('dialog[open] swell-button', { hasText: 'Check' }).click();
     await page.waitForSelector('dialog[open] ul.problems');
   } },
   { name: 'quotes', path: '/quotes' },
   { name: 'quotes-empty', path: '/quotes', api: { '/quotes': { ...empty, counts: { requested: 0, quoted: 0, accepted: 0, ordered: 0, closed: 0 } } } },
+  { name: 'quotes-many', path: '/quotes?tab=closed&page=2', api: { '/quotes': MANY_QUOTES } },
   { name: 'quote-new', path: '/quotes', act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-lookup'); await page.locator('dialog[open] swell-lookup input').pressSequentially('gro', { delay: 60 }); await page.waitForTimeout(500); } },
   { name: 'quote-new-chosen', path: '/quotes', act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-lookup'); await page.locator('dialog[open] swell-lookup input').pressSequentially('gro', { delay: 60 }); await page.waitForTimeout(500); await page.locator('dialog[open] swell-lookup-option').first().click(); await page.locator('dialog[open] swell-textarea textarea').fill('ESP-HOUSE-1K 24\nCUP-12-1000 4'); } },
   { name: 'quote', path: '/quotes/b1' },
+  { name: 'quote-loading', path: '/quotes/b1', slow: true },
+  { name: 'quote-error', path: '/quotes/b1', fail: true },
+  { name: 'quote-saved', path: '/quotes/b1', api: { 'POST /quotes/b1': { id: 'b1' } }, act: async (page) => { await page.locator('swell-button', { hasText: 'Save draft' }).click(); await page.waitForSelector('.toast'); } },
   { name: 'quote-sent', path: '/quotes/b1', api: { '/quotes/b1': { quote: { ...QUOTE, status: 'accepted', total: 852, reply: 'Happy to do $19.50 on the beans at 24 and up.', date_quoted: day(-1), date_expires: day(13), items: QUOTE.items.map((it, i) => ({ ...it, price_quoted: i ? 96 : 19.5 })) }, company: { id: COMPANY.id, name: COMPANY.name, group: 'trade' } } } },
   { name: 'companies', path: '/companies' },
   { name: 'companies-empty', path: '/companies', api: { '/companies': empty } },
@@ -174,27 +197,33 @@ const PAGES = [
   { name: 'companies-mine-unlinked', path: '/companies?tab=mine', api: { '/companies': { ...empty, my_rep: null, rep: null } } },
   { name: 'companies-rep', path: '/companies?rep=e00000000000000000000002', api: { '/companies': { ...API['/companies'], results: API['/companies'].results.filter((c) => c.rep === 'Priya Shah'), count: 1, rep: { id: 'e00000000000000000000002', name: 'Priya Shah' } } } },
   { name: 'company', path: `/companies/${COMPANY.id}` },
-  { name: 'company-remove-notice', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], credit_notices: true } }, act: async (page) => { await page.locator('.panel', { hasText: 'Payment terms' }).locator('swell-button', { hasText: 'Remove terms' }).click(); await page.waitForSelector('dialog[open] swell-textarea'); await page.locator('dialog[open] swell-textarea textarea').fill('Two invoices were paid more than 60 days late this year.'); } },
-  { name: 'company-lower-limit', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], credit_notices: true } }, act: async (page) => { await page.locator('.panel', { hasText: 'Payment terms' }).locator('swell-button', { hasText: 'Change terms' }).click(); await page.waitForSelector('dialog[open] swell-input'); await page.locator('dialog[open] swell-input input').nth(1).fill('2000'); await page.waitForSelector('dialog[open] swell-textarea'); } },
-  { name: 'company-vat', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], company: { ...COMPANY, log: [], vat_number: 'FR12345678901', vat_status: 'valid', vat_name: 'HAFEN KAFFEE SARL', vat_checked_at: day(-1), vat_consultation: 'WAPIAAAA1B2C3' }, vat: { enabled: true } } }, act: async (page) => { await page.locator('.panel', { hasText: 'VAT number' }).scrollIntoViewIfNeeded(); } },
-  { name: 'company-vat-down', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], company: { ...COMPANY, log: [], vat_number: 'FR12345678901', vat_status: 'unavailable', vat_checked_at: day(0) }, vat: { enabled: true } } }, act: async (page) => { await page.locator('.panel', { hasText: 'VAT number' }).scrollIntoViewIfNeeded(); } },
-  { name: 'company-vat-new', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], company: { ...COMPANY, log: [] }, vat: { enabled: true } } }, act: async (page) => { await page.locator('.panel', { hasText: 'VAT number' }).scrollIntoViewIfNeeded(); await page.locator('.panel', { hasText: 'VAT number' }).locator('swell-input input').fill('fr 123 456 789 01'); } },
+  { name: 'company-long', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: LONG_COMPANY } },
+  { name: 'company-remove', path: `/companies/${COMPANY.id}`, act: async (page) => { await page.locator('swell-button', { hasText: 'Remove terms' }).click(); await page.waitForSelector('dialog[open]'); } },
+  { name: 'company-remove-notice', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], credit_notices: true } }, act: async (page) => { await page.locator('.card', { hasText: 'Payment terms' }).locator('swell-button', { hasText: 'Remove terms' }).click(); await page.waitForSelector('dialog[open] swell-textarea'); await page.locator('dialog[open] swell-textarea textarea').fill('Two invoices were paid more than 60 days late this year.'); } },
+  { name: 'company-lower-limit', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], credit_notices: true } }, act: async (page) => { await page.locator('.card', { hasText: 'Payment terms' }).locator('swell-button', { hasText: 'Change terms' }).click(); await page.waitForSelector('dialog[open] swell-input'); await page.locator('dialog[open] swell-input input').nth(1).fill('2000'); await page.waitForSelector('dialog[open] swell-textarea'); } },
+  { name: 'company-vat', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], company: { ...COMPANY, log: [], vat_number: 'FR12345678901', vat_status: 'valid', vat_name: 'HAFEN KAFFEE SARL', vat_checked_at: day(-1), vat_consultation: 'WAPIAAAA1B2C3' }, vat: { enabled: true } } }, act: async (page) => { await page.locator('.card', { hasText: 'VAT number' }).scrollIntoViewIfNeeded(); } },
+  { name: 'company-vat-down', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], company: { ...COMPANY, log: [], vat_number: 'FR12345678901', vat_status: 'unavailable', vat_checked_at: day(0) }, vat: { enabled: true } } }, act: async (page) => { await page.locator('.card', { hasText: 'VAT number' }).scrollIntoViewIfNeeded(); } },
+  { name: 'company-vat-new', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { ...API[`/companies/${COMPANY.id}`], company: { ...COMPANY, log: [] }, vat: { enabled: true } } }, act: async (page) => { await page.locator('.card', { hasText: 'VAT number' }).scrollIntoViewIfNeeded(); await page.locator('.card', { hasText: 'VAT number' }).locator('swell-input input').fill('fr 123 456 789 01'); } },
   { name: 'company-no-terms', path: `/companies/${COMPANY.id}`, api: { [`/companies/${COMPANY.id}`]: { company: { ...COMPANY, net_days: null, credit_limit: null, credit_used: 0, tax_exempt: false, certificate: null, terms_granted_at: null, notes: '', log: [] }, terms: { eligible: false, netDays: null, limit: null, hold: false, used: 0, available: null }, members: [{ id: 'a1', first_name: 'Maya', last_name: 'Okafor', email: 'maya@harborstreetcafe.com', role: 'admin' }], invoices: [], quotes: [], defaults: { net_days: 30, terms_method: null }, reps: [], vat: { enabled: false } } } },
   { name: 'company-terms', path: `/companies/${COMPANY.id}`, act: async (page) => { await page.locator('swell-button', { hasText: 'Change terms' }).click(); await page.waitForSelector('dialog[open] swell-input'); } },
   { name: 'company-pay', path: `/companies/${COMPANY.id}#pay`, act: async (page) => { await page.waitForSelector('dialog[open] .cell-input'); await page.locator('dialog[open] button.link').first().click(); } },
   { name: 'reps', path: '/reps' },
   { name: 'reps-empty', path: '/reps', api: { '/reps': { results: [], can_link: true, max: 100 } } },
+  { name: 'reps-add', path: '/reps', act: async (page) => { await page.locator('.page-head swell-button').click(); await page.waitForSelector('dialog[open] swell-input'); } },
   { name: 'reps-edit', path: '/reps', act: async (page) => { await page.locator('table.data swell-button', { hasText: 'Edit' }).first().click(); await page.waitForSelector('dialog[open] swell-input'); } },
   { name: 'reps-delete', path: '/reps', act: async (page) => { await page.locator('table.data swell-button', { hasText: 'Delete' }).first().click(); await page.waitForSelector('dialog[open] swell-button'); } },
   { name: 'reps-loading', path: '/reps', slow: true },
   { name: 'invoices', path: '/invoices' },
   { name: 'invoices-shipping', path: '/invoices', api: { '/invoices': { ...API['/invoices'], results: [...API['/invoices'].results.slice(0, 3), { ...API['/invoices'].results[3], date_due: null, due_after_shipping: 30 }] } } },
-  { name: 'invoices-accounting', path: '/invoices', api: { '/invoices': { ...API['/invoices'], accounting: { installed: ['xero'], method: 'net_terms' } } }, act: async (page) => { await page.locator('.panel', { hasText: 'Accounting' }).scrollIntoViewIfNeeded(); } },
-  { name: 'invoices-no-accounting', path: '/invoices', api: { '/invoices': { ...API['/invoices'], accounting: { installed: [], method: 'net_terms' } } }, act: async (page) => { await page.locator('.panel', { hasText: 'Accounting' }).scrollIntoViewIfNeeded(); } },
+  { name: 'invoices-accounting', path: '/invoices', api: { '/invoices': { ...API['/invoices'], accounting: { installed: ['xero'], method: 'net_terms' } } }, act: async (page) => { await page.locator('.card', { hasText: 'Accounting' }).scrollIntoViewIfNeeded(); } },
+  { name: 'invoices-no-accounting', path: '/invoices', api: { '/invoices': { ...API['/invoices'], accounting: { installed: [], method: 'net_terms' } } }, act: async (page) => { await page.locator('.card', { hasText: 'Accounting' }).scrollIntoViewIfNeeded(); } },
   { name: 'invoices-empty', path: '/invoices', api: { '/invoices': { results: [], aging: { current: 0, d1_30: 0, d31_60: 0, d60: 0, total: 0, overdue: 0 } } } },
   { name: 'prices', path: '/prices' },
   { name: 'prices-empty', path: '/prices', api: { '/prices': { results: [] } } },
   { name: 'price', path: '/prices/p1' },
+  { name: 'price-running', path: '/prices/p1', api: { '/prices/p1': priceList({ status: 'running', applied_count: 100 }) } },
+  { name: 'price-failed', path: '/prices/p1', api: { '/prices/p1': priceList({ status: 'failed', applied_count: 50, error: 'Stopped after 50 products: a product could not be saved. Apply prices again to go on.' }) } },
+  { name: 'price-delete', path: '/prices/p1', act: async (page) => { await page.locator('swell-button', { hasText: 'Delete price list' }).click(); await page.waitForSelector('dialog[open]'); } },
   { name: 'price-new', path: '/prices/new' },
   { name: 'price-paste', path: '/prices/p1', act: async (page) => { await page.locator('swell-button', { hasText: 'Paste CSV' }).click(); await page.waitForSelector('dialog[open] swell-textarea'); await page.locator('dialog[open] swell-textarea textarea').fill('sku,price,min_qty\nCUP-12-1000,86,10\nLID-12-1000,24.50\nnot a line'); } },
 ].filter((p) => !only.length || only.includes(p.name) || only.includes(p.name.split('-')[0]));
@@ -230,12 +259,13 @@ try {
           if (body?.results && search) body = { ...body, results: body.results.filter((r) => JSON.stringify(r).toLowerCase().includes(search)) };
           return route.fulfill(body ? { status: 200, contentType: 'application/json', body: JSON.stringify(body) } : { status: 404, contentType: 'application/json', body: JSON.stringify({ error: `No stand-in data for ${key}` }) });
         });
+        await context.route('**/.swell/ui/v1/*', (route) => route.fulfill({ path: join(ROOT, 'scripts/dashboard-look', new URL(route.request().url()).pathname.split('/').pop()) }));
         const page = await context.newPage();
         const problems = [];
         page.on('pageerror', (e) => problems.push(String(e).split('\n')[0]));
         try {
           await page.goto(`${base}${path}`, { waitUntil: shot.slow ? 'load' : 'networkidle', timeout: 60_000 });
-          await page.waitForSelector(shot.slow ? 'main.page swell-skeleton' : shot.fail ? 'main.page swell-status' : 'main.page table.data, main.page .stat, main.page .empty, main.page .panel', { timeout: 30_000 });
+          await page.waitForSelector(shot.slow ? 'main.page .shape' : shot.fail ? 'main.page [role=alert]' : 'main.page :is(table.data, .empty, dl)', { timeout: 30_000 });
           await page.waitForTimeout(600);
           if (shot.act) {
             await shot.act(page);

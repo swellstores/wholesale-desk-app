@@ -1,15 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { flushSync } from "react-dom";
 import { SwellButton } from "@swell/swell-ui/react";
-import { api, Badge, Dialog, Empty, formatDate, Loading, Pager, Shell, Tabs, TextArea, TextField, useApi, useNotice, useQueryState, VatStatus } from "./shared";
+import { RowShapes, Shell } from "./frame";
+import { api, Badge, Cancel, Dialog, Empty, Failed, focusTitle, formatDate, formatDay, List, NoMatch, plural, Search, TextArea, TextField, useApi, useNotice, useQueryState, useWork, VatStatus, Views } from "./shared";
 import { InviteDialog, InvitesTable, type InviteList } from "./invites";
 
 interface Application {
   id: string; company: string; first_name: string; last_name: string; email: string; business_type?: string;
   city?: string; country?: string; status: "new" | "approved" | "declined"; date_created: string; permit?: string; company_id?: string;
 }
-interface List { results: Application[]; count: number; page: number; pages: number; counts: Record<string, number>; credit_notices?: boolean }
+interface ApplicationList { results: Application[]; count: number; page: number; pages: number; counts: Record<string, number>; credit_notices?: boolean }
 interface Detail { application: Record<string, any>; account: Record<string, any> | null; orders: Record<string, any>[] }
 
 const STATUS = { new: { label: "New", type: "warning" as const }, approved: { label: "Approved", type: "success" as const }, declined: { label: "Declined", type: undefined } };
@@ -17,41 +19,45 @@ const STATUS = { new: { label: "New", type: "warning" as const }, approved: { la
 export default function ApplicationsPage() {
   const [params, setParams] = useQueryState();
   const tab = params.get("tab") || "new";
-  const [search, setSearch] = useState(params.get("search") || "");
+  const search = params.get("search") || "";
+  const isNew = tab === "new";
   const invitedTab = tab === "invited";
-  const { data, error, reload } = useApi<List>(invitedTab ? null : `/applications?${params}`);
-  // the store's invitations: the Invited tab, its count and the invitation form's groups
+  const applications = useApi<ApplicationList>(invitedTab ? null : `/applications?${params}`);
+  const { data, reload } = applications;
+  // the store's invitations: the Invited view, its count and the invitation form's groups
   const invites = useApi<InviteList>(`/invites?${invitedTab ? params : ""}`);
   const [inviting, setInviting] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [open, setOpen] = useState<string | null>(null);
-  const [decline, setDecline] = useState<string[] | null>(null);
-  const [reason, setReason] = useState("");
+  const [declining, setDeclining] = useState<string[] | null>(null);
+  const [approving, setApproving] = useState(false);
   const notice = useNotice();
+  // the Overview's "Invite a business" lands here with #invite
+  useEffect(() => {
+    if (window.location.hash !== "#invite") return;
+    window.history.replaceState(null, "", window.location.pathname);
+    setInviting(true);
+  }, []);
 
-  const review = (ids: string[], action: "approve" | "decline", extra: Record<string, string> = {}) =>
-    notice.run(async () => {
-      const r = await api<{ done: number }>("/applications", { ids, action, ...extra });
+  const review = async (ids: string[], action: "approve" | "decline", extra: Record<string, string> = {}) => {
+    const r = await api<{ done: number }>("/applications", { ids, action, ...extra });
+    // the dialogs close first: they'd give the focus back to a row that leaves the list
+    flushSync(() => {
       setSelected([]);
-      reload();
-      return action === "approve"
-        ? `Approved ${r.done}. They get trade prices and an email with how to sign in. Give payment terms on each company.`
-        : `Declined ${r.done}. They get an email${extra.reason ? " with your reason" : ""}.`;
+      setOpen(null);
+      setDeclining(null);
     });
-
-  return (
-    <Shell
-      title="Applications"
-      current="/applications"
-      actions={
-        <SwellButton size="small" onClick={() => setInviting(true)}>
-          Invite businesses
-        </SwellButton>
-      }
-    >
-      {notice.el}
-      <Tabs
-        label="Application status"
+    focusTitle();
+    reload();
+    return action === "approve"
+      ? `Approved ${r.done}. They get trade prices and an email with how to sign in. Give payment terms on each company.`
+      : `Declined ${r.done}. They get an email${extra.reason ? " with your reason" : ""}.`;
+  };
+  const onPage = (p: number) => setParams({ page: String(p) });
+  const bar = (
+    <>
+      <Views
+        label="Applications"
         value={tab}
         onChange={(v) => setParams({ tab: v })}
         options={[
@@ -62,234 +68,287 @@ export default function ApplicationsPage() {
           { value: "invited", label: "Invited", count: invites.data?.waiting },
         ]}
       />
-      <div className="row spread" style={{ alignItems: "flex-end" }}>
-        <form
-          className="searchbar"
-          style={{ flex: "1 1 320px" }}
-          onSubmit={(e) => {
-            e.preventDefault();
-            setParams({ search });
-          }}
-        >
-          <TextField type="search" label="Search" placeholder="Company, name or email" value={search} onChange={setSearch} />
-          <SwellButton type="submit" size="small" variant="secondary" appearance="outline">
-            Search
-          </SwellButton>
-        </form>
-        {tab === "new" && selected.length > 0 && (
-          <div className="row" role="group" aria-label="Selected applications">
-            <span className="muted small">{selected.length} selected</span>
-            <SwellButton size="small" onClick={() => review(selected, "approve")}>
-              Approve
-            </SwellButton>
-            <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => setDecline(selected)}>
-              Decline
-            </SwellButton>
-          </div>
-        )}
-      </div>
+      <Search label="Search by company, name or email" value={search} onChange={(v) => setParams({ search: v })} />
+    </>
+  );
+  const invite = <SwellButton onClick={() => setInviting(true)}>Invite businesses</SwellButton>;
+
+  return (
+    <Shell current="/applications" actions={invite}>
+      {notice.el}
       {invitedTab ? (
-        !invites.data ? (
-          <Loading error={invites.error} />
-        ) : (
-          <InvitesTable
-            data={invites.data}
-            onPage={(p) => setParams({ page: String(p) })}
-            onChanged={(message) => {
-              invites.reload();
-              notice.run(async () => message);
-            }}
-          />
-        )
-      ) : !data ? (
-        <Loading error={error} />
-      ) : !data.results.length ? (
-        <div className="table-wrap">
-          <Empty>{params.get("search") ? "No application matches that search." : tab === "new" ? "No applications waiting. New ones from your storefront appear here." : "Nothing here."}</Empty>
-        </div>
+        <InvitesTable
+          of={invites}
+          bar={bar}
+          search={search}
+          onClear={() => setParams({ search: null })}
+          notice={notice}
+          onPage={onPage}
+          onInvite={() => setInviting(true)}
+        />
       ) : (
-        <div className="table-wrap">
-          <table className="data wide">
-            <thead>
-              <tr>
-                {tab === "new" && (
-                  <th style={{ width: 36 }}>
-                    <input
-                      type="checkbox"
-                      aria-label="Select all"
-                      checked={selected.length === data.results.length}
-                      onChange={(e) => setSelected(e.currentTarget.checked ? data.results.map((a) => a.id) : [])}
-                    />
-                  </th>
-                )}
-                <th>Company</th>
-                <th>Contact</th>
-                <th>Location</th>
-                <th>Applied</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.results.map((a) => (
-                <tr key={a.id}>
-                  {tab === "new" && (
-                    <td>
+        <List
+          of={applications}
+          bar={bar}
+          noun="application"
+          onPage={onPage}
+          empty={(d) =>
+            d.results.length ? null : search ? (
+              <NoMatch noun="application" search={search} onClear={() => setParams({ search: null })} />
+            ) : isNew ? (
+              <Empty
+                title="No applications waiting"
+                action={
+                  <SwellButton variant="secondary" onClick={() => setInviting(true)}>
+                    Invite a business
+                  </SwellButton>
+                }
+              >
+                New ones from your storefront appear here.
+              </Empty>
+            ) : (
+              <Empty title={tab === "all" ? "No applications yet" : `No ${tab} applications`} />
+            )
+          }
+        >
+          {(d) => (
+            <table className="data">
+              <thead>
+                <tr>
+                  {isNew && (
+                    <th className="check">
                       <input
                         type="checkbox"
-                        aria-label={`Select ${a.company}`}
-                        checked={selected.includes(a.id)}
-                        onChange={(e) => setSelected(e.currentTarget.checked ? [...selected, a.id] : selected.filter((x) => x !== a.id))}
+                        aria-label="Select all"
+                        checked={d.results.every((a) => selected.includes(a.id))}
+                        onChange={(e) => setSelected(e.currentTarget.checked ? d.results.map((a) => a.id) : [])}
                       />
-                    </td>
+                    </th>
                   )}
-                  <td>
-                    <a
-                      className="rowlink"
-                      href={`#${a.id}`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setOpen(a.id);
-                      }}
-                    >
-                      {a.company}
-                    </a>
-                    {(a.business_type || a.permit) && <span className="sub">{[a.business_type, a.permit ? "Certificate on file" : ""].filter(Boolean).join(" · ")}</span>}
-                  </td>
-                  <td>
-                    {a.first_name} {a.last_name}
-                    <span className="sub">{a.email}</span>
-                  </td>
-                  <td>{[a.city, a.country].filter(Boolean).join(", ")}</td>
-                  <td className="nowrap">{formatDate(a.date_created)}</td>
-                  <td>
-                    <Badge type={STATUS[a.status]?.type}>{STATUS[a.status]?.label ?? a.status}</Badge>
-                    {a.company_id && (
-                      <span className="sub">
-                        <a href={`/companies/${a.company_id}`}>View company</a>
-                      </span>
-                    )}
-                  </td>
+                  <th>Company</th>
+                  <th>Contact</th>
+                  <th>Location</th>
+                  <th>Applied</th>
+                  {!isNew && <th>Status</th>}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {d.results.map((a) => {
+                  const where = [a.city, a.country].filter(Boolean).join(", ");
+                  return (
+                    <tr key={a.id}>
+                      {isNew && (
+                        <td className="check">
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${a.company}`}
+                            checked={selected.includes(a.id)}
+                            onChange={(e) => setSelected(e.currentTarget.checked ? [...selected, a.id] : selected.filter((x) => x !== a.id))}
+                          />
+                        </td>
+                      )}
+                      <td>
+                        <a
+                          className="rowlink"
+                          href={`#${a.id}`}
+                          onClick={(e) => {
+                            e.preventDefault();
+                            setOpen(a.id);
+                          }}
+                        >
+                          {a.company}
+                        </a>
+                        {(a.business_type || a.permit) && <span className="sub">{[a.business_type, a.permit ? "Certificate on file" : ""].filter(Boolean).join(" · ")}</span>}
+                      </td>
+                      <td>
+                        {a.first_name} {a.last_name}
+                        <span className="sub">{a.email}</span>
+                      </td>
+                      <td className={where ? undefined : "none"}>{where}</td>
+                      <td className="nowrap" data-label="Applied">
+                        {formatDate(a.date_created)}
+                      </td>
+                      {!isNew && (
+                        <td>
+                          <span className="row">
+                            <Badge type={STATUS[a.status]?.type}>{STATUS[a.status]?.label ?? a.status}</Badge>
+                            {a.company_id && <a href={`/companies/${a.company_id}`}>View company</a>}
+                          </span>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          )}
+        </List>
       )}
-      {data && !invitedTab && <Pager page={data.page} pages={data.pages} onPage={(p) => setParams({ page: String(p) })} />}
-
-      <InviteDialog
-        open={inviting}
-        data={invites.data ?? null}
-        onClose={() => setInviting(false)}
-        onSent={(message) => {
-          setInviting(false);
-          invites.reload();
-          notice.run(async () => message);
-        }}
-      />
-
-      <ApplicationDialog id={open} onClose={() => setOpen(null)} onApprove={(id, group) => review([id], "approve", group ? { group } : {}).then(() => setOpen(null))} onDecline={(id) => setDecline([id])} />
-
-      <Dialog open={decline !== null} title={decline && decline.length > 1 ? `Decline ${decline.length} applications` : "Decline application"} onClose={() => setDecline(null)}>
-        {data?.credit_notices ? (
-          <p className="muted">The applicant gets an email saying the application wasn't approved, with your reasons and the Equal Credit Opportunity Act notice. The decision is kept.</p>
-        ) : (
-          <p className="muted">The applicant gets an email saying the application wasn't approved, with your reason if you give one.</p>
-        )}
-        <TextArea label={data?.credit_notices ? "Reasons" : "Reason (optional)"} value={reason} onChange={setReason} />
-        <div className="row">
+      {isNew && selected.length > 0 && (
+        <div className="bulk" role="group" aria-label="Selected applications">
+          <span role="status">{selected.length} selected</span>
           <SwellButton
-            size="small"
-            variant="destructive"
-            disabled={Boolean(data?.credit_notices) && !reason.trim()}
+            loading={approving}
             onClick={async () => {
-              const ids = decline ?? [];
-              setDecline(null);
-              setOpen(null);
-              await review(ids, "decline", reason ? { reason } : {});
-              setReason("");
+              setApproving(true);
+              await notice.run(() => review(selected, "approve"));
+              setApproving(false);
             }}
           >
+            Approve
+          </SwellButton>
+          <SwellButton variant="secondary" onClick={() => setDeclining(selected)}>
             Decline
           </SwellButton>
-          <SwellButton size="small" variant="secondary" appearance="plain" onClick={() => setDecline(null)}>
-            Cancel
+          <SwellButton
+            variant="secondary"
+            appearance="plain"
+            onClick={() => {
+              setSelected([]);
+              focusTitle();
+            }}
+          >
+            Clear
           </SwellButton>
         </div>
-      </Dialog>
+      )}
+
+      {inviting && (
+        <InviteDialog
+          of={invites}
+          onClose={() => setInviting(false)}
+          onSent={(message) => {
+            setInviting(false);
+            invites.reload();
+            notice.say(message);
+          }}
+        />
+      )}
+      {open && (
+        <ApplicationPanel
+          id={open}
+          onClose={() => setOpen(null)}
+          onApprove={async (group) => notice.say(await review([open], "approve", group ? { group } : {}))}
+          onDecline={() => setDeclining([open])}
+        />
+      )}
+      {declining && (
+        <DeclineDialog
+          count={declining.length}
+          notices={Boolean(data?.credit_notices)}
+          onClose={() => setDeclining(null)}
+          onDecline={async (reason) => notice.say(await review(declining, "decline", reason ? { reason } : {}))}
+        />
+      )}
     </Shell>
   );
 }
 
-function ApplicationDialog({ id, onClose, onApprove, onDecline }: { id: string | null; onClose: () => void; onApprove: (id: string, group: string) => void; onDecline: (id: string) => void }) {
-  const { data, error } = useApi<Detail>(id ? `/applications/${id}` : null);
+function DeclineDialog({ count, notices, onClose, onDecline }: { count: number; notices: boolean; onClose: () => void; onDecline: (reason: string) => Promise<void> }) {
+  const [reason, setReason] = useState("");
+  const work = useWork();
+  const each = count > 1 ? "Each applicant" : "The applicant";
+  return (
+    <Dialog
+      title={count > 1 ? `Decline ${count} applications?` : "Decline this application?"}
+      onClose={onClose}
+      problem={work.problem}
+      foot={
+        <>
+          <Cancel onClick={onClose} />
+          <SwellButton variant="destructive" loading={work.busy} disabled={notices && !reason.trim()} onClick={() => work.run(() => onDecline(reason))}>
+            {count > 1 ? `Decline ${count}` : "Decline"}
+          </SwellButton>
+        </>
+      }
+    >
+      <p>
+        {notices
+          ? `${each} gets an email saying the application wasn't approved, with your reasons and the Equal Credit Opportunity Act notice. The decision is kept.`
+          : `${each} gets an email saying the application wasn't approved, with your reason if you give one.`}
+      </p>
+      <TextArea label={notices ? "Reasons" : "Reason"} optional={notices ? undefined : "Optional"} value={reason} onChange={setReason} />
+    </Dialog>
+  );
+}
+
+function ApplicationPanel({ id, onClose, onApprove, onDecline }: { id: string; onClose: () => void; onApprove: (group: string) => Promise<void>; onDecline: () => void }) {
+  const detail = useApi<Detail>(`/applications/${id}`);
   const [group, setGroup] = useState("");
-  const a = data && id && data.application.id === id ? data.application : null;
-  const row = (label: string, value: unknown) =>
+  const work = useWork();
+  const a = detail.data?.application;
+  const account = detail.data?.account;
+  const fact = (label: string, value: unknown) =>
     value ? (
-      <div>
+      <>
         <dt>{label}</dt>
         <dd>{String(value)}</dd>
-      </div>
+      </>
     ) : null;
+  const close = (
+    <SwellButton variant="secondary" appearance="plain" onClick={onClose}>
+      Close
+    </SwellButton>
+  );
   return (
-    <Dialog open={id !== null} title={a ? a.company : "Application"} onClose={onClose}>
+    <Dialog
+      side
+      title={a ? a.company : "Application"}
+      onClose={onClose}
+      problem={work.problem}
+      foot={
+        a?.status === "new" ? (
+          <>
+            {close}
+            <SwellButton variant="secondary" onClick={onDecline}>
+              Decline
+            </SwellButton>
+            <SwellButton loading={work.busy} onClick={() => work.run(() => onApprove(group))}>
+              Approve
+            </SwellButton>
+          </>
+        ) : (
+          <>
+            {close}
+            {a?.company_id && (
+              <SwellButton variant="secondary" href={`/companies/${a.company_id}`}>
+                View company
+              </SwellButton>
+            )}
+          </>
+        )
+      }
+    >
       {!a ? (
-        <Loading error={error} />
+        detail.error ? <Failed of={detail} /> : <RowShapes />
       ) : (
         <>
+          {a.status !== "new" && (
+            <p>
+              <Badge type={a.status === "approved" ? "success" : undefined}>{a.status === "approved" ? "Approved" : "Declined"}</Badge> {formatDate(a.date_reviewed)}
+              {a.decline_reason ? `: ${a.decline_reason}` : ""}
+            </p>
+          )}
           <dl className="facts">
-            {row("Contact", `${a.first_name} ${a.last_name}`)}
-            {row("Email", a.email)}
-            {row("Phone", a.phone)}
-            {row("Business", a.business_type)}
-            {row("Website", a.website)}
-            {row("EIN or permit", a.tax_id)}
-            {row("VAT number", a.vat_number)}
-            {row("Location", [a.city, a.country].filter(Boolean).join(", "))}
-            {row("Certificate", a.permit ? `${a.permit}${a.permit_states ? ` (${a.permit_states})` : ""}${a.permit_expires ? `, expires ${formatDate(a.permit_expires)}` : ""}` : "")}
-            {row("Applied", formatDate(a.date_created))}
+            {fact("Contact", `${a.first_name} ${a.last_name}`)}
+            {fact("Email", a.email)}
+            {fact("Phone", a.phone)}
+            {fact("Business", a.business_type)}
+            {fact("Website", a.website)}
+            {fact("EIN or permit", a.tax_id)}
+            {fact("VAT number", a.vat_number)}
+            {fact("Location", [a.city, a.country].filter(Boolean).join(", "))}
+            {fact("Certificate", a.permit ? `${a.permit}${a.permit_states ? ` (${a.permit_states})` : ""}${a.permit_expires ? `, expires ${formatDay(a.permit_expires)}` : ""}` : "")}
+            {fact("Applied", formatDate(a.date_created))}
           </dl>
           <VatStatus record={a} />
           {a.message && <blockquote className="quote pre">{a.message}</blockquote>}
-          {data!.account && (
-            <p className="small muted">
-              Already a customer since {formatDate(data!.account.date_created)}, with {data!.account.order_count || 0} {data!.account.order_count === 1 ? "order" : "orders"}.
+          {account && (
+            <p className="muted">
+              Already a customer since {formatDate(account.date_created)}, with {plural(account.order_count || 0, "order")}.
             </p>
           )}
-          {a.status === "new" ? (
-            <>
-              <TextField label="Customer group" placeholder="The approval group in settings" hint="Approving gives this group's prices only. Give payment terms on the company afterwards." value={group} onChange={setGroup} />
-              <div className="row">
-                <SwellButton size="small" onClick={() => onApprove(a.id, group)}>
-                  Approve
-                </SwellButton>
-                <SwellButton size="small" variant="secondary" appearance="outline" onClick={() => onDecline(a.id)}>
-                  Decline
-                </SwellButton>
-                <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
-                  Close
-                </SwellButton>
-              </div>
-            </>
-          ) : (
-            <>
-              <p>
-                <Badge type={a.status === "approved" ? "success" : undefined}>{a.status === "approved" ? "Approved" : "Declined"}</Badge> {formatDate(a.date_reviewed)}
-                {a.decline_reason ? `: ${a.decline_reason}` : ""}
-              </p>
-              <div className="row">
-                {a.company_id && (
-                  <SwellButton size="small" variant="secondary" appearance="outline" href={`/companies/${a.company_id}`}>
-                    View company
-                  </SwellButton>
-                )}
-                <SwellButton size="small" variant="secondary" appearance="plain" onClick={onClose}>
-                  Close
-                </SwellButton>
-              </div>
-            </>
-          )}
+          {a.status === "new" && <TextField label="Customer group" placeholder="The approval group in settings" hint="Approving gives this group's prices only. Give payment terms on the company afterwards." value={group} onChange={setGroup} />}
         </>
       )}
     </Dialog>
