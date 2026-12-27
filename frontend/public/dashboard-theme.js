@@ -4,8 +4,9 @@
 const root = document.documentElement;
 let drawn = [];
 
-function show({ scheme, ui = {} }) {
+function show({ scheme, dashboard = "", ui = {} }) {
   root.dataset.theme = scheme;
+  root.dataset.dashboard = dashboard;
   // what this theme leaves out goes back to the standard look (/.swell/ui/v1/dashboard.css)
   for (const name of drawn) root.style.removeProperty(name);
   // on a canvas that isn't the standard one, what has no card of its own gets one (app/globals.css)

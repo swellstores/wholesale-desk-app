@@ -1134,3 +1134,30 @@ dialog table.data :is(th, td):last-child {
     transform: translateX(24px);
   }
 }
+
+/* Classic keeps its Get help button and the free trial's note over the page, up to 73px from the window's bottom */
+[data-dashboard="classic"] {
+  .page {
+    padding-bottom: 96px;
+  }
+  .page:has(.bulk) {
+    padding-bottom: 160px;
+  }
+  .bulk {
+    bottom: 84px;
+  }
+  dialog.side .dialog-foot {
+    padding-bottom: 80px;
+  }
+  @media (max-width: 640px) {
+    .dialog-foot {
+      padding-bottom: 80px;
+    }
+    .toasts {
+      bottom: 84px;
+    }
+    .page:has(.bulk) .toasts {
+      bottom: 150px;
+    }
+  }
+}
