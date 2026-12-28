@@ -8,8 +8,12 @@ import { onTheme, timeZone } from "./theme";
 
 // Swell UI in the dashboard's look: the standard one, which Swell serves on the app's address, until the dashboard
 // says which theme it shows. Waited for, so the first page drawn has it.
-const LOOK = "/.swell/ui/v1/dashboard.js";
-const look: object = await import(/* @vite-ignore */ LOOK).then((m) => m.default, () => ({ field: { label: { position: "above" } } }));
+// Only the browser has that address, and it's put together there: an import the build could read would be a missing file
+// in the app's server code, and `swell app push` refuses that.
+const PLAIN = { field: { label: { position: "above" } } };
+const look: object = typeof window === "undefined"
+  ? PLAIN
+  : await import(/* @vite-ignore */ new URL("/.swell/ui/v1/dashboard.js", window.location.origin).href).then((m) => m.default, () => PLAIN);
 const follow = () => {
   const theme = window.swellTheme;
   const scheme = theme?.scheme ?? (document.documentElement.dataset.theme as "light" | "dark" | undefined);
