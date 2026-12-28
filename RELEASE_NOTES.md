@@ -8,3 +8,4 @@ Signed-in buyers can check out on payment terms, and the Wholesale pages have a 
 - **Price lists.** While prices are applied, the page shows how many products are done, without a reload.
 - **Messages.** What you did, or why it couldn't be saved, shows in the corner of the page or in the open dialog. On a phone it's at the bottom of the screen.
 - **On a phone.** Lists fit the screen, with no scrolling sideways.
+- **New icon.** The app has a new icon in the dashboard and the App Store.
